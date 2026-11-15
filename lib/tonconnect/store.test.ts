@@ -232,6 +232,29 @@ describe('TON Connect, du QR à la transaction', () => {
     expect(read(sent.length - 1)).toEqual({ error: { code: 300, message: 'User declined the transaction' }, id: '8' });
   });
 
+  it('solde insuffisant : code 1 renvoyé d’office, rien montré (Test Runner « insufficient balance »)', async () => {
+    const session = useTonConnect.getState().sessions[0];
+    const before = useTonConnect.getState().queue.length;
+    // Solde simulé : 1 TON ; la dApp en demande 10 000.
+    const req = { method: 'sendTransaction', id: '30', params: [JSON.stringify({ valid_until: Math.floor(Date.now() / 1000) + 300, messages: [{ address: KEYS.keys[4].v4r2.eq, amount: '10000000000000' }] })] };
+    onMessage!({ from: dapp.publicKey, message: base64.encode(encryptMessage(JSON.stringify(req), session.keyPair.publicKey, dapp.secretKey)) });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(read(sent.length - 1)).toMatchObject({ error: { code: 1, message: 'Insufficient balance' }, id: '30' });
+    expect(useTonConnect.getState().queue.length).toBe(before);
+  });
+
+  it('échéance passée pendant la confirmation : code 1, rien signé ni diffusé', async () => {
+    const session = useTonConnect.getState().sessions[0];
+    const sentBefore = broadcasts.length;
+    const req = { method: 'sendTransaction', id: '31', params: [JSON.stringify({ valid_until: Math.floor(Date.now() / 1000) + 1, messages: [{ address: KEYS.keys[4].v4r2.eq, amount: '1' }] })] };
+    onMessage!({ from: dapp.publicKey, message: base64.encode(encryptMessage(JSON.stringify(req), session.keyPair.publicKey, dapp.secretKey)) });
+    await new Promise((r) => setTimeout(r, 1200));
+    await expect(useTonConnect.getState().approveTx({ pin: '000000' } as never)).rejects.toThrow('tcExpired');
+    expect(read(sent.length - 1)).toMatchObject({ error: { code: 1, message: 'Request expired' }, id: '31' });
+    expect(broadcasts.length).toBe(sentBefore);
+    expect(useTonConnect.getState().queue.some((p) => p.kind === 'tx' && p.requestId === '31')).toBe(false);
+  });
+
   it('sous-compte actif : la transaction est refusée avant toute signature', async () => {
     const session = useTonConnect.getState().sessions[0];
     const w = require('../walletStore').useWallet.getState();

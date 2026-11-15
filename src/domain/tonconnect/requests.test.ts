@@ -28,6 +28,11 @@ describe('sendTransaction', () => {
     expect(r.ok && r.tx.messages[0].init?.code?.hash().equals(init.beginParse().loadRef().hash())).toBe(true);
   });
 
+  it('accepte une échéance absente et le réseau "-239" en chaîne', () => {
+    const r = parseSendTransaction(JSON.stringify({ network: '-239', messages: [{ address: DEST_EQ, amount: '1' }] }), ctx);
+    expect(r).toMatchObject({ ok: true, tx: { validUntil: null } });
+  });
+
   it.each([
     ['requête expirée', { valid_until: 1_789_999_999 }],
     ['autre réseau', { network: '-3' }],
@@ -38,6 +43,10 @@ describe('sendTransaction', () => {
     ['cinq messages', { messages: Array(5).fill({ address: DEST_EQ, amount: '1' }) }],
     ['aucun message', { messages: [] }],
     ['payload corrompu', { messages: [{ address: DEST_EQ, amount: '1', payload: 'pas-un-boc' }] }],
+    // Test Runner TON Connect : [network] Error if as a number, [validUntil] as a string / NaN / NULL.
+    ['réseau en nombre', { network: -239 }],
+    ['échéance en chaîne', { valid_until: '1790000300' }],
+    ['échéance null (NaN sérialisé)', { valid_until: null }],
   ])('refuse : %s', (_n, o) => {
     const r = parseSendTransaction(req(o), ctx);
     expect(r).toMatchObject({ ok: false, code: TC_ERROR.BAD_REQUEST });

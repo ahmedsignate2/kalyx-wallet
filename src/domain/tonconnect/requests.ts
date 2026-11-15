@@ -63,7 +63,9 @@ export function parseSendTransaction(
   if (!req || typeof req !== 'object') return fail('requête illisible');
   if (Array.isArray(req.items)) return fail('éléments structurés non pris en charge', TC_ERROR.METHOD_NOT_SUPPORTED);
 
-  const network = req.network == null ? null : String(req.network);
+  // Spécification : `network` est une chaîne ("-239" ou "-3"), jamais un nombre.
+  if (req.network != null && typeof req.network !== 'string') return fail('réseau invalide (chaîne attendue)');
+  const network = req.network == null ? null : req.network;
   if (network && network !== (ctx.testnet ? TON_TESTNET_ID : TON_MAINNET_ID)) return fail('réseau différent du compte connecté');
 
   const me = parseTonAddress(ctx.address) ?? parseRawTonAddress(ctx.address.toLowerCase());
@@ -73,8 +75,10 @@ export function parseSendTransaction(
   }
 
   let validUntil: number | null = null;
+  // Absente : permise. Présente : un nombre (secondes Unix). `null` (aussi NaN une fois sérialisé) ou une chaîne : refusés.
+  if ('valid_until' in req && typeof req.valid_until !== 'number') return fail('échéance invalide (nombre attendu)');
   if (req.valid_until != null) {
-    validUntil = Number(req.valid_until);
+    validUntil = req.valid_until as number;
     // Certaines dApps envoient des millisecondes : on les ramène en secondes.
     if (validUntil > 1e11) validUntil = Math.floor(validUntil / 1000);
     if (!Number.isFinite(validUntil) || validUntil <= 0) return fail('échéance invalide');

@@ -40,6 +40,7 @@ function readable(e: unknown, t: (k: never) => string, context: 'connect' | 'sig
   const msg = e instanceof Error ? e.message : String(e);
   technicalLogger.logDapp(`tonconnect: ${msg}`);
   if (isWalletError(e)) return e;
+  if (msg === 'tcExpired') return new UserFacingError(t('wcErrRequestExpired' as never));
   if (msg.startsWith('tc')) return new UserFacingError(t(msg as never));
   /*
    * Connexion : « connexion impossible ». Transaction ou signature : la phrase

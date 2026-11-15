@@ -148,6 +148,9 @@ async function persist(sessions: TcSession[]): Promise<void> {
 
 const listeners = new Map<string, BridgeListener>();
 
+/** Au-delà, pas de minuterie (Android déconseille les longues) : l'échéance est revérifiée à la signature. */
+const EXPIRY_TIMER_MAX_MS = 15 * 60 * 1000;
+
 /**
  * Manifeste de la dApp. `not_found` : injoignable ou réponse en erreur (code 2) ;
  * `content` : reçu mais illisible ou incomplet (code 3). La dApp attend l'un ou l'autre.
@@ -252,12 +255,24 @@ export const useTonConnect = create<TcState>((set, get) => {
     }
     const pending: TcPending = { kind: 'tx', session, requestId: id, tx: parsed.tx, draft: null, ...(jsCallId !== undefined ? { jsCallId } : {}) };
     set({ queue: [...get().queue, pending] });
+    // Échéance atteinte pendant que l'écran est ouvert : la dApp reçoit l'erreur sans attendre un geste.
+    const left = parsed.tx.validUntil ? parsed.tx.validUntil * 1000 - Date.now() : null;
+    if (left !== null && left <= EXPIRY_TIMER_MAX_MS) setTimeout(() => void expireTx(pending), Math.max(0, left) + 1000);
     // L'émulation arrive après : l'écran s'ouvre tout de suite, le bilan se complète.
     const adapter = getAdapterV2(session.chainId);
     if (adapter instanceof TonAdapterV2) {
       adapter
         .prepareDappTransfer(session.address, parsed.tx)
-        .then((draft) => set({ queue: get().queue.map((p) => (p === pending ? { ...pending, draft } : p)) }))
+        .then((draft) => {
+          // Montants supérieurs au solde : requête impossible, refusée d'office (code 1) plutôt que montrée.
+          const total = parsed.tx.messages.reduce((a, m) => a + m.amount, 0n);
+          if (total > draft.balance && stillQueued(get().queue, pending)) {
+            set({ queue: without(get().queue, pending) });
+            void replyTx(pending, { error: { code: TC_ERROR.BAD_REQUEST, message: 'Insufficient balance' }, id }).catch(() => {});
+            return;
+          }
+          set({ queue: get().queue.map((p) => (p === pending ? { ...pending, draft } : p)) });
+        })
         .catch((e) => set({ queue: get().queue.map((p) => (p === pending ? { ...pending, error: e instanceof Error ? e.message : String(e) } : p)) }));
     }
   };
@@ -279,6 +294,14 @@ export const useTonConnect = create<TcState>((set, get) => {
   /** Après la réponse : retour vers la dApp (lien `ret` de sa connexion, revalidé). Rien pour le navigateur intégré. */
   const backToDapp = (p: Extract<TcPending, { kind: 'tx' | 'signData' }>, hint: boolean) => {
     if (p.session.bridge !== JS_BRIDGE) returnToDappOrHint(tonReturnUrl(p.session.ret, p.session.manifest.url), hint);
+  };
+  /** Demande dont l'échéance est passée : retirée, et la dApp reçoit le code 1. `true` si c'était le cas. */
+  const expireTx = async (p: TcPending): Promise<boolean> => {
+    if (p.kind !== 'tx' || !p.tx.validUntil || p.tx.validUntil > Math.floor(Date.now() / 1000)) return false;
+    if (!stillQueued(get().queue, p)) return true;
+    set({ queue: without(get().queue, p) });
+    await replyTx(p, { error: { code: TC_ERROR.BAD_REQUEST, message: 'Request expired' }, id: p.requestId }).catch(() => {});
+    return true;
   };
 
   const remove = async (clientId: string) => {
@@ -436,6 +459,7 @@ export const useTonConnect = create<TcState>((set, get) => {
       const p = target(get().queue, expected);
       console.log('[KALYX-TC] approveTx:start', { pending: p?.kind ?? null, emulation: p?.kind === 'tx' ? (p.draft?.emulation ? 'ok' : p.error ? `erreur: ${p.error}` : 'aucune') : null });
       if (p?.kind !== 'tx') throw new Error('tcNothingPending');
+      if (await expireTx(p)) throw new Error('tcExpired');
       await (await import('../whitelistStore')).assertDappAllowed(); // liste blanche en vigueur : pas de transaction de dApp
       const { session } = p;
       const w = useWallet.getState();
@@ -457,6 +481,8 @@ export const useTonConnect = create<TcState>((set, get) => {
       const signed = await withTonSigner(session.chainId, unlock, (signer) => adapter.signDappTransfer(draft, signer));
       // Demande retirée pendant la signature (la dApp s'est déconnectée) : rien n'est diffusé.
       if (!stillQueued(get().queue, p)) throw new Error('tcNothingPending');
+      // Échéance passée pendant la saisie du code : rien n'est diffusé.
+      if (await expireTx(p)) throw new Error('tcExpired');
       await adapter.broadcastDapp(signed);
       set({ queue: without(get().queue, p) });
       await replyTx(p, { result: signed.boc, id: p.requestId }).catch(() => {});
