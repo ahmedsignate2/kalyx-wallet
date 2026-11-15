@@ -173,6 +173,31 @@ describe('TON Connect, du QR à la transaction', () => {
     expect(msg.info.dest?.toString()).toBe(require('@ton/core').Address.parse(art.v5r1.raw).toString());
   });
 
+  it('échéance de la dApp reprise telle quelle (10 min), plafonnée à une heure (Test Runner « more than 5 minutes »)', async () => {
+    const session = useTonConnect.getState().sessions[0];
+    // Même horloge que la chaîne simulée (1_790_000_000 s).
+    const spy = jest.spyOn(Date, 'now').mockReturnValue(1_790_000_000_000);
+    const validUntilOf = (boc: string) => {
+      const body = loadMessage(Cell.fromBase64(boc).beginParse()).body.beginParse();
+      body.skip(32 + 32); // opcode « sign » + wallet_id (W5)
+      return body.loadUint(32);
+    };
+    try {
+      for (const [id, asked, expected] of [['50', 1_790_000_600, 1_790_000_600], ['51', 1_790_086_400, 1_790_003_600]] as const) {
+        clearTonInFlight();
+        const req = { method: 'sendTransaction', id, params: [JSON.stringify({ valid_until: asked, messages: [{ address: KEYS.keys[4].v4r2.eq, amount: '1000' }] })] };
+        onMessage!({ from: dapp.publicKey, message: base64.encode(encryptMessage(JSON.stringify(req), session.keyPair.publicKey, dapp.secretKey)) });
+        await new Promise((r) => setTimeout(r, 20));
+        await useTonConnect.getState().approveTx({ pin: '000000' } as never);
+        const reply = read(sent.length - 1);
+        expect(reply.id).toBe(id);
+        expect(validUntilOf(reply.result)).toBe(expected);
+      }
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('émulation indisponible : un transfert de jetons caché dans les données n’est jamais signé', async () => {
     const { beginCell, Address } = require('@ton/core');
     const session = useTonConnect.getState().sessions[0];
