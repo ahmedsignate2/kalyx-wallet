@@ -148,17 +148,41 @@ async function persist(sessions: TcSession[]): Promise<void> {
 
 const listeners = new Map<string, BridgeListener>();
 
-async function fetchManifest(url: string): Promise<DappManifest | null> {
+/**
+ * Manifeste de la dApp. `not_found` : injoignable ou réponse en erreur (code 2) ;
+ * `content` : reçu mais illisible ou incomplet (code 3). La dApp attend l'un ou l'autre.
+ */
+type ManifestResult = { manifest: DappManifest } | { error: 'not_found' | 'content' };
+
+async function fetchManifest(url: string): Promise<ManifestResult> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 8000);
   try {
-    const res = await fetch(url, { signal: ctl.signal });
-    return res.ok ? parseManifest(await res.json()) : null;
-  } catch {
-    return null;
+    let res: Response;
+    try {
+      res = await fetch(url, { signal: ctl.signal });
+    } catch {
+      return { error: 'not_found' };
+    }
+    if (!res.ok) return { error: 'not_found' };
+    let json: unknown;
+    try {
+      json = await res.json();
+    } catch {
+      return { error: 'content' };
+    }
+    const manifest = parseManifest(json);
+    if (!manifest || !manifestOriginMatches(url, manifest)) return { error: 'content' };
+    return { manifest };
   } finally {
     clearTimeout(timer);
   }
+}
+
+function manifestError(error: 'not_found' | 'content'): { code: number; message: string } {
+  return error === 'not_found'
+    ? { code: TC_ERROR.MANIFEST_NOT_FOUND, message: 'App manifest not found' }
+    : { code: TC_ERROR.MANIFEST_CONTENT_ERROR, message: 'App manifest content error' };
 }
 
 /**
@@ -330,10 +354,15 @@ export const useTonConnect = create<TcState>((set, get) => {
       const link = parseConnectLink(text);
       console.log('[KALYX-TC] openLink', { parsed: !!link });
       if (!link) return 'tcInvalidLink';
-      const manifest = await fetchManifest(link.request.manifestUrl);
-      console.log('[KALYX-TC] manifest', { url: link.request.manifestUrl, ok: !!manifest });
-      if (!manifest) return 'tcManifestError';
-      if (!manifestOriginMatches(link.request.manifestUrl, manifest)) return 'tcManifestMismatch';
+      const got = await fetchManifest(link.request.manifestUrl);
+      console.log('[KALYX-TC] manifest', { url: link.request.manifestUrl, ok: 'manifest' in got });
+      if ('error' in got) {
+        // La dApp attend une réponse : sans elle, elle reste sur « connexion en cours ».
+        const event = { event: 'connect_error', id: await nextEventId(), payload: manifestError(got.error) };
+        await sendTo(link.bridge, newSessionKeyPair(), link.clientId, event).catch(() => {});
+        return got.error === 'not_found' ? 'tcManifestError' : 'tcManifestMismatch';
+      }
+      const manifest = got.manifest;
       // Lien lu sur une page du navigateur : un site piégé ne peut pas demander une connexion au nom d'un autre.
       if (opts?.pageHost !== undefined && !pageMatchesManifest(opts.pageHost, manifest)) return 'tcManifestMismatch';
       const proof = link.request.items.find((i) => i.name === 'ton_proof') as { payload?: string } | undefined;
@@ -511,8 +540,12 @@ export const useTonConnect = create<TcState>((set, get) => {
         const request = validConnectRequest(call.params[1]);
         const fail = async (code: number, message: string) => jsResolve(host, call.id, { event: 'connect_error', id: await nextEventId(), payload: { code, message } });
         if (!request) return fail(TC_ERROR.BAD_REQUEST, 'Bad connect request');
-        const manifest = await fetchManifest(request.manifestUrl);
-        if (!manifest || !manifestOriginMatches(request.manifestUrl, manifest)) return fail(TC_ERROR.BAD_REQUEST, 'Manifest unavailable or mismatched');
+        const got = await fetchManifest(request.manifestUrl);
+        if ('error' in got) {
+          const e = manifestError(got.error);
+          return fail(e.code, e.message);
+        }
+        const manifest = got.manifest;
         if (!pageMatchesManifest(host, manifest)) {
           technicalLogger.logDapp(`tonconnect js: page ${host} ≠ manifeste ${manifest.url}`);
           return fail(TC_ERROR.BAD_REQUEST, 'Manifest does not belong to this page');

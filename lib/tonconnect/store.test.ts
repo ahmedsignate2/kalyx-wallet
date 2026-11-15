@@ -93,6 +93,47 @@ describe('TON Connect, du QR à la transaction', () => {
     expect(useTonConnect.getState().queue).toHaveLength(before);
   });
 
+  it('manifeste introuvable : code 2 renvoyé à la dApp, rien mis en file (test « Fake manifest URL »)', async () => {
+    const fetchBefore = global.fetch;
+    const before = useTonConnect.getState().queue.length;
+    const n = sent.length;
+    global.fetch = (async () => { throw new TypeError('Network request failed'); }) as never;
+    try {
+      expect(await useTonConnect.getState().openLink(link)).toBe('tcManifestError');
+    } finally {
+      global.fetch = fetchBefore;
+    }
+    expect(useTonConnect.getState().queue).toHaveLength(before);
+    expect(sent).toHaveLength(n + 1);
+    expect(sent[n].to).toBe(dapp.publicKey);
+    expect(read(n)).toMatchObject({ event: 'connect_error', payload: { code: 2, message: 'App manifest not found' } });
+    sent.splice(n); // les cas suivants lisent les envois par position
+  });
+
+  it('manifeste en erreur HTTP : code 2 ; manifeste illisible ou incomplet : code 3', async () => {
+    const fetchBefore = global.fetch;
+    const start = sent.length;
+    try {
+      let n = sent.length;
+      global.fetch = (async () => ({ ok: false, json: async () => ({}) })) as never;
+      await useTonConnect.getState().openLink(link);
+      expect(read(n)).toMatchObject({ event: 'connect_error', payload: { code: 2 } });
+
+      n = sent.length;
+      global.fetch = (async () => ({ ok: true, json: async () => { throw new SyntaxError('bad json'); } })) as never;
+      expect(await useTonConnect.getState().openLink(link)).toBe('tcManifestMismatch');
+      expect(read(n)).toMatchObject({ event: 'connect_error', payload: { code: 3, message: 'App manifest content error' } });
+
+      n = sent.length;
+      global.fetch = (async () => ({ ok: true, json: async () => ({ name: 'Sans url ni icône' }) })) as never;
+      await useTonConnect.getState().openLink(link);
+      expect(read(n)).toMatchObject({ event: 'connect_error', payload: { code: 3 } });
+    } finally {
+      global.fetch = fetchBefore;
+      sent.splice(start);
+    }
+  });
+
   it('connexion : ton_addr + ton_proof valides, sur le pont de Tonkeeper', async () => {
     expect(await useTonConnect.getState().openLink(link)).toBeNull();
     expect(useTonConnect.getState().queue[0]).toMatchObject({ kind: 'connect', domain: 'app.ston.fi' });

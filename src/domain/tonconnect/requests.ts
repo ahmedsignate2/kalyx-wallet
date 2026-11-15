@@ -15,8 +15,11 @@ import { Cell, loadStateInit, type StateInit } from '@ton/core';
 import { parseRawTonAddress, parseTonAddress, toRawTonAddress } from '../chains/ton/tonAddress';
 import { TON_MAINNET_ID, TON_TESTNET_ID } from './tonProof';
 
-/** Codes d'erreur de `sendTransaction` (`SEND_TRANSACTION_ERROR_CODES`). */
-export const TC_ERROR = { UNKNOWN: 0, BAD_REQUEST: 1, UNKNOWN_APP: 100, USER_REJECTS: 300, METHOD_NOT_SUPPORTED: 400 } as const;
+/**
+ * Codes d'erreur TON Connect (`CONNECT_EVENT_ERROR_CODES` et `SEND_TRANSACTION_ERROR_CODES`).
+ * 2 et 3 ne servent qu'à la connexion : manifeste introuvable, ou contenu invalide.
+ */
+export const TC_ERROR = { UNKNOWN: 0, BAD_REQUEST: 1, MANIFEST_NOT_FOUND: 2, MANIFEST_CONTENT_ERROR: 3, UNKNOWN_APP: 100, USER_REJECTS: 300, METHOD_NOT_SUPPORTED: 400 } as const;
 
 /** Messages par transaction que Kalyx annonce (`SendTransaction.maxMessages`). */
 export const TC_MAX_MESSAGES = 4;
