@@ -5,12 +5,12 @@
 [![CI](https://github.com/ahmedsignate2/kalyx-wallet/actions/workflows/ci.yml/badge.svg)](https://github.com/ahmedsignate2/kalyx-wallet/actions/workflows/ci.yml)
 ![Bêta ouverte](https://img.shields.io/badge/statut-b%C3%AAta%20ouverte-DDB565)
 ![Non-custodial](https://img.shields.io/badge/keys-non--custodial-2ea44f)
-![65 réseaux](https://img.shields.io/badge/r%C3%A9seaux-65-5B8CFF)
+![64 réseaux](https://img.shields.io/badge/r%C3%A9seaux-64-5B8CFF)
 ![15 langues](https://img.shields.io/badge/langues-15-informational)
 ![No independent audit](https://img.shields.io/badge/security%20audit-none%20yet-orange)
 [![License: proprietary, source-available](https://img.shields.io/badge/license-proprietary%20%C2%B7%20source--available-lightgrey)](LICENSE)
 [![Security policy](https://img.shields.io/badge/security-policy-critical)](SECURITY.md)
-[![Vulnerability disclosure: HackerOne](https://img.shields.io/badge/VDP-HackerOne-494649)](docs/security/VDP.md)
+[![Vulnerability disclosure program](https://img.shields.io/badge/VDP-open-494649)](docs/security/VDP.md)
 
 Kalyx Wallet est un **wallet crypto non-custodial** pour Android, accompagné d'une **extension navigateur** (bêta), d'un **tableau de bord web**, d'une **mini-app Telegram** et d'un **bot Telegram**. Il est construit avec **React Native, Expo et TypeScript** (l'extension : TypeScript, WXT, Manifest V3).
 
@@ -60,7 +60,7 @@ Les clés sont générées et gardées **sur l'appareil où vous les créez — 
 | **Sous la contrainte** | Un **code de contrainte** ouvre un **portefeuille leurre** : les vrais portefeuilles, contacts et historiques restent invisibles. |
 | **Liste blanche** | Envois limités aux adresses approuvées ; un ajout ou une désactivation ne prend effet qu'après **24 h**. |
 | **Audit indépendant** | **Aucun à ce jour.** |
-| **Signaler une faille** | Programme de divulgation (VDP) sur **HackerOne** — politique : [docs/security/VDP.md](docs/security/VDP.md), périmètre : [docs/security/SCOPE.md](docs/security/SCOPE.md), à défaut support@kalyxwallet.com. Jamais via les Issues publiques. |
+| **Signaler une faille** | Programme de divulgation (VDP) sur [Intake Security](https://intakesecurity.io/programs/kalyx-wallet) — ou [signalement privé GitHub](https://github.com/ahmedsignate2/kalyx-wallet/security/advisories/new) ou **security@kalyxwallet.com** ; politique : [docs/security/VDP.md](docs/security/VDP.md), périmètre : [docs/security/SCOPE.md](docs/security/SCOPE.md). Jamais via les Issues publiques. |
 
 ## 💸 Frais — transparence
 
@@ -95,10 +95,10 @@ Aucune adresse de perception n'est codée en dur. Le récapitulatif de swap affi
 - PIN avec anti-brute-force (horloge murale + monotone), biométrie, verrouillage automatique.
 - Sauvegarde **chiffrée** (fichier, mot de passe distinct du PIN, scrypt + AES-256-GCM) et sauvegarde **Google Drive** de tous les portefeuilles.
 
-### 🔗 65 réseaux
-**62 réseaux EVM + Bitcoin + Solana + TON**, derrière une même interface d'adaptateur :
+### 🔗 64 réseaux
+**61 réseaux EVM + Bitcoin + Solana + TON**, derrière une même interface d'adaptateur :
 
-Ethereum, BNB Chain, Polygon, Base, Arbitrum, Optimism, Avalanche, Linea, Scroll, Blast, zkSync Era, Gnosis, Mantle, Celo, Berachain, Hyperliquid, Sonic, Cronos, Moonbeam, Metis, Polygon zkEVM, Mode, Manta Pacific, opBNB, Taiko, Unichain, World Chain, Sei, Flare, Kava, Aurora, Fantom, Fraxtal, Ink, Soneium, Abstract, Zora, Lisk, Boba Network, BOB, Immutable zkEVM, Astar, Fuse, Kaia, Gravity, Rootstock, Ronin, ApeChain, Core, ZetaChain, Etherlink, Story, Zircuit, Plume, Morph, Swellchain, Superseed, Hemi, Bitlayer, Merlin, Degen, MemeCore, **Bitcoin**, **Solana**, **TON**.
+Ethereum, BNB Chain, Polygon, Base, Arbitrum, Optimism, Avalanche, Linea, Scroll, Blast, zkSync Era, Gnosis, Mantle, Celo, Berachain, Hyperliquid, Sonic, Cronos, Moonbeam, Metis, Polygon zkEVM, Mode, Manta Pacific, opBNB, Taiko, Unichain, World Chain, Sei, Flare, Kava, Aurora, Fantom, Fraxtal, Ink, Soneium, Abstract, Zora, Lisk, Boba Network, BOB, Immutable zkEVM, Astar, Fuse, Kaia, Gravity, Rootstock, Ronin, ApeChain, Core, ZetaChain, Etherlink, Story, Zircuit, Plume, Morph, Swellchain, Superseed, Hemi, Bitlayer, Merlin, MemeCore, **Bitcoin**, **Solana**, **TON**.
 
 **Réseaux de test** (masqués par défaut, jamais comptés dans le total) : Sepolia, Base Sepolia, Monad Testnet, Solana Devnet, TON Testnet. Une fois affichés, leurs soldes apparaissent dans une section à part de l'accueil, et ils sont utilisables depuis le tableau de bord web. Plus des **réseaux EVM personnalisés** (Chain ID vérifié auprès du RPC).
 
@@ -315,7 +315,7 @@ Il n'y a **pas de mise à jour à distance (OTA)** : tout changement passe par u
 | Document | Contenu |
 |---|---|
 | [SECURITY.md](SECURITY.md) | Modèle de sécurité, signalement de failles |
-| [docs/security/VDP.md](docs/security/VDP.md) · [SCOPE.md](docs/security/SCOPE.md) | Programme de divulgation de vulnérabilités (HackerOne) : règles, périmètre, délais, safe harbor |
+| [docs/security/VDP.md](docs/security/VDP.md) · [SCOPE.md](docs/security/SCOPE.md) | Programme de divulgation de vulnérabilités : règles, périmètre, délais, safe harbor ([remerciements](docs/security/ACKNOWLEDGMENTS.md)) |
 | [PRIVACY.md](PRIVACY.md) · [TERMS.md](TERMS.md) | Confidentialité et conditions (générés depuis le site : `node scripts/gen-legal-md.mjs`) |
 | [MOBILE_SETUP.md](MOBILE_SETUP.md) | Lancer l'app en local |
 | [ANDROID_GUIDE.md](ANDROID_GUIDE.md) | Android : émulateur, téléphone, builds EAS, releases |
@@ -331,7 +331,7 @@ Il n'y a **pas de mise à jour à distance (OTA)** : tout changement passe par u
 ## 🤝 Contribuer et signaler
 
 - 💡 Suggestions et retours de bêta : Telegram [@kalyxntw](https://t.me/kalyxntw) · X [@kalyxntw](https://x.com/kalyxntw) · ou depuis l'app (Support)
-- 🐛 Bugs : GitHub Issues — 🔐 Vulnérabilités : **jamais** en public, via le programme HackerOne ([politique](docs/security/VDP.md)) ou support@kalyxwallet.com
+- 🐛 Bugs : GitHub Issues — 🔐 Vulnérabilités : **jamais** en public, à **security@kalyxwallet.com** (accusé immédiat avec numéro de ticket, lu par une personne) ou par le [signalement privé GitHub](https://github.com/ahmedsignate2/kalyx-wallet/security/advisories/new) ([politique](docs/security/VDP.md))
 
 Ne transmettez **jamais** une phrase de récupération, une clé privée, un PIN, un mot de passe ou un jeton. Kalyx ne vous les demandera jamais.
 

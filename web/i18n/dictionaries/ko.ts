@@ -62,7 +62,7 @@ const ko: Dict = {
       {
         title: '하나의 잔액. 모든 체인.',
         text: 'Bitcoin, Ethereum과 그 Layer 2, Solana: 63개 네트워크를 하나의 숫자, 하나의 곡선으로. 잔액은 네트워크가 응답하기 전에 캐시에서 먼저 표시됩니다.',
-        value: '65',
+        value: '64',
         label: '네트워크',
       },
       {
@@ -241,7 +241,7 @@ const ko: Dict = {
     sub: '열두 단어, PIN 하나, 그리고 방금 읽은 모든 것. Kalyx는 무료이며 계정도 구독도 필요 없습니다.',
     cta: 'Android APK 다운로드',
     telegram: 'Telegram에서 팔로우',
-    note: 'Chrome, Edge, Brave 확장 프로그램: 초대제 베타. iOS는 곧 출시됩니다.',
+    note: 'Chrome, Edge, Brave 확장 프로그램: Chrome 웹 스토어에서 베타 버전 이용 가능. iOS는 곧 출시됩니다.',
     verify: '파일 검증: 모든 릴리스는 SHA-256 체크섬을 공개하며 동일한 키로 서명됩니다.',
     verifyLink: '릴리스 보기',
   },
@@ -270,7 +270,7 @@ const ko: Dict = {
     notice: '아래 문서는 프랑스어로 작성되었으며, 프랑스어 버전만 법적 효력을 가집니다.',
     privacyTitle: '개인정보 처리방침',
     privacyIntro: 'Kalyx에서 개인정보 보호는 선택이 아니라 아키텍처의 기반입니다. 우리는 데이터를 수집하지 않음으로써 당신의 데이터를 보호합니다.',
-    privacyMeta: ['업데이트: 2026년 10월 19일', 'Kalyx', '프랑스 법 및 GDPR'],
+    privacyMeta: ['업데이트: 2026년 10월 30일', 'Kalyx', '프랑스 법 및 GDPR'],
     privacyContact: '데이터에 관한 질문이 있으신가요?',
     termsTitle: '이용약관',
     termsIntro: 'Kalyx Wallet을 사용하기 전에 이 약관을 주의 깊게 읽어주세요. 책임 있는 사용의 틀과 논커스터디얼 모델의 특성을 정의합니다.',

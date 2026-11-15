@@ -83,6 +83,8 @@ export interface TonPayload {
 
 /** Échéance d'un message, en secondes après la signature. */
 const VALIDITY_SECONDS = 300;
+/** Échéance maximale acceptée d'une dApp (TON Connect) : au-delà, ramenée à une heure. */
+const DAPP_MAX_VALIDITY_SECONDS = 3600;
 /**
  * Marge par message sortant, par PRUDENCE — et voici exactement ce qu'on sait.
  *
@@ -684,9 +686,9 @@ export class TonAdapterV2 implements ChainAdapterV2<TonPayload> {
   }
 
   /**
-   * Signe la transaction d'une dApp. L'échéance est la plus proche entre celle
-   * de la dApp et la nôtre (5 min) : ni un message valable indéfiniment, ni un
-   * message qui survivrait à ce que la dApp a demandé.
+   * Signe la transaction d'une dApp. L'échéance est EXACTEMENT celle de la dApp
+   * (la spécification TON Connect l'exige, le Test Runner le vérifie), plafonnée
+   * à une heure : jamais un message valable indéfiniment. Sans échéance : 5 min.
    */
   async signDappTransfer(draft: DappDraft, signer: ChainSigner): Promise<{ boc: string; txid: string; expiresAt: number; from: string; seqno: number }> {
     assertCurve(signer, 'ed25519');
@@ -696,7 +698,7 @@ export class TonAdapterV2 implements ChainAdapterV2<TonPayload> {
     const version = candidates.find((v) => toRawTonAddress(tonWalletAddress(signer.publicKey, v, { testnet: this.testnet })) === fromRaw);
     if (!version) throw new WalletError('NOT_SUPPORTED', 'TON : la clé de signature ne correspond pas à l’adresse d’envoi');
     const ours = Math.floor(this.now() / 1000) + VALIDITY_SECONDS;
-    const validUntil = draft.tx.validUntil ? Math.min(draft.tx.validUntil, ours) : ours;
+    const validUntil = draft.tx.validUntil ? Math.min(draft.tx.validUntil, Math.floor(this.now() / 1000) + DAPP_MAX_VALIDITY_SECONDS) : ours;
     const built = buildTonTransfer(
       { version, seqno: draft.seqno, validUntil, deploy: draft.deploys, testnet: this.testnet, sendMode: TON_SEND_MODE_DEFAULT, messages: dappMessages(draft.tx) },
       signer,

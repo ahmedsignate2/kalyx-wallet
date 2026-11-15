@@ -3,7 +3,7 @@ import type { Dict } from './fr';
 const zh: Dict = {
   meta: {
     title: 'Kalyx Wallet — 非托管、多链加密货币钱包',
-    description: '你的密钥只留在你的手机上。Bitcoin、Ethereum、TON、Solana 与 65 条网络，每一次签名都在签署前解释清楚。免费，无需账户。',
+    description: '你的密钥只留在你的手机上。Bitcoin、Ethereum、TON、Solana 与 64 条网络，每一次签名都在签署前解释清楚。免费，无需账户。',
   },
   nav: {
     how: '运作方式',
@@ -60,8 +60,8 @@ const zh: Dict = {
     steps: [
       {
         title: '一个余额。你的所有链。',
-        text: 'Bitcoin、Ethereum 及其 Layer 2、Solana：65 条网络汇聚成一个数字、一条曲线。余额在网络响应之前就从缓存中显示。',
-        value: '65',
+        text: 'Bitcoin、Ethereum 及其 Layer 2、Solana：64 条网络汇聚成一个数字、一条曲线。余额在网络响应之前就从缓存中显示。',
+        value: '64',
         label: '条网络',
       },
       {
@@ -240,7 +240,7 @@ const zh: Dict = {
     sub: '十二个词，一个 PIN，以及你刚读到的一切。Kalyx 免费，无需账户，没有订阅。',
     cta: '下载 Android APK',
     telegram: '在 Telegram 关注',
-    note: 'Chrome、Edge 和 Brave 扩展：邀请制测试版。iOS 即将推出。',
+    note: 'Chrome、Edge 和 Brave 扩展：测试版已在 Chrome 应用商店上架。iOS 即将推出。',
     verify: '验证文件：每个版本都会发布其 SHA-256 校验和，并使用同一密钥签名。',
     verifyLink: '查看版本',
   },
@@ -269,7 +269,7 @@ const zh: Dict = {
     notice: '以下文本以法语撰写；仅法语版本具有法律效力。',
     privacyTitle: '隐私政策',
     privacyIntro: '在 Kalyx，隐私不是一个选项，而是架构的基石。我们保护你数据的方式，就是拒绝收集它。',
-    privacyMeta: ['更新：2026 年 10 月 19 日', 'Kalyx', '法国法律与 GDPR'],
+    privacyMeta: ['更新：2026 年 10 月 30 日', 'Kalyx', '法国法律与 GDPR'],
     privacyContact: '对你的数据有疑问？',
     termsTitle: '通用使用条款',
     termsIntro: '使用 Kalyx Wallet 前请仔细阅读这些条款。它们界定了负责任使用的框架以及非托管模式的特性。',

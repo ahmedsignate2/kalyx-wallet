@@ -155,6 +155,22 @@ describe('Pont JS : connexion, reprise, transaction, déconnexion', () => {
     expect(useTonConnect.getState().queue.length).toBe(before);
   });
 
+  it('manifeste introuvable : code 2 ; manifeste invalide : code 3 (rien mis en file)', async () => {
+    const fetchBefore = global.fetch;
+    const before = useTonConnect.getState().queue.length;
+    try {
+      global.fetch = (async () => { throw new TypeError('Network request failed'); }) as never;
+      await useTonConnect.getState().jsCall('app.ston.fi', { id: 61, method: 'connect', params: [2, REQUEST] });
+      expect(answer(61)).toMatchObject({ event: 'connect_error', payload: { code: 2, message: 'App manifest not found' } });
+      global.fetch = (async () => ({ ok: true, json: async () => ({ name: 'Sans url ni icône' }) })) as never;
+      await useTonConnect.getState().jsCall('app.ston.fi', { id: 62, method: 'connect', params: [2, REQUEST] });
+      expect(answer(62)).toMatchObject({ event: 'connect_error', payload: { code: 3, message: 'App manifest content error' } });
+    } finally {
+      global.fetch = fetchBefore;
+    }
+    expect(useTonConnect.getState().queue.length).toBe(before);
+  });
+
   it('send(disconnect) retire la session ; une transaction ensuite est refusée', async () => {
     await useTonConnect.getState().jsCall('app.ston.fi', { id: 7, method: 'send', params: [{ method: 'disconnect', id: '8', params: [] }] });
     expect(answer(7)).toEqual({ result: {}, id: '8' });

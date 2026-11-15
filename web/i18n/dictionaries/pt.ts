@@ -4,7 +4,7 @@ const pt: Dict = {
   meta: {
     title: 'Kalyx Wallet — Carteira cripto não custodial e multichain',
     description:
-      'As suas chaves ficam no seu telemóvel. Bitcoin, Ethereum, TON, Solana e 65 redes, cada assinatura explicada antes de assinar. Grátis, sem conta.',
+      'As suas chaves ficam no seu telemóvel. Bitcoin, Ethereum, TON, Solana e 64 redes, cada assinatura explicada antes de assinar. Grátis, sem conta.',
   },
   nav: {
     how: 'Como funciona',
@@ -61,8 +61,8 @@ const pt: Dict = {
     steps: [
       {
         title: 'Um saldo. Todas as suas redes.',
-        text: 'Bitcoin, Ethereum e as suas Layer 2, Solana: 65 redes agregadas num único número, numa única curva. O saldo aparece a partir da cache antes de a rede responder.',
-        value: '65',
+        text: 'Bitcoin, Ethereum e as suas Layer 2, Solana: 64 redes agregadas num único número, numa única curva. O saldo aparece a partir da cache antes de a rede responder.',
+        value: '64',
         label: 'redes',
       },
       {
@@ -241,7 +241,7 @@ const pt: Dict = {
     sub: 'Doze palavras, um PIN e tudo o que acabou de ler. O Kalyx é gratuito, sem conta e sem subscrição.',
     cta: 'Transferir o APK Android',
     telegram: 'Seguir no Telegram',
-    note: 'Extensão para Chrome, Edge e Brave: beta por convite. iOS em breve.',
+    note: 'Extensão para Chrome, Edge e Brave: beta disponível na Chrome Web Store. iOS em breve.',
     verify: 'Verifique o ficheiro: cada versão publica a sua soma SHA-256 e é assinada com a mesma chave.',
     verifyLink: 'Ver versões',
   },
@@ -270,7 +270,7 @@ const pt: Dict = {
     notice: 'O texto abaixo está redigido em francês; só a versão francesa faz fé.',
     privacyTitle: 'Política de privacidade',
     privacyIntro: 'No Kalyx, a sua privacidade não é uma opção: é a base da arquitetura. Eis como protegemos os seus dados — recusando recolhê-los.',
-    privacyMeta: ['Atualização: 19 de outubro de 2026', 'Kalyx', 'Direito francês e RGPD'],
+    privacyMeta: ['Atualização: 30 de outubro de 2026', 'Kalyx', 'Direito francês e RGPD'],
     privacyContact: 'Uma pergunta sobre os seus dados?',
     termsTitle: 'Condições gerais de utilização',
     termsIntro: 'Leia atentamente estas condições antes de utilizar a Kalyx Wallet. Definem o quadro de utilização responsável e as especificidades do modelo não custodial.',

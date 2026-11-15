@@ -4,7 +4,7 @@ const tr: Dict = {
   meta: {
     title: 'Kalyx Wallet — Saklama gerektirmeyen, çok zincirli kripto cüzdan',
     description:
-      'Anahtarlarınız telefonunuzda kalır. Bitcoin, Ethereum, TON, Solana ve 65 ağ; her imza, imzalamadan önce açıklanır. Ücretsiz, hesapsız.',
+      'Anahtarlarınız telefonunuzda kalır. Bitcoin, Ethereum, TON, Solana ve 64 ağ; her imza, imzalamadan önce açıklanır. Ücretsiz, hesapsız.',
   },
   nav: {
     how: 'Nasıl çalışır',
@@ -61,8 +61,8 @@ const tr: Dict = {
     steps: [
       {
         title: 'Tek bakiye. Tüm zincirleriniz.',
-        text: 'Bitcoin, Ethereum ve Layer 2’leri, Solana: 65 ağ tek bir rakamda, tek bir eğride. Bakiye, ağ yanıt vermeden önce önbellekten görünür.',
-        value: '65',
+        text: 'Bitcoin, Ethereum ve Layer 2’leri, Solana: 64 ağ tek bir rakamda, tek bir eğride. Bakiye, ağ yanıt vermeden önce önbellekten görünür.',
+        value: '64',
         label: 'ağ',
       },
       {
@@ -241,7 +241,7 @@ const tr: Dict = {
     sub: 'On iki kelime, bir PIN ve az önce okuduğunuz her şey. Kalyx ücretsizdir, hesap ve abonelik gerektirmez.',
     cta: 'Android APK’yı indir',
     telegram: 'Telegram’da takip edin',
-    note: 'Chrome, Edge ve Brave uzantısı: davetle beta. iOS yakında.',
+    note: 'Chrome, Edge ve Brave uzantısı: beta sürümü Chrome Web Store’da. iOS yakında.',
     verify: 'Dosyayı doğrula: her sürüm SHA-256 özetini yayınlar ve aynı anahtarla imzalanır.',
     verifyLink: 'Sürümleri gör',
   },
@@ -270,7 +270,7 @@ const tr: Dict = {
     notice: 'Aşağıdaki metin Fransızca yazılmıştır; yalnızca Fransızca sürüm bağlayıcıdır.',
     privacyTitle: 'Gizlilik politikası',
     privacyIntro: 'Kalyx’te gizliliğiniz bir seçenek değil: mimarinin temelidir. Verilerinizi nasıl koruduğumuz: onları toplamayı reddederek.',
-    privacyMeta: ['Güncelleme: 19 Ekim 2026', 'Kalyx', 'Fransız hukuku ve GDPR'],
+    privacyMeta: ['Güncelleme: 30 Ekim 2026', 'Kalyx', 'Fransız hukuku ve GDPR'],
     privacyContact: 'Verileriniz hakkında bir sorunuz mu var?',
     termsTitle: 'Genel kullanım koşulları',
     termsIntro: 'Kalyx Wallet’ı kullanmadan önce bu koşulları dikkatle okuyun. Sorumlu kullanım çerçevesini ve saklama gerektirmeyen modelin özelliklerini tanımlar.',

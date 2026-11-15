@@ -58,7 +58,13 @@ jest.mock('../../src', () => {
     const path = decodeURIComponent(u.replace('https://p/n', ''));
     if (path === `/v2/accounts/${A}`) return { status: 200, text: async () => JSON.stringify({ ...L.accountActiveW5, balance: 1_000_000_000 }) };
     if (path === `/v2/wallet/${A}/seqno`) return { status: 200, text: async () => '{"seqno":5}' };
-    if (path === '/v2/wallet/emulate') return (globalThis as { __emuDown?: boolean }).__emuDown ? { status: 503, text: async () => '{}' } : { status: 200, text: async () => JSON.stringify(L.emulateV3) };
+    if (path === '/v2/wallet/emulate') {
+      const g = globalThis as { __emuDown?: boolean; __emuFail?: boolean };
+      if (g.__emuDown) return { status: 503, text: async () => '{}' };
+      // Échec prévu (ex. : mint d'un contrat non déployé) : une action en aval échoue.
+      const emu = g.__emuFail ? { ...L.emulateV3, event: { ...L.emulateV3.event, actions: L.emulateV3.event.actions.map((a: object) => ({ ...a, status: 'failed' })) } } : L.emulateV3;
+      return { status: 200, text: async () => JSON.stringify(emu) };
+    }
     if (path === '/v2/blockchain/message') { broadcasts.push(JSON.parse(i!.body!).boc); return { status: 200, text: async () => '{}' }; }
     return { status: 404, text: async () => '{}' };
   });
@@ -87,6 +93,53 @@ beforeAll(() => {
 beforeEach(() => clearTonInFlight());
 
 describe('TON Connect, du QR à la transaction', () => {
+  it('lien lu sur une page du navigateur : refusé si le manifeste appartient à un autre site', async () => {
+    const before = useTonConnect.getState().queue.length;
+    expect(await useTonConnect.getState().openLink(link, { pageHost: 'app-ston.fi.evil.example' })).toBe('tcManifestMismatch');
+    expect(useTonConnect.getState().queue).toHaveLength(before);
+  });
+
+  it('manifeste introuvable : code 2 renvoyé à la dApp, rien mis en file (test « Fake manifest URL »)', async () => {
+    const fetchBefore = global.fetch;
+    const before = useTonConnect.getState().queue.length;
+    const n = sent.length;
+    global.fetch = (async () => { throw new TypeError('Network request failed'); }) as never;
+    try {
+      expect(await useTonConnect.getState().openLink(link)).toBe('tcManifestError');
+    } finally {
+      global.fetch = fetchBefore;
+    }
+    expect(useTonConnect.getState().queue).toHaveLength(before);
+    expect(sent).toHaveLength(n + 1);
+    expect(sent[n].to).toBe(dapp.publicKey);
+    expect(read(n)).toMatchObject({ event: 'connect_error', payload: { code: 2, message: 'App manifest not found' } });
+    sent.splice(n); // les cas suivants lisent les envois par position
+  });
+
+  it('manifeste en erreur HTTP : code 2 ; manifeste illisible ou incomplet : code 3', async () => {
+    const fetchBefore = global.fetch;
+    const start = sent.length;
+    try {
+      let n = sent.length;
+      global.fetch = (async () => ({ ok: false, json: async () => ({}) })) as never;
+      await useTonConnect.getState().openLink(link);
+      expect(read(n)).toMatchObject({ event: 'connect_error', payload: { code: 2 } });
+
+      n = sent.length;
+      global.fetch = (async () => ({ ok: true, json: async () => { throw new SyntaxError('bad json'); } })) as never;
+      expect(await useTonConnect.getState().openLink(link)).toBe('tcManifestMismatch');
+      expect(read(n)).toMatchObject({ event: 'connect_error', payload: { code: 3, message: 'App manifest content error' } });
+
+      n = sent.length;
+      global.fetch = (async () => ({ ok: true, json: async () => ({ name: 'Sans url ni icône' }) })) as never;
+      await useTonConnect.getState().openLink(link);
+      expect(read(n)).toMatchObject({ event: 'connect_error', payload: { code: 3 } });
+    } finally {
+      global.fetch = fetchBefore;
+      sent.splice(start);
+    }
+  });
+
   it('connexion : ton_addr + ton_proof valides, sur le pont de Tonkeeper', async () => {
     expect(await useTonConnect.getState().openLink(link)).toBeNull();
     expect(useTonConnect.getState().queue[0]).toMatchObject({ kind: 'connect', domain: 'app.ston.fi' });
@@ -124,6 +177,49 @@ describe('TON Connect, du QR à la transaction', () => {
     // Le BOC rendu est un message externe vers NOTRE portefeuille.
     const msg = loadMessage(Cell.fromBase64(reply.result).beginParse());
     expect(msg.info.dest?.toString()).toBe(require('@ton/core').Address.parse(art.v5r1.raw).toString());
+  });
+
+  it('échéance de la dApp reprise telle quelle (10 min), plafonnée à une heure (Test Runner « more than 5 minutes »)', async () => {
+    const session = useTonConnect.getState().sessions[0];
+    // Même horloge que la chaîne simulée (1_790_000_000 s).
+    const spy = jest.spyOn(Date, 'now').mockReturnValue(1_790_000_000_000);
+    const validUntilOf = (boc: string) => {
+      const body = loadMessage(Cell.fromBase64(boc).beginParse()).body.beginParse();
+      body.skip(32 + 32); // opcode « sign » + wallet_id (W5)
+      return body.loadUint(32);
+    };
+    try {
+      for (const [id, asked, expected] of [['50', 1_790_000_600, 1_790_000_600], ['51', 1_790_086_400, 1_790_003_600]] as const) {
+        clearTonInFlight();
+        const req = { method: 'sendTransaction', id, params: [JSON.stringify({ valid_until: asked, messages: [{ address: KEYS.keys[4].v4r2.eq, amount: '1000' }] })] };
+        onMessage!({ from: dapp.publicKey, message: base64.encode(encryptMessage(JSON.stringify(req), session.keyPair.publicKey, dapp.secretKey)) });
+        await new Promise((r) => setTimeout(r, 20));
+        await useTonConnect.getState().approveTx({ pin: '000000' } as never);
+        const reply = read(sent.length - 1);
+        expect(reply.id).toBe(id);
+        expect(validUntilOf(reply.result)).toBe(expected);
+      }
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('échec prévu par la simulation : affiché, mais signable (Test Runner « Minting Jetton with Undeployed Contract »)', async () => {
+    const session = useTonConnect.getState().sessions[0];
+    (globalThis as { __emuFail?: boolean }).__emuFail = true;
+    try {
+      clearTonInFlight();
+      const req = { method: 'sendTransaction', id: '60', params: [JSON.stringify({ valid_until: Math.floor(Date.now() / 1000) + 300, messages: [{ address: KEYS.keys[4].v4r2.eq, amount: '1000' }] })] };
+      onMessage!({ from: dapp.publicKey, message: base64.encode(encryptMessage(JSON.stringify(req), session.keyPair.publicKey, dapp.secretKey)) });
+      await new Promise((r) => setTimeout(r, 20));
+      const pending = useTonConnect.getState().queue.find((p) => p.kind === 'tx' && p.requestId === '60');
+      expect(pending?.kind === 'tx' && pending.draft?.emulation?.failed).toBe(true);
+      await useTonConnect.getState().approveTx({ pin: '000000' } as never);
+      const reply = read(sent.length - 1);
+      expect(reply).toMatchObject({ id: '60', result: expect.any(String) });
+    } finally {
+      delete (globalThis as { __emuFail?: boolean }).__emuFail;
+    }
   });
 
   it('émulation indisponible : un transfert de jetons caché dans les données n’est jamais signé', async () => {
@@ -183,6 +279,63 @@ describe('TON Connect, du QR à la transaction', () => {
     await new Promise((r) => setTimeout(r, 20));
     await useTonConnect.getState().rejectTx();
     expect(read(sent.length - 1)).toEqual({ error: { code: 300, message: 'User declined the transaction' }, id: '8' });
+  });
+
+  it('solde insuffisant : code 1 renvoyé d’office, rien montré (Test Runner « insufficient balance »)', async () => {
+    const session = useTonConnect.getState().sessions[0];
+    const before = useTonConnect.getState().queue.length;
+    // Solde simulé : 1 TON ; la dApp en demande 10 000.
+    const req = { method: 'sendTransaction', id: '30', params: [JSON.stringify({ valid_until: Math.floor(Date.now() / 1000) + 300, messages: [{ address: KEYS.keys[4].v4r2.eq, amount: '10000000000000' }] })] };
+    onMessage!({ from: dapp.publicKey, message: base64.encode(encryptMessage(JSON.stringify(req), session.keyPair.publicKey, dapp.secretKey)) });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(read(sent.length - 1)).toMatchObject({ error: { code: 1, message: 'Insufficient balance' }, id: '30' });
+    expect(useTonConnect.getState().queue.length).toBe(before);
+  });
+
+  it('Valider après l’échéance (minuterie pas encore passée) : code 1, rien signé', async () => {
+    const session = useTonConnect.getState().sessions[0];
+    const sentBefore = broadcasts.length;
+    const now = Date.now();
+    const req = { method: 'sendTransaction', id: '32', params: [JSON.stringify({ valid_until: Math.floor(now / 1000) + 600, messages: [{ address: KEYS.keys[4].v4r2.eq, amount: '1' }] })] };
+    onMessage!({ from: dapp.publicKey, message: base64.encode(encryptMessage(JSON.stringify(req), session.keyPair.publicKey, dapp.secretKey)) });
+    await new Promise((r) => setTimeout(r, 30));
+    // 11 minutes plus tard (l'app est restée en arrière-plan) :
+    const spy = jest.spyOn(Date, 'now').mockReturnValue(now + 660_000);
+    try {
+      await expect(useTonConnect.getState().approveTx({ pin: '000000' } as never, 'tx:' + session.clientId + ':32')).rejects.toThrow('tcExpired');
+    } finally {
+      spy.mockRestore();
+    }
+    expect(read(sent.length - 1)).toMatchObject({ error: { code: 1, message: 'Request expired' }, id: '32' });
+    expect(broadcasts.length).toBe(sentBefore);
+  });
+
+  it('échéance passée pendant la confirmation : code 1, rien signé ni diffusé', async () => {
+    const session = useTonConnect.getState().sessions[0];
+    const sentBefore = broadcasts.length;
+    const req = { method: 'sendTransaction', id: '31', params: [JSON.stringify({ valid_until: Math.floor(Date.now() / 1000) + 1, messages: [{ address: KEYS.keys[4].v4r2.eq, amount: '1' }] })] };
+    onMessage!({ from: dapp.publicKey, message: base64.encode(encryptMessage(JSON.stringify(req), session.keyPair.publicKey, dapp.secretKey)) });
+    // La minuterie de Kalyx refuse la demande d'elle-même à l'échéance (+1 s), sans geste de l'utilisateur.
+    await new Promise((r) => setTimeout(r, 2600));
+    expect(read(sent.length - 1)).toMatchObject({ error: { code: 1, message: 'Request expired' }, id: '31' });
+    // Valider ensuite ne signe rien : la demande n'existe plus.
+    await expect(useTonConnect.getState().approveTx({ pin: '000000' } as never, 'tx:' + session.clientId + ':31')).rejects.toThrow('tcNothingPending');
+    expect(broadcasts.length).toBe(sentBefore);
+    expect(useTonConnect.getState().queue.some((p) => p.kind === 'tx' && p.requestId === '31')).toBe(false);
+  });
+
+  it('même demande relivrée par le pont : une seule entrée en file', async () => {
+    const session = useTonConnect.getState().sessions[0];
+    const before = useTonConnect.getState().queue.length;
+    const req = { method: 'signData', id: '40', params: [JSON.stringify({ type: 'text', text: 'deux fois' })] };
+    const msg = base64.encode(encryptMessage(JSON.stringify(req), session.keyPair.publicKey, dapp.secretKey));
+    onMessage!({ from: dapp.publicKey, message: msg });
+    onMessage!({ from: dapp.publicKey, message: msg });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(useTonConnect.getState().queue.length).toBe(before + 1);
+    await useTonConnect.getState().rejectSignData();
+    expect(read(sent.length - 1)).toEqual({ error: { code: 300, message: 'User declined the request' }, id: '40' });
+    expect(useTonConnect.getState().queue.length).toBe(before);
   });
 
   it('sous-compte actif : la transaction est refusée avant toute signature', async () => {

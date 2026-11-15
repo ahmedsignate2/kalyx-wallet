@@ -4,7 +4,7 @@ const nl: Dict = {
   meta: {
     title: 'Kalyx Wallet — Non-custodial multi-chain cryptowallet',
     description:
-      'Je sleutels blijven op je telefoon. Bitcoin, Ethereum, TON, Solana en 65 netwerken, elke handtekening uitgelegd vóór je tekent. Gratis, zonder account.',
+      'Je sleutels blijven op je telefoon. Bitcoin, Ethereum, TON, Solana en 64 netwerken, elke handtekening uitgelegd vóór je tekent. Gratis, zonder account.',
   },
   nav: {
     how: 'Hoe het werkt',
@@ -61,8 +61,8 @@ const nl: Dict = {
     steps: [
       {
         title: 'Eén saldo. Al je chains.',
-        text: 'Bitcoin, Ethereum en zijn Layer 2’s, Solana: 65 netwerken samengevat in één getal, één curve. Het saldo verschijnt uit de cache nog vóór het netwerk antwoordt.',
-        value: '65',
+        text: 'Bitcoin, Ethereum en zijn Layer 2’s, Solana: 64 netwerken samengevat in één getal, één curve. Het saldo verschijnt uit de cache nog vóór het netwerk antwoordt.',
+        value: '64',
         label: 'netwerken',
       },
       {
@@ -241,7 +241,7 @@ const nl: Dict = {
     sub: 'Twaalf woorden, een pincode en alles wat je net hebt gelezen. Kalyx is gratis, zonder account en zonder abonnement.',
     cta: 'Android-APK downloaden',
     telegram: 'Volg op Telegram',
-    note: 'Extensie voor Chrome, Edge en Brave: bèta op uitnodiging. iOS volgt.',
+    note: 'Extensie voor Chrome, Edge en Brave: bèta beschikbaar in de Chrome Web Store. iOS volgt.',
     verify: 'Controleer het bestand: elke versie publiceert zijn SHA-256-checksum en is met dezelfde sleutel ondertekend.',
     verifyLink: 'Releases bekijken',
   },
@@ -270,7 +270,7 @@ const nl: Dict = {
     notice: 'De onderstaande tekst is in het Frans opgesteld; alleen de Franse versie is juridisch bindend.',
     privacyTitle: 'Privacybeleid',
     privacyIntro: 'Bij Kalyx is je privacy geen optie: het is de basis van de architectuur. Zo beschermen we je gegevens — door ze niet te verzamelen.',
-    privacyMeta: ['Bijgewerkt: 19 oktober 2026', 'Kalyx', 'Frans recht en AVG'],
+    privacyMeta: ['Bijgewerkt: 30 oktober 2026', 'Kalyx', 'Frans recht en AVG'],
     privacyContact: 'Een vraag over je gegevens?',
     termsTitle: 'Algemene gebruiksvoorwaarden',
     termsIntro: 'Lees deze voorwaarden aandachtig voordat je Kalyx Wallet gebruikt. Ze bepalen het kader voor verantwoord gebruik en de bijzonderheden van het non-custodial model.',

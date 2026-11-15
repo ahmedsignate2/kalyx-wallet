@@ -4,7 +4,7 @@ const ja: Dict = {
   meta: {
     title: 'Kalyx Wallet — ノンカストディアル・マルチチェーン暗号資産ウォレット',
     description:
-      '鍵はあなたのスマホの中に。Bitcoin、Ethereum、TON、Solana と 65 のネットワーク。すべての署名は、署名する前に説明されます。無料、アカウント不要。',
+      '鍵はあなたのスマホの中に。Bitcoin、Ethereum、TON、Solana と 64 のネットワーク。すべての署名は、署名する前に説明されます。無料、アカウント不要。',
   },
   nav: {
     how: '仕組み',
@@ -61,8 +61,8 @@ const ja: Dict = {
     steps: [
       {
         title: 'ひとつの残高。すべてのチェーン。',
-        text: 'Bitcoin、Ethereum とその Layer 2、Solana：65 のネットワークをひとつの数字、ひとつの曲線に集約。残高はネットワークが応答する前にキャッシュから表示されます。',
-        value: '65',
+        text: 'Bitcoin、Ethereum とその Layer 2、Solana：64 のネットワークをひとつの数字、ひとつの曲線に集約。残高はネットワークが応答する前にキャッシュから表示されます。',
+        value: '64',
         label: 'ネットワーク',
       },
       {
@@ -241,7 +241,7 @@ const ja: Dict = {
     sub: '12 の単語、ひとつの PIN、そして今読んだすべて。Kalyx は無料、アカウント不要、サブスクリプションなし。',
     cta: 'Android 版 APK をダウンロード',
     telegram: 'Telegram でフォロー',
-    note: 'Chrome・Edge・Brave 拡張機能：招待制ベータ。iOS は近日公開。',
+    note: 'Chrome・Edge・Brave 拡張機能：ベータ版を Chrome ウェブストアで公開中。iOS は近日公開。',
     verify: 'ファイルを検証：各リリースは SHA-256 チェックサムを公開し、同じ鍵で署名されています。',
     verifyLink: 'リリースを見る',
   },
@@ -270,7 +270,7 @@ const ja: Dict = {
     notice: '以下の文書はフランス語で作成されています。法的効力を持つのはフランス語版のみです。',
     privacyTitle: 'プライバシーポリシー',
     privacyIntro: 'Kalyx にとってプライバシーはオプションではなく、アーキテクチャの土台です。データを収集しないことで、あなたのデータを守ります。',
-    privacyMeta: ['更新：2026 年 10 月 19 日', 'Kalyx', 'フランス法および GDPR'],
+    privacyMeta: ['更新：2026 年 10 月 30 日', 'Kalyx', 'フランス法および GDPR'],
     privacyContact: 'データについてのご質問は？',
     termsTitle: '利用規約',
     termsIntro: 'Kalyx Wallet を使用する前に、この規約をよくお読みください。責任ある利用の枠組みと、ノンカストディアルモデルの特性を定めています。',

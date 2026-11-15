@@ -86,7 +86,8 @@ interface TcState {
   hydrated: boolean;
   hydrate: () => Promise<void>;
   /** Lien ou QR scanné. Rend un message d'erreur lisible, ou null si la demande est affichée. */
-  openLink: (text: string) => Promise<string | null>;
+  /** `pageHost` : page du navigateur intégré qui affichait ce lien ; son manifeste doit lui appartenir. */
+  openLink: (text: string, opts?: { pageHost?: string }) => Promise<string | null>;
   approveConnect: (unlock: Unlock) => Promise<void>;
   rejectConnect: () => Promise<void>;
   /** `expected` : identité (`pendingKey`) de la demande MONTRÉE — une autre n'est jamais signée ni refusée à sa place. */
@@ -147,17 +148,44 @@ async function persist(sessions: TcSession[]): Promise<void> {
 
 const listeners = new Map<string, BridgeListener>();
 
-async function fetchManifest(url: string): Promise<DappManifest | null> {
+/** Au-delà, pas de minuterie (Android déconseille les longues) : l'échéance est revérifiée à la signature. */
+const EXPIRY_TIMER_MAX_MS = 15 * 60 * 1000;
+
+/**
+ * Manifeste de la dApp. `not_found` : injoignable ou réponse en erreur (code 2) ;
+ * `content` : reçu mais illisible ou incomplet (code 3). La dApp attend l'un ou l'autre.
+ */
+type ManifestResult = { manifest: DappManifest } | { error: 'not_found' | 'content' };
+
+async function fetchManifest(url: string): Promise<ManifestResult> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 8000);
   try {
-    const res = await fetch(url, { signal: ctl.signal });
-    return res.ok ? parseManifest(await res.json()) : null;
-  } catch {
-    return null;
+    let res: Response;
+    try {
+      res = await fetch(url, { signal: ctl.signal });
+    } catch {
+      return { error: 'not_found' };
+    }
+    if (!res.ok) return { error: 'not_found' };
+    let json: unknown;
+    try {
+      json = await res.json();
+    } catch {
+      return { error: 'content' };
+    }
+    const manifest = parseManifest(json);
+    if (!manifest || !manifestOriginMatches(url, manifest)) return { error: 'content' };
+    return { manifest };
   } finally {
     clearTimeout(timer);
   }
+}
+
+function manifestError(error: 'not_found' | 'content'): { code: number; message: string } {
+  return error === 'not_found'
+    ? { code: TC_ERROR.MANIFEST_NOT_FOUND, message: 'App manifest not found' }
+    : { code: TC_ERROR.MANIFEST_CONTENT_ERROR, message: 'App manifest content error' };
 }
 
 /**
@@ -226,13 +254,32 @@ export const useTonConnect = create<TcState>((set, get) => {
       return;
     }
     const pending: TcPending = { kind: 'tx', session, requestId: id, tx: parsed.tx, draft: null, ...(jsCallId !== undefined ? { jsCallId } : {}) };
+    // Même demande reçue deux fois (le pont la relivre) : une seule fenêtre, une seule réponse.
+    if (stillQueued(get().queue, pending)) return;
     set({ queue: [...get().queue, pending] });
+    // Échéance atteinte pendant que l'écran est ouvert : la dApp reçoit l'erreur sans attendre un geste.
+    const left = parsed.tx.validUntil ? parsed.tx.validUntil * 1000 - Date.now() : null;
+    if (left !== null && left <= EXPIRY_TIMER_MAX_MS) {
+      const timer = setTimeout(() => void expireTx(pending), Math.max(0, left) + 1000);
+      // Node (tests) : la minuterie ne retient pas le processus. Sans effet dans l'app.
+      (timer as { unref?: () => void }).unref?.();
+    }
     // L'émulation arrive après : l'écran s'ouvre tout de suite, le bilan se complète.
     const adapter = getAdapterV2(session.chainId);
     if (adapter instanceof TonAdapterV2) {
       adapter
         .prepareDappTransfer(session.address, parsed.tx)
-        .then((draft) => set({ queue: get().queue.map((p) => (p === pending ? { ...pending, draft } : p)) }))
+        .then((draft) => {
+          console.log('[KALYX-TC] tx:simulée', { emulation: draft.emulation ? (draft.emulation.failed ? 'échec prévu' : 'ok') : 'aucune', deploy: parsed.tx.messages.some((m) => !!m.init) });
+          // Montants supérieurs au solde : requête impossible, refusée d'office (code 1) plutôt que montrée.
+          const total = parsed.tx.messages.reduce((a, m) => a + m.amount, 0n);
+          if (total > draft.balance && stillQueued(get().queue, pending)) {
+            set({ queue: without(get().queue, pending) });
+            void replyTx(pending, { error: { code: TC_ERROR.BAD_REQUEST, message: 'Insufficient balance' }, id }).catch(() => {});
+            return;
+          }
+          set({ queue: get().queue.map((p) => (p === pending ? { ...pending, draft } : p)) });
+        })
         .catch((e) => set({ queue: get().queue.map((p) => (p === pending ? { ...pending, error: e instanceof Error ? e.message : String(e) } : p)) }));
     }
   };
@@ -245,7 +292,10 @@ export const useTonConnect = create<TcState>((set, get) => {
       reply({ error: { code: TC_ERROR.BAD_REQUEST, message: 'Bad signData request' }, id });
       return;
     }
-    set({ queue: [...get().queue, { kind: 'signData', session, requestId: id, payload, ...(jsCallId !== undefined ? { jsCallId } : {}) }] });
+    const pending: TcPending = { kind: 'signData', session, requestId: id, payload, ...(jsCallId !== undefined ? { jsCallId } : {}) };
+    // Même demande reçue deux fois (le pont la relivre) : une seule fenêtre, une seule réponse.
+    if (stillQueued(get().queue, pending)) return;
+    set({ queue: [...get().queue, pending] });
   };
 
   /** Répond à la dApp d'une demande de transaction, par son transport. */
@@ -254,6 +304,14 @@ export const useTonConnect = create<TcState>((set, get) => {
   /** Après la réponse : retour vers la dApp (lien `ret` de sa connexion, revalidé). Rien pour le navigateur intégré. */
   const backToDapp = (p: Extract<TcPending, { kind: 'tx' | 'signData' }>, hint: boolean) => {
     if (p.session.bridge !== JS_BRIDGE) returnToDappOrHint(tonReturnUrl(p.session.ret, p.session.manifest.url), hint);
+  };
+  /** Demande dont l'échéance est passée : retirée, et la dApp reçoit le code 1. `true` si c'était le cas. */
+  const expireTx = async (p: TcPending): Promise<boolean> => {
+    if (p.kind !== 'tx' || !p.tx.validUntil || p.tx.validUntil > Math.floor(Date.now() / 1000)) return false;
+    if (!stillQueued(get().queue, p)) return true;
+    set({ queue: without(get().queue, p) });
+    await replyTx(p, { error: { code: TC_ERROR.BAD_REQUEST, message: 'Request expired' }, id: p.requestId }).catch(() => {});
+    return true;
   };
 
   const remove = async (clientId: string) => {
@@ -325,14 +383,21 @@ export const useTonConnect = create<TcState>((set, get) => {
       relisten();
     },
 
-    openLink: async (text) => {
+    openLink: async (text, opts) => {
       const link = parseConnectLink(text);
       console.log('[KALYX-TC] openLink', { parsed: !!link });
       if (!link) return 'tcInvalidLink';
-      const manifest = await fetchManifest(link.request.manifestUrl);
-      console.log('[KALYX-TC] manifest', { url: link.request.manifestUrl, ok: !!manifest });
-      if (!manifest) return 'tcManifestError';
-      if (!manifestOriginMatches(link.request.manifestUrl, manifest)) return 'tcManifestMismatch';
+      const got = await fetchManifest(link.request.manifestUrl);
+      console.log('[KALYX-TC] manifest', { url: link.request.manifestUrl, ok: 'manifest' in got });
+      if ('error' in got) {
+        // La dApp attend une réponse : sans elle, elle reste sur « connexion en cours ».
+        const event = { event: 'connect_error', id: await nextEventId(), payload: manifestError(got.error) };
+        await sendTo(link.bridge, newSessionKeyPair(), link.clientId, event).catch(() => {});
+        return got.error === 'not_found' ? 'tcManifestError' : 'tcManifestMismatch';
+      }
+      const manifest = got.manifest;
+      // Lien lu sur une page du navigateur : un site piégé ne peut pas demander une connexion au nom d'un autre.
+      if (opts?.pageHost !== undefined && !pageMatchesManifest(opts.pageHost, manifest)) return 'tcManifestMismatch';
       const proof = link.request.items.find((i) => i.name === 'ton_proof') as { payload?: string } | undefined;
       set({ queue: [...get().queue, { kind: 'connect', link, manifest, domain: manifestDomain(manifest), proofPayload: proof?.payload }] });
       return null;
@@ -404,6 +469,7 @@ export const useTonConnect = create<TcState>((set, get) => {
       const p = target(get().queue, expected);
       console.log('[KALYX-TC] approveTx:start', { pending: p?.kind ?? null, emulation: p?.kind === 'tx' ? (p.draft?.emulation ? 'ok' : p.error ? `erreur: ${p.error}` : 'aucune') : null });
       if (p?.kind !== 'tx') throw new Error('tcNothingPending');
+      if (await expireTx(p)) throw new Error('tcExpired');
       await (await import('../whitelistStore')).assertDappAllowed(); // liste blanche en vigueur : pas de transaction de dApp
       const { session } = p;
       const w = useWallet.getState();
@@ -415,8 +481,11 @@ export const useTonConnect = create<TcState>((set, get) => {
        * Jamais à l'aveugle : sans émulation MONTRÉE, seuls les envois simples
        * de TON (ce que l'écran affiche en entier) sont signables. Un transfert
        * de jetons ou de NFT caché dans les données serait sinon invisible.
+       * Échec PRÉVU par la simulation : l'écran l'affiche en rouge, mais la
+       * décision reste à l'utilisateur. La simulation compte aussi l'échec
+       * d'une étape en aval (déploiement d'un contrat, mint de jetons) qui ne
+       * coûte rien au portefeuille, et bloquait des transactions valides.
        */
-      if (p.draft?.emulation?.failed) throw new Error('tcWillFail');
       if (!p.draft?.emulation && !blindSafe(p.tx.messages)) throw new Error('tcCannotVerify');
       const adapter = getAdapterV2(session.chainId);
       if (!(adapter instanceof TonAdapterV2)) throw new Error('TON indisponible');
@@ -425,6 +494,8 @@ export const useTonConnect = create<TcState>((set, get) => {
       const signed = await withTonSigner(session.chainId, unlock, (signer) => adapter.signDappTransfer(draft, signer));
       // Demande retirée pendant la signature (la dApp s'est déconnectée) : rien n'est diffusé.
       if (!stillQueued(get().queue, p)) throw new Error('tcNothingPending');
+      // Échéance passée pendant la saisie du code : rien n'est diffusé.
+      if (await expireTx(p)) throw new Error('tcExpired');
       await adapter.broadcastDapp(signed);
       set({ queue: without(get().queue, p) });
       await replyTx(p, { result: signed.boc, id: p.requestId }).catch(() => {});
@@ -508,8 +579,12 @@ export const useTonConnect = create<TcState>((set, get) => {
         const request = validConnectRequest(call.params[1]);
         const fail = async (code: number, message: string) => jsResolve(host, call.id, { event: 'connect_error', id: await nextEventId(), payload: { code, message } });
         if (!request) return fail(TC_ERROR.BAD_REQUEST, 'Bad connect request');
-        const manifest = await fetchManifest(request.manifestUrl);
-        if (!manifest || !manifestOriginMatches(request.manifestUrl, manifest)) return fail(TC_ERROR.BAD_REQUEST, 'Manifest unavailable or mismatched');
+        const got = await fetchManifest(request.manifestUrl);
+        if ('error' in got) {
+          const e = manifestError(got.error);
+          return fail(e.code, e.message);
+        }
+        const manifest = got.manifest;
         if (!pageMatchesManifest(host, manifest)) {
           technicalLogger.logDapp(`tonconnect js: page ${host} ≠ manifeste ${manifest.url}`);
           return fail(TC_ERROR.BAD_REQUEST, 'Manifest does not belong to this page');

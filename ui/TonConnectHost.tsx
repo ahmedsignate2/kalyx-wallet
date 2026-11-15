@@ -40,6 +40,7 @@ function readable(e: unknown, t: (k: never) => string, context: 'connect' | 'sig
   const msg = e instanceof Error ? e.message : String(e);
   technicalLogger.logDapp(`tonconnect: ${msg}`);
   if (isWalletError(e)) return e;
+  if (msg === 'tcExpired') return new UserFacingError(t('wcErrRequestExpired' as never));
   if (msg.startsWith('tc')) return new UserFacingError(t(msg as never));
   /*
    * Connexion : « connexion impossible ». Transaction ou signature : la phrase
@@ -213,7 +214,7 @@ function TxSheet({ p }: { p: Extract<TcPending, { kind: 'tx' }> }) {
       {blind ? <Text variant="caption" tone="danger">{t('tcCannotVerify')}</Text> : null}
       {wrongWallet ? <Text variant="caption" tone="danger">{t('tcWrongWallet')}</Text> : null}
       {wrongAccount ? <TonAccessNotice mainIndex={sessionAccount ? sessionAccount.index : -1} message={t('tcWrongAccount')} /> : null}
-      <Button label={t('tcApprove')} onPress={() => setConfirming(true)} disabled={wrongWallet || wrongAccount || loading || !!e?.failed || blind} />
+      <Button label={t('tcApprove')} onPress={() => setConfirming(true)} disabled={wrongWallet || wrongAccount || loading || blind} />
       <Button label={t('tcReject')} variant="secondary" onPress={() => void rejectTx(pendingKey(p))} />
       <ConfirmUnlock
         visible={confirming}
