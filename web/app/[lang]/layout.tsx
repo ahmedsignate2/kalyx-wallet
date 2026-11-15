@@ -11,6 +11,9 @@ export function generateStaticParams() {
 
 const SITE = 'https://kalyxwallet.com';
 
+/** Image des aperçus de lien (X, Telegram, WhatsApp…) : 1200×630. */
+const OG_IMAGE = { url: `${SITE}/og.png`, width: 1200, height: 630, alt: 'Kalyx Wallet' };
+
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
   const { lang } = await params;
   if (!isLocale(lang)) return {};
@@ -30,8 +33,9 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
       siteName: 'Kalyx Wallet',
       type: 'website',
       locale: HTML_LANG[lang].replace('-', '_'),
+      images: [OG_IMAGE],
     },
-    twitter: { card: 'summary_large_image', title: t.meta.title, description: t.meta.description, creator: '@kalyxntw' },
+    twitter: { card: 'summary_large_image', title: t.meta.title, description: t.meta.description, creator: '@kalyxntw', images: [OG_IMAGE.url] },
     icons: { icon: '/icon.png' },
   };
 }
