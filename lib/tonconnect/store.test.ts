@@ -58,7 +58,13 @@ jest.mock('../../src', () => {
     const path = decodeURIComponent(u.replace('https://p/n', ''));
     if (path === `/v2/accounts/${A}`) return { status: 200, text: async () => JSON.stringify({ ...L.accountActiveW5, balance: 1_000_000_000 }) };
     if (path === `/v2/wallet/${A}/seqno`) return { status: 200, text: async () => '{"seqno":5}' };
-    if (path === '/v2/wallet/emulate') return (globalThis as { __emuDown?: boolean }).__emuDown ? { status: 503, text: async () => '{}' } : { status: 200, text: async () => JSON.stringify(L.emulateV3) };
+    if (path === '/v2/wallet/emulate') {
+      const g = globalThis as { __emuDown?: boolean; __emuFail?: boolean };
+      if (g.__emuDown) return { status: 503, text: async () => '{}' };
+      // Échec prévu (ex. : mint d'un contrat non déployé) : une action en aval échoue.
+      const emu = g.__emuFail ? { ...L.emulateV3, event: { ...L.emulateV3.event, actions: L.emulateV3.event.actions.map((a: object) => ({ ...a, status: 'failed' })) } } : L.emulateV3;
+      return { status: 200, text: async () => JSON.stringify(emu) };
+    }
     if (path === '/v2/blockchain/message') { broadcasts.push(JSON.parse(i!.body!).boc); return { status: 200, text: async () => '{}' }; }
     return { status: 404, text: async () => '{}' };
   });
@@ -195,6 +201,24 @@ describe('TON Connect, du QR à la transaction', () => {
       }
     } finally {
       spy.mockRestore();
+    }
+  });
+
+  it('échec prévu par la simulation : affiché, mais signable (Test Runner « Minting Jetton with Undeployed Contract »)', async () => {
+    const session = useTonConnect.getState().sessions[0];
+    (globalThis as { __emuFail?: boolean }).__emuFail = true;
+    try {
+      clearTonInFlight();
+      const req = { method: 'sendTransaction', id: '60', params: [JSON.stringify({ valid_until: Math.floor(Date.now() / 1000) + 300, messages: [{ address: KEYS.keys[4].v4r2.eq, amount: '1000' }] })] };
+      onMessage!({ from: dapp.publicKey, message: base64.encode(encryptMessage(JSON.stringify(req), session.keyPair.publicKey, dapp.secretKey)) });
+      await new Promise((r) => setTimeout(r, 20));
+      const pending = useTonConnect.getState().queue.find((p) => p.kind === 'tx' && p.requestId === '60');
+      expect(pending?.kind === 'tx' && pending.draft?.emulation?.failed).toBe(true);
+      await useTonConnect.getState().approveTx({ pin: '000000' } as never);
+      const reply = read(sent.length - 1);
+      expect(reply).toMatchObject({ id: '60', result: expect.any(String) });
+    } finally {
+      delete (globalThis as { __emuFail?: boolean }).__emuFail;
     }
   });
 

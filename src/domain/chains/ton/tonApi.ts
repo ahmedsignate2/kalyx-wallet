@@ -89,7 +89,7 @@ function seg(address: string): string {
 }
 
 /** Attentes avant de rediffuser après un 429. */
-export const BROADCAST_RETRY_MS = [1500, 3000];
+export const BROADCAST_RETRY_MS = [1500, 3000, 5000, 8000];
 
 export class TonApiClient {
   constructor(
@@ -184,7 +184,7 @@ export class TonApiClient {
   /** Diffuse un message externe. Le proxy relaie par TON Center si TonAPI sature. */
   async sendBoc(boc: string): Promise<void> {
     /*
-     * 429 (trop de requêtes) : on réessaie le MÊME message signé, deux fois.
+     * 429 (trop de requêtes) : on réessaie le MÊME message signé (4 fois, ~17 s).
      * Sans risque : un message TON déjà accepté (même seqno) ne s'exécute qu'une fois.
      */
     let r = await this.call('POST', '/v2/blockchain/message', { boc });

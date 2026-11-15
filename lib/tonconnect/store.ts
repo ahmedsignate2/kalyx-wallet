@@ -477,8 +477,11 @@ export const useTonConnect = create<TcState>((set, get) => {
        * Jamais à l'aveugle : sans émulation MONTRÉE, seuls les envois simples
        * de TON (ce que l'écran affiche en entier) sont signables. Un transfert
        * de jetons ou de NFT caché dans les données serait sinon invisible.
+       * Échec PRÉVU par la simulation : l'écran l'affiche en rouge, mais la
+       * décision reste à l'utilisateur. La simulation compte aussi l'échec
+       * d'une étape en aval (déploiement d'un contrat, mint de jetons) qui ne
+       * coûte rien au portefeuille, et bloquait des transactions valides.
        */
-      if (p.draft?.emulation?.failed) throw new Error('tcWillFail');
       if (!p.draft?.emulation && !blindSafe(p.tx.messages)) throw new Error('tcCannotVerify');
       const adapter = getAdapterV2(session.chainId);
       if (!(adapter instanceof TonAdapterV2)) throw new Error('TON indisponible');

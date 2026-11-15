@@ -214,7 +214,7 @@ function TxSheet({ p }: { p: Extract<TcPending, { kind: 'tx' }> }) {
       {blind ? <Text variant="caption" tone="danger">{t('tcCannotVerify')}</Text> : null}
       {wrongWallet ? <Text variant="caption" tone="danger">{t('tcWrongWallet')}</Text> : null}
       {wrongAccount ? <TonAccessNotice mainIndex={sessionAccount ? sessionAccount.index : -1} message={t('tcWrongAccount')} /> : null}
-      <Button label={t('tcApprove')} onPress={() => setConfirming(true)} disabled={wrongWallet || wrongAccount || loading || !!e?.failed || blind} />
+      <Button label={t('tcApprove')} onPress={() => setConfirming(true)} disabled={wrongWallet || wrongAccount || loading || blind} />
       <Button label={t('tcReject')} variant="secondary" onPress={() => void rejectTx(pendingKey(p))} />
       <ConfirmUnlock
         visible={confirming}
