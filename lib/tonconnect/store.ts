@@ -254,6 +254,8 @@ export const useTonConnect = create<TcState>((set, get) => {
       return;
     }
     const pending: TcPending = { kind: 'tx', session, requestId: id, tx: parsed.tx, draft: null, ...(jsCallId !== undefined ? { jsCallId } : {}) };
+    // Même demande reçue deux fois (le pont la relivre) : une seule fenêtre, une seule réponse.
+    if (stillQueued(get().queue, pending)) return;
     set({ queue: [...get().queue, pending] });
     // Échéance atteinte pendant que l'écran est ouvert : la dApp reçoit l'erreur sans attendre un geste.
     const left = parsed.tx.validUntil ? parsed.tx.validUntil * 1000 - Date.now() : null;
@@ -264,6 +266,7 @@ export const useTonConnect = create<TcState>((set, get) => {
       adapter
         .prepareDappTransfer(session.address, parsed.tx)
         .then((draft) => {
+          console.log('[KALYX-TC] tx:simulée', { emulation: draft.emulation ? (draft.emulation.failed ? 'échec prévu' : 'ok') : 'aucune', deploy: parsed.tx.messages.some((m) => !!m.init) });
           // Montants supérieurs au solde : requête impossible, refusée d'office (code 1) plutôt que montrée.
           const total = parsed.tx.messages.reduce((a, m) => a + m.amount, 0n);
           if (total > draft.balance && stillQueued(get().queue, pending)) {
@@ -285,7 +288,10 @@ export const useTonConnect = create<TcState>((set, get) => {
       reply({ error: { code: TC_ERROR.BAD_REQUEST, message: 'Bad signData request' }, id });
       return;
     }
-    set({ queue: [...get().queue, { kind: 'signData', session, requestId: id, payload, ...(jsCallId !== undefined ? { jsCallId } : {}) }] });
+    const pending: TcPending = { kind: 'signData', session, requestId: id, payload, ...(jsCallId !== undefined ? { jsCallId } : {}) };
+    // Même demande reçue deux fois (le pont la relivre) : une seule fenêtre, une seule réponse.
+    if (stillQueued(get().queue, pending)) return;
+    set({ queue: [...get().queue, pending] });
   };
 
   /** Répond à la dApp d'une demande de transaction, par son transport. */

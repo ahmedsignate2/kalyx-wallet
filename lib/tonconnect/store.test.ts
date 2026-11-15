@@ -255,6 +255,20 @@ describe('TON Connect, du QR à la transaction', () => {
     expect(useTonConnect.getState().queue.some((p) => p.kind === 'tx' && p.requestId === '31')).toBe(false);
   });
 
+  it('même demande relivrée par le pont : une seule entrée en file', async () => {
+    const session = useTonConnect.getState().sessions[0];
+    const before = useTonConnect.getState().queue.length;
+    const req = { method: 'signData', id: '40', params: [JSON.stringify({ type: 'text', text: 'deux fois' })] };
+    const msg = base64.encode(encryptMessage(JSON.stringify(req), session.keyPair.publicKey, dapp.secretKey));
+    onMessage!({ from: dapp.publicKey, message: msg });
+    onMessage!({ from: dapp.publicKey, message: msg });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(useTonConnect.getState().queue.length).toBe(before + 1);
+    await useTonConnect.getState().rejectSignData();
+    expect(read(sent.length - 1)).toEqual({ error: { code: 300, message: 'User declined the request' }, id: '40' });
+    expect(useTonConnect.getState().queue.length).toBe(before);
+  });
+
   it('sous-compte actif : la transaction est refusée avant toute signature', async () => {
     const session = useTonConnect.getState().sessions[0];
     const w = require('../walletStore').useWallet.getState();

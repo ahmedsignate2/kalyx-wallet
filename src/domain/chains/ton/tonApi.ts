@@ -88,6 +88,9 @@ function seg(address: string): string {
   return encodeURIComponent(address).replace(/%3A/gi, ':');
 }
 
+/** Attentes avant de rediffuser après un 429. */
+export const BROADCAST_RETRY_MS = [1500, 3000];
+
 export class TonApiClient {
   constructor(
     /** `https://<proxy>/<mainnet|testnet>` */
@@ -180,7 +183,15 @@ export class TonApiClient {
 
   /** Diffuse un message externe. Le proxy relaie par TON Center si TonAPI sature. */
   async sendBoc(boc: string): Promise<void> {
-    const r = await this.call('POST', '/v2/blockchain/message', { boc });
+    /*
+     * 429 (trop de requêtes) : on réessaie le MÊME message signé, deux fois.
+     * Sans risque : un message TON déjà accepté (même seqno) ne s'exécute qu'une fois.
+     */
+    let r = await this.call('POST', '/v2/blockchain/message', { boc });
+    for (let i = 0; r.status === 429 && i < BROADCAST_RETRY_MS.length; i++) {
+      await new Promise((ok) => setTimeout(ok, BROADCAST_RETRY_MS[i]));
+      r = await this.call('POST', '/v2/blockchain/message', { boc });
+    }
     if (r.status !== 200) throw new WalletError('BROADCAST_FAILED', `TON : diffusion refusée (HTTP ${r.status}) ${String(r.json?.error ?? '').slice(0, 160)}`);
   }
 
