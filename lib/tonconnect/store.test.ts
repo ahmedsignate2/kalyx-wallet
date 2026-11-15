@@ -292,14 +292,34 @@ describe('TON Connect, du QR à la transaction', () => {
     expect(useTonConnect.getState().queue.length).toBe(before);
   });
 
+  it('Valider après l’échéance (minuterie pas encore passée) : code 1, rien signé', async () => {
+    const session = useTonConnect.getState().sessions[0];
+    const sentBefore = broadcasts.length;
+    const now = Date.now();
+    const req = { method: 'sendTransaction', id: '32', params: [JSON.stringify({ valid_until: Math.floor(now / 1000) + 600, messages: [{ address: KEYS.keys[4].v4r2.eq, amount: '1' }] })] };
+    onMessage!({ from: dapp.publicKey, message: base64.encode(encryptMessage(JSON.stringify(req), session.keyPair.publicKey, dapp.secretKey)) });
+    await new Promise((r) => setTimeout(r, 30));
+    // 11 minutes plus tard (l'app est restée en arrière-plan) :
+    const spy = jest.spyOn(Date, 'now').mockReturnValue(now + 660_000);
+    try {
+      await expect(useTonConnect.getState().approveTx({ pin: '000000' } as never, 'tx:' + session.clientId + ':32')).rejects.toThrow('tcExpired');
+    } finally {
+      spy.mockRestore();
+    }
+    expect(read(sent.length - 1)).toMatchObject({ error: { code: 1, message: 'Request expired' }, id: '32' });
+    expect(broadcasts.length).toBe(sentBefore);
+  });
+
   it('échéance passée pendant la confirmation : code 1, rien signé ni diffusé', async () => {
     const session = useTonConnect.getState().sessions[0];
     const sentBefore = broadcasts.length;
     const req = { method: 'sendTransaction', id: '31', params: [JSON.stringify({ valid_until: Math.floor(Date.now() / 1000) + 1, messages: [{ address: KEYS.keys[4].v4r2.eq, amount: '1' }] })] };
     onMessage!({ from: dapp.publicKey, message: base64.encode(encryptMessage(JSON.stringify(req), session.keyPair.publicKey, dapp.secretKey)) });
-    await new Promise((r) => setTimeout(r, 1200));
-    await expect(useTonConnect.getState().approveTx({ pin: '000000' } as never)).rejects.toThrow('tcExpired');
+    // La minuterie de Kalyx refuse la demande d'elle-même à l'échéance (+1 s), sans geste de l'utilisateur.
+    await new Promise((r) => setTimeout(r, 2600));
     expect(read(sent.length - 1)).toMatchObject({ error: { code: 1, message: 'Request expired' }, id: '31' });
+    // Valider ensuite ne signe rien : la demande n'existe plus.
+    await expect(useTonConnect.getState().approveTx({ pin: '000000' } as never, 'tx:' + session.clientId + ':31')).rejects.toThrow('tcNothingPending');
     expect(broadcasts.length).toBe(sentBefore);
     expect(useTonConnect.getState().queue.some((p) => p.kind === 'tx' && p.requestId === '31')).toBe(false);
   });

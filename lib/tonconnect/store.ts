@@ -259,7 +259,11 @@ export const useTonConnect = create<TcState>((set, get) => {
     set({ queue: [...get().queue, pending] });
     // Échéance atteinte pendant que l'écran est ouvert : la dApp reçoit l'erreur sans attendre un geste.
     const left = parsed.tx.validUntil ? parsed.tx.validUntil * 1000 - Date.now() : null;
-    if (left !== null && left <= EXPIRY_TIMER_MAX_MS) setTimeout(() => void expireTx(pending), Math.max(0, left) + 1000);
+    if (left !== null && left <= EXPIRY_TIMER_MAX_MS) {
+      const timer = setTimeout(() => void expireTx(pending), Math.max(0, left) + 1000);
+      // Node (tests) : la minuterie ne retient pas le processus. Sans effet dans l'app.
+      (timer as { unref?: () => void }).unref?.();
+    }
     // L'émulation arrive après : l'écran s'ouvre tout de suite, le bilan se complète.
     const adapter = getAdapterV2(session.chainId);
     if (adapter instanceof TonAdapterV2) {
