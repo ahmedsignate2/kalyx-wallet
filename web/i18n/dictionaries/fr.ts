@@ -244,6 +244,7 @@ const fr = {
     sub: 'Douze mots, un PIN, et tout ce que vous venez de lire. Kalyx est gratuit, sans compte et sans abonnement.',
     cta: 'Télécharger l’APK Android',
     telegram: 'Suivre sur Telegram',
+    testers: 'Rejoindre les bêta-testeurs',
     note: 'Extension Chrome, Edge et Brave : bêta disponible sur le Chrome Web Store. iOS à venir.',
     verify: 'Vérifiez le fichier : chaque version publie son empreinte SHA-256 et est signée avec la même clé.',
     verifyLink: 'Voir les releases',

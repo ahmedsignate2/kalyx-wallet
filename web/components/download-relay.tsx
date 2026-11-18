@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { STORES, DIRECT_APK_URL, type StoreEntry } from '../lib/stores';
-import { RELEASE_LATEST_URL, SOURCE_URL } from '../lib/links';
+import { RELEASE_LATEST_URL, SOURCE_URL, TESTERS_GROUP_URL } from '../lib/links';
 import { useRelayText } from './relay-i18n';
 
 type Status = 'detecting' | 'redirecting' | 'manual';
@@ -69,6 +69,10 @@ export function DownloadRelay() {
           {tx.directApk}
         </a>
       </div>
+
+      <a href={TESTERS_GROUP_URL} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-paper underline underline-offset-4">
+        {tx.testers}
+      </a>
 
       {isDirectApk && status === 'manual' && (
         <p className="max-w-xs text-xs text-mist/70">{tx.noStore}</p>

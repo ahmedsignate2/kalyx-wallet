@@ -10,6 +10,7 @@ import { useReducedMotionSafe } from '../landing/reduced-motion';
 import { EASE } from '../landing/motion';
 import type { Dict } from '../../i18n';
 import { APK_URL } from '../../lib/apk';
+import { TESTERS_GROUP_URL } from '../../lib/links';
 import { WEB_APP_URL } from '../../lib/links';
 
 /*
@@ -404,6 +405,7 @@ export function Finale({ t, children }: { t: Dict; children?: React.ReactNode })
         <div className="mt-9 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
           <ApkPill label={t.download.cta} />
           <LinkArrow href="https://t.me/kalyxntw">{t.download.telegram}</LinkArrow>
+          <LinkArrow href={TESTERS_GROUP_URL}>{t.download.testers}</LinkArrow>
         </div>
         {children}
       </motion.div>
