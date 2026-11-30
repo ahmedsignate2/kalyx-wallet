@@ -286,4 +286,14 @@ const config: ExpoConfig = {
   },
 };
 
+/*
+ * Variante de TEST (refonte visuelle) : `APP_VARIANT=test` installe une app à
+ * côté de la vraie (autre nom, autre identifiant). Le wallet réel n'est pas touché.
+ */
+if (process.env.APP_VARIANT === 'test') {
+  config.name = 'Kalyx Test';
+  if (config.android) config.android.package = 'com.kalyx.wallet.test';
+  if (config.ios?.bundleIdentifier) config.ios.bundleIdentifier = `${config.ios.bundleIdentifier}.test`;
+}
+
 export default config;

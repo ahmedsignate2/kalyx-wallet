@@ -16,7 +16,8 @@ import { fill } from '../../lib/i18n';
 import React, { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { decimalSeparator } from '../../src';
 import { isDecoySession } from '../../lib/sessionMode';
-import { View, RefreshControl, Alert, useWindowDimensions } from 'react-native';
+import { View, RefreshControl, Alert, StyleSheet, useWindowDimensions } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeInDown, interpolate, runOnJS, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, Extrapolation } from 'react-native-reanimated';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, Stack, useFocusEffect } from 'expo-router';
@@ -611,6 +612,20 @@ export default function Home() {
         petite pastille : le contenu reste visible tout autour, seule la
         pastille le recouvre, juste assez pour rester lisible.
       */}
+      {/*
+        FONDU sous la pastille : sans lui, la pastille coupait net les libellés
+        qui défilaient dessous (le bandeau « phrase non vérifiée » devenait
+        illisible). Un dégradé du fond de l'app vers le transparent les efface
+        en douceur, sans revenir au bandeau opaque qui coupait l'écran en deux.
+      */}
+      {!hidden && !initialLoading ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + space[2] + 72, zIndex: 4 }, compactStyle]}
+        >
+          <LinearGradient colors={[colors.bg, colors.bg, `${colors.bg}00`]} locations={[0, 0.6, 1]} style={StyleSheet.absoluteFill} />
+        </Animated.View>
+      ) : null}
       {!hidden && !initialLoading ? (
         <Animated.View
           pointerEvents="none"
@@ -699,13 +714,10 @@ export default function Home() {
           </KPressable>
         </View>
 
-        {/* Salutation en grand : l'heure du jour, puis le nom du compte (un tap change de compte). */}
-        <KPressable noScale onPress={() => router.push('/accounts')} accessibilityLabel={t("a11ySwitchAccount")} style={{ marginBottom: -space[3] }}>
-          <Text variant="heading" numberOfLines={1}>{greeting},</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Text variant="heading" numberOfLines={1} style={{ flexShrink: 1, minWidth: 0 }}>{accountDisplayName(stored, t)}</Text>
-            <Icon name="caretDown" size={14} tone="muted" />
-          </View>
+        {/* Refonte 2026-11 : plus de salutation en grand, le nom du compte tient sur une ligne. */}
+        <KPressable noScale onPress={() => router.push('/accounts')} accessibilityLabel={`${greeting} · ${t("a11ySwitchAccount")}`} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: -space[3] }}>
+          <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1, minWidth: 0 }}>{accountDisplayName(stored, t)}</Text>
+          <Icon name="caretDown" size={14} tone="muted" />
         </KPressable>
 
         {/* ── Solde, posé sur le ciel ── */}
@@ -746,10 +758,10 @@ export default function Home() {
         {/* ── Graphique + périodes ── */}
         <View style={{ gap: space[3] }}>
           {points.length > 1 && !hidden ? (
-            <InteractiveChart points={points} color={mood === 'down' ? '#FFC9BF' : '#FFF1DC'} width={chartWidth} height={96} onScrub={(p) => { if (p && scrub?.t !== p.t) haptic.selection(); setScrub(p); }} />
+            <InteractiveChart points={points} color={mood === 'down' ? '#FFC9BF' : '#FFF1DC'} width={chartWidth} height={80} onScrub={(p) => { if (p && scrub?.t !== p.t) haptic.selection(); setScrub(p); }} />
           ) : (
-            <View style={{ height: 96, alignItems: 'center', justifyContent: 'center' }}>
-              {chartLoading || initialLoading ? <Skeleton width="100%" height={96} /> : <Text variant="caption" tone="tertiary">{hidden ? ' ' : t("noHistoryYet")}</Text>}
+            <View style={{ height: 80, alignItems: 'center', justifyContent: 'center' }}>
+              {chartLoading || initialLoading ? <Skeleton width="100%" height={80} /> : <Text variant="caption" tone="tertiary">{hidden ? ' ' : t("noHistoryYet")}</Text>}
             </View>
           )}
           <Pills items={PERIODS.map((p) => ({ key: p, label: periodLabels[p] || p }))} value={period} onChange={setPeriod} />
@@ -765,16 +777,16 @@ export default function Home() {
         <View style={{ marginHorizontal: -SCREEN_MARGIN, minHeight: windowH }} onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.y + 46); setHeroH((cur) => (cur === h ? cur : h)); }}>
           <View pointerEvents="none" style={{ position: 'absolute', top: 46, left: 0, right: 0, bottom: -(insets.bottom + 120), backgroundColor: colors.bg, borderTopLeftRadius: radii.xxl, borderTopRightRadius: radii.xxl }} />
           <View style={{ flexDirection: 'row', gap: space[2], paddingHorizontal: SCREEN_MARGIN }}>
-            <ActionTile index={0} primary tint="buy" icon="buy" label={t("buy")} onPress={() => router.push('/buy')} />
+            <ActionTile index={0} tint="buy" icon="buy" label={t("buy")} onPress={() => router.push('/buy')} />
             <ActionTile index={1} tint="send" icon="send" label={t("actionSend")} onPress={() => router.push('/send')} />
             <ActionTile index={2} tint="receive" icon="receive" label={t("actionReceive")} onPress={() => router.push('/receive')} />
-            <ActionTile index={3} tint="swap" icon="exchange" label={t("actionSwap")} onPress={() => router.push('/swap')} />
-            <ActionTile index={4} tint="earn" icon="staking" label={t("actionEarn")} onPress={() => router.navigate('/earn')} />
+            {/* Swap : porté par le bouton central de la barre (plus de doublon). */}
+            <ActionTile index={3} tint="earn" icon="staking" label={t("actionEarn")} onPress={() => router.navigate('/earn')} />
           </View>
           <View style={{ paddingHorizontal: SCREEN_MARGIN, paddingTop: space[6], gap: space[6] }}>
         {/* Sauvegarde sautée : bandeau permanent (§4.9) */}
         {!backupVerified && !watchOnly ? (
-          <KPressable onPress={() => router.push('/reveal-phrase')} style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], padding: space[3], borderRadius: radii.md, backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.warning }}>
+          <KPressable onPress={() => router.push('/reveal-phrase')} style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: 48, paddingHorizontal: space[3], paddingVertical: space[2], borderRadius: radii.lg, backgroundColor: mode === 'dark' ? 'rgba(255,181,71,0.11)' : 'rgba(143,90,8,0.08)' }}>
             <Icon name="warning" size={18} color={colors.warning} />
             <Text variant="caption" style={{ flex: 1 }}>{t("unverifiedBackupWarning")}</Text>
             <Icon name="chevron" size={14} tone="muted" />
@@ -795,7 +807,8 @@ export default function Home() {
         ) : null}
 
         {/* Le point de sécurité le plus important qui reste à régler (un seul à la fois). */}
-        <HomeNudge />
+        {/* Une seule alerte à la fois : le rappel de sauvegarde passe avant les autres conseils. */}
+        {backupVerified || watchOnly ? <HomeNudge /> : null}
 
         {/* ── Tokens · NFT · Activité ── */}
         <View style={{ gap: space[3] }}>

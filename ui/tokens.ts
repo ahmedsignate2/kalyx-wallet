@@ -33,11 +33,11 @@ export const dark = {
   rim: 'rgba(255,244,230,0.17)',
   text: '#F5F1EA',
   textSecondary: '#A29D95',
-  textTertiary: '#6E6A63',
+  textTertiary: '#8A857D',
   primary: '#F6EEE2', // bouton principal : une lumière crème
   onPrimary: '#0B0B10',
-  /** Accent chaud (pêche) : sélection, lien, point actif. L'or reste au logo seul. */
-  warm: '#F2A274',
+  /** Accent UNIQUE de l'interface : l'or de la marque (refonte 2026-11). */
+  warm: '#E6C682',
   up: '#3CD98A',
   down: '#FF6B5E',
   warning: '#FFB547',
@@ -60,15 +60,15 @@ export const light: Palette = {
   rim: 'rgba(255,255,255,0.9)',
   text: '#1D1A16',
   textSecondary: '#6B6358',
-  textTertiary: '#9A9083',
+  textTertiary: '#7A7063',
   primary: '#1E1C2A',
   onPrimary: '#FFF8EE',
-  /** Accent chaud (terracotta) : sélection, lien, point actif. */
-  warm: '#BC5A2A',
-  up: '#16884F',
-  down: '#D2443A',
-  warning: '#A8680E',
-  danger: '#C9303F',
+  /** Accent UNIQUE : or foncé, lisible sur la crème (≥ 4,5:1). */
+  warm: '#8E6420',
+  up: '#13793F',
+  down: '#C23A30',
+  warning: '#8F5A08',
+  danger: '#B5283A',
 };
 
 /**
@@ -77,21 +77,14 @@ export const light: Palette = {
  * Pastel en Crème, lueur translucide en Nuit ; `ink` est l'icône posée dessus.
  */
 export type ActionTint = 'send' | 'receive' | 'swap' | 'earn' | 'buy';
+const GOLD_TINT = {
+  light: { bg: 'rgba(184,134,58,0.12)', ink: '#8E6420' },
+  dark: { bg: 'rgba(221,181,101,0.14)', ink: '#E6C682' },
+} as const;
+/** Refonte 2026-11 : plus d'arc-en-ciel, chaque geste prend l'or (la couleur n'est plus l'information). */
 export const tints: Record<'dark' | 'light', Record<ActionTint, { bg: string; ink: string }>> = {
-  light: {
-    send: { bg: '#FBE2D2', ink: '#C4552A' },
-    receive: { bg: '#D9EEE3', ink: '#257F5A' },
-    swap: { bg: '#E6E0F6', ink: '#6450BE' },
-    earn: { bg: '#F5E7C8', ink: '#9A6C12' },
-    buy: { bg: '#DCE7F6', ink: '#2F64B0' },
-  },
-  dark: {
-    send: { bg: 'rgba(244,150,104,0.15)', ink: '#F6A982' },
-    receive: { bg: 'rgba(84,204,152,0.14)', ink: '#72D9AC' },
-    swap: { bg: 'rgba(160,140,250,0.16)', ink: '#B9ABFF' },
-    earn: { bg: 'rgba(221,181,101,0.16)', ink: '#E6C682' },
-    buy: { bg: 'rgba(110,160,240,0.15)', ink: '#9DBEF5' },
-  },
+  light: { send: GOLD_TINT.light, receive: GOLD_TINT.light, swap: GOLD_TINT.light, earn: GOLD_TINT.light, buy: GOLD_TINT.light },
+  dark: { send: GOLD_TINT.dark, receive: GOLD_TINT.dark, swap: GOLD_TINT.dark, earn: GOLD_TINT.dark, buy: GOLD_TINT.dark },
 };
 
 /**
@@ -206,11 +199,11 @@ export const tabularNums: NonNullable<TextStyle['fontVariant']> = ['tabular-nums
 export const fontSize = {
   xxs: 11,
   xs: 12,
-  sm: 13,
+  sm: 14,
   md: 14,
-  base: 15,
+  base: 16,
   lg: 16,
-  xl: 18,
+  xl: 20,
   xxl: 20,
   h3: 24,
   h2: 28,
@@ -223,11 +216,11 @@ export type FontSizeToken = keyof typeof fontSize;
 export const lineHeight: Record<FontSizeToken, number> = {
   xxs: 14,
   xs: 16,
-  sm: 18,
+  sm: 20,
   md: 20,
-  base: 20,
+  base: 22,
   lg: 22,
-  xl: 24,
+  xl: 26,
   xxl: 26,
   h3: 30,
   h2: 34,
@@ -287,12 +280,12 @@ export const TOUCH_MIN = 48;
 
 /** L'échelle : les seuls rayons de l'app. `full` = pilule ou cercle (côté ÷ 2 inutile). */
 export const radii = {
-  xs: 4,
+  xs: 8,
   sm: 8,
   md: 12,
-  lg: 20,
+  lg: 16,
   xl: 24,
-  xxl: 28,
+  xxl: 24,
   full: 999,
 } as const;
 
@@ -300,12 +293,12 @@ export const radii = {
 export const radius = {
   chip: radii.sm, // chips, badges
   input: radii.md, // inputs, boutons secondaires
-  button: radii.lg, // bouton principal (hauteur 58) — Nova
+  button: radii.full, // tous les boutons en pilule (refonte 2026-11)
   container: radii.xl, // conteneurs — Nova
   sheet: radii.xxl, // bottom sheets (haut)
   round: radii.full, // avatars, glyphes
 } as const;
-export const BUTTON_HEIGHT = 58;
+export const BUTTON_HEIGHT = 56;
 
 /* ------------------------------------------------------------------ */
 /* Mouvement — ressorts Reanimated `withSpring`                        */

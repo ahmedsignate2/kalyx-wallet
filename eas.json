@@ -51,6 +51,12 @@
       "ios": {
         "simulator": true
       }
+    },
+    "test": {
+      "extends": "preview",
+      "env": {
+        "APP_VARIANT": "test"
+      }
     }
   },
   "submit": {

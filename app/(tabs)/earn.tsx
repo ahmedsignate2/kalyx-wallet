@@ -6,7 +6,7 @@
  */
 import { withWatchOnlyGate } from '../../ui/WatchOnlyGate';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RefreshControl, Text, View } from 'react-native';
+import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { Stack, router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScrollView } from 'react-native';
@@ -150,7 +150,13 @@ function EarnScreenInner() {
           Le total, dans une carte à la teinte de « Gagner » (sable), comme la
           tuile de l'accueil qui mène ici : on reconnaît l'endroit.
         */}
-        <Rise style={{ padding: spacing(2.5), gap: 4, borderRadius: radii.xl, backgroundColor: tints.earn.bg, borderWidth: 1, borderColor: colors.border }}>
+        {/*
+          Fond OPAQUE sous la teinte : en thème sombre, la teinte « Gagner » est
+          translucide et laissait passer les dunes du paysage, ce qui rendait
+          « Rendement annuel estimé » illisible.
+        */}
+        <Rise style={{ padding: spacing(2.5), gap: 4, borderRadius: radii.xl, backgroundColor: colors.surface1, overflow: 'hidden', borderWidth: 1, borderColor: colors.border }}>
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: tints.earn.bg }]} />
           <View pointerEvents="none" style={{ position: 'absolute', right: spacing(2.5), top: spacing(2.5), width: 44, height: 44, borderRadius: radii.full, backgroundColor: colors.surface1, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="staking" size={22} color={tints.earn.ink} />
           </View>
@@ -163,7 +169,7 @@ function EarnScreenInner() {
             <CountUp value={totalFiat} format={(v) => `${money(v)} ${fiatSymbol(fiat)}`} style={typography.hero} />
           )}
           <Text style={{ color: colors.up, fontFamily: fonts.semibold, fontVariant: ['tabular-nums'], fontSize: fontSize.md }}>
-            {initialLoading ? '…' : totalUnknown ? '—' : `+${money(yearlyFiat)} ${fiatSymbol(fiat)}`} <Text style={{ color: colors.textTertiary, fontFamily: fonts.regular }}>· {t('earnYearly')}</Text>
+            {initialLoading ? '…' : totalUnknown ? '—' : `+${money(yearlyFiat)} ${fiatSymbol(fiat)}`} <Text style={{ color: colors.textSecondary, fontFamily: fonts.regular }}>· {t('earnYearly')}</Text>
           </Text>
         </Rise>
 

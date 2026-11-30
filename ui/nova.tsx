@@ -195,50 +195,33 @@ export function ActionTile({ icon, label, tint, onPress, index = 0, disabled, pr
    * Le geste principal (Envoyer) est une tuile PLEINE de sa couleur, icône et
    * libellé clairs : la hiérarchie se lit avant le texte.
    */
-  const shadowBase = dark ? 0.5 : primary ? 0.32 : 0.2;
-  const bg = primary ? tone.ink : dark ? colors.surface2 : tone.bg;
-  /** Encre sur la tuile pleine : en Nuit la teinte est claire (pêche), le texte passe au sombre. */
-  const onPrimary = dark ? '#1A1420' : '#FFFFFF';
+  // Refonte 2026-11 : 4 tuiles identiques, même matière, icône or. Plus de tuile pleine.
+  void primary; void gid;
   return (
     <Animated.View style={[{ flex: 1, opacity: disabled ? 0.4 : 1 }, done ? null : rise]}>
       <KPressable
         onPress={onPress}
         disabled={disabled}
         haptic="light"
-        overshoot
-        pressScale={0.93}
-        pressShadow={shadowBase}
+        pressScale={0.96}
         accessibilityRole="button"
         accessibilityLabel={label}
         style={{
-          height: 92,
-          borderRadius: radii.xl,
-          backgroundColor: bg,
+          height: 80,
+          borderRadius: radii.lg,
+          backgroundColor: colors.surface1,
           borderWidth: 1,
-          borderColor: primary ? 'rgba(255,255,255,0.25)' : dark ? colors.border : 'rgba(255,255,255,0.75)',
-          borderTopColor: primary ? 'rgba(255,255,255,0.55)' : dark ? colors.rim : '#FFFFFF',
-          shadowColor: dark ? '#000000' : tone.ink,
-          shadowOpacity: shadowBase,
-          shadowRadius: 14,
-          shadowOffset: { width: 0, height: dark ? 8 : 7 },
-          elevation: primary ? 7 : 4,
+          borderColor: colors.border,
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 6,
+          ...(dark ? {} : { shadowColor: '#5A3A18', shadowOpacity: 0.06, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 2 }),
         }}
       >
-        <View style={{ flex: 1, borderRadius: radii.xl, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-          <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
-            <Defs>
-              <SvgLinearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor="#FFFFFF" stopOpacity={primary ? 0.28 : dark ? 0.06 : 0.8} />
-                <Stop offset="1" stopColor={primary ? '#000000' : dark ? tone.ink : tone.bg} stopOpacity={primary ? 0.12 : dark ? 0.2 : 0} />
-              </SvgLinearGradient>
-            </Defs>
-            <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${gid})`} />
-          </Svg>
-          <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: primary ? onPrimary : tone.ink, alignItems: 'center', justifyContent: 'center', shadowColor: tone.ink, shadowOpacity: primary || dark ? 0 : 0.35, shadowRadius: 6, shadowOffset: { width: 0, height: 3 } }}>
-            <Icon name={icon} size={19} color={primary ? tone.ink : dark ? '#16131F' : '#FFFFFF'} />
-          </View>
-          <Text variant="small" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.3} style={{ fontFamily: fontFamily.semibold, color: primary ? onPrimary : dark ? colors.text : '#2A241C' }}>{label}</Text>
+        <View style={{ width: 34, height: 34, borderRadius: radii.full, backgroundColor: tone.bg, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={icon} size={19} color={tone.ink} />
         </View>
+        <Text variant="small" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1.3} style={{ fontFamily: fontFamily.semibold, color: colors.text }}>{label}</Text>
       </KPressable>
     </Animated.View>
   );
@@ -420,12 +403,14 @@ export const tintForIcon = (icon?: IconName): ActionTint => (icon && TINT_BY_ICO
  */
 export function IconDisc({ name, tone = 'default', size = 36, tint }: { name: IconName; tone?: 'default' | 'gold' | 'danger' | 'neutral'; size?: number; tint?: ActionTint }) {
   const { colors, tints, mode } = useTheme();
-  const t = tone === 'gold' ? tints.earn : tone === 'neutral' ? null : tints[tint ?? tintForIcon(name)];
+  // Refonte 2026-11 : icônes de listes NEUTRES (carré surface, icône secondaire). L'or seulement si demandé.
+  void tint; void tintForIcon;
+  const t = tone === 'gold' ? tints.earn : null;
   const bg = tone === 'danger' ? (mode === 'dark' ? 'rgba(255,77,94,0.14)' : '#F9DCDC') : t ? t.bg : colors.surface2;
-  const ink = tone === 'danger' ? colors.danger : t ? t.ink : colors.text;
+  const ink = tone === 'danger' ? colors.danger : t ? t.ink : colors.textSecondary;
   return (
     // Carré aux coins doux (comme la maquette), plus un disque.
-    <View style={{ width: size, height: size, borderRadius: Math.round(size * 0.32), backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: size, height: size, borderRadius: radii.md, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
       <Icon name={name} size={Math.round(size * 0.5)} color={ink} />
     </View>
   );
@@ -440,7 +425,10 @@ export function IconDisc({ name, tone = 'default', size = 36, tint }: { name: Ic
  * en Nuit) : l'écho du paysage de l'accueil sur TOUS les écrans. Une ligne à
  * poser juste après l'ouverture de l'écran, derrière tout le reste.
  */
+const SCREEN_DUNES_OFF = true;
 export function ScreenDunes() {
+  // Refonte 2026-11 : fond uni sur les écrans de données ; le paysage reste à l'accueil, à l'ouverture et au déverrouillage.
+  if (SCREEN_DUNES_OFF) return null;
   const { mode } = useTheme();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -490,22 +478,15 @@ export function TypingDots() {
  * même sur chaque écran qui a un en-tête : c'est la marque.
  */
 export function HeroOrb({ icon, size = 76, danger }: { icon: IconName; size?: number; danger?: boolean }) {
-  const { elevation, mode, colors } = useTheme();
-  const id = danger ? 'orb-danger' : 'orb';
+  const { mode, colors, tints } = useTheme();
+  // Refonte 2026-11 : plus de dégradé pêche → mauve. Un disque or (ou rouge si danger), plein.
+  const fillC = danger ? colors.danger : tints.earn.bg;
+  const inkC = danger ? '#FFFFFF' : tints.earn.ink;
   return (
     <View style={{ width: size + 16, height: size + 16, borderRadius: (size + 16) / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: mode === 'dark' ? 'rgba(255,244,230,0.06)' : 'rgba(255,255,255,0.55)', borderWidth: 1, borderColor: mode === 'dark' ? colors.border : 'rgba(255,255,255,0.8)' }}>
-      <View style={[{ width: size, height: size, borderRadius: size / 2 }, elevation]}>
-        <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
-          <Defs>
-            <SvgLinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-              <Stop offset="0" stopColor={danger ? '#FF8A7A' : '#F6A57C'} />
-              <Stop offset="1" stopColor={danger ? '#C9303F' : '#9C83EC'} />
-            </SvgLinearGradient>
-          </Defs>
-          <Circle cx={size / 2} cy={size / 2} r={size / 2} fill={`url(#${id})`} />
-        </Svg>
+      <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: fillC }}>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name={icon} size={Math.round(size * 0.45)} color="#FFFFFF" />
+          <Icon name={icon} size={Math.round(size * 0.45)} color={inkC} />
         </View>
       </View>
     </View>
@@ -529,9 +510,10 @@ export function NovaHero({ icon, title, subtitle, tone = 'default', children, co
   if (!hero && !children && align !== 'left') {
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 2, paddingBottom: 10 }}>
-        {icon ? <Rise><HeroOrb icon={icon} size={40} danger={tone === 'danger'} /></Rise> : null}
+        {/* Refonte 2026-11 : titre de 28 aligné à gauche, sans orbe (gabarit d'en-tête unique). */}
+        {icon && tone === 'danger' ? <Rise><HeroOrb icon={icon} size={40} danger /></Rise> : null}
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Rise delay={40}><Text variant="title2">{title}</Text></Rise>
+          <Rise delay={40}><Text variant="title1">{title}</Text></Rise>
           {subtitle ? <Rise delay={80}><Text variant="caption" tone="secondary" style={{ lineHeight: 18 }}>{subtitle}</Text></Rise> : null}
         </View>
       </View>

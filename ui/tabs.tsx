@@ -33,7 +33,7 @@ import { durations, springs, radii, fontFamily, BRAND_GOLD, type ActionTint } fr
 import { useTheme } from './theme';
 import { Icon, type IconName } from './icon';
 import { Pressable as KPressable, Text } from './kit';
-import Svg, { Circle, Defs, LinearGradient as SvgLinearGradient, Stop } from 'react-native-svg';
+import Svg, { Circle } from 'react-native-svg';
 
 const AnimatedCircle = Reanimated.createAnimatedComponent(Circle);
 /** Délai de l'appui long du bouton central : l'anneau de progression le remplit exactement. */
@@ -51,10 +51,12 @@ export const useTabBar = create<{ hidden: boolean; setHidden: (h: boolean) => vo
 export const GOLD = BRAND_GOLD.light;
 const NAV_H = 64;
 /** Diamètre du bouton central, et de combien il dépasse au-dessus de la barre. */
-const ORB = 56;
-const ORB_LIFT = 16;
+const ORB = 52;
+/** Refonte 2026-11 : barre flottante en pilule, le bouton central est DANS la barre (plus de bosse). */
+const ORB_LIFT = 0;
+const BAR_GAP = 4;
 /** Rebord de la matière de la barre autour du bouton central : la « bosse ». */
-const ORB_RING = 5;
+const ORB_RING = 0;
 /** Disque de l'onglet actif. */
 const DOT = 38;
 
@@ -81,7 +83,8 @@ const FAN_ANGLES = [-158, -116, -64, -22].map((d) => (d * Math.PI) / 180);
 function NavItem({ icon, label, on }: { icon: IconName; label: string; on: boolean }) {
   const { colors, mode, tints } = useTheme();
   // En Nuit l'icône active prend la lueur pêche ; en Crème, l'encre sur le disque pastel.
-  const onInk = mode === 'dark' ? tints.send.ink : colors.text;
+  void mode; void tints;
+  const onInk = colors.text;
   const reduce = useReduceMotion();
   const p = useSharedValue(on ? 1 : 0);
   useEffect(() => {
@@ -210,7 +213,7 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
   // Taille de l'écran (calque de l'éventail) : le centre du bouton s'en déduit.
   const [layer, setLayer] = useState({ w: 0, h: 0 });
   const orbCx = layer.w / 2;
-  const orbCy = layer.h - padB - NAV_H - ORB_LIFT + ORB / 2 - 14;
+  const orbCy = layer.h - padB - BAR_GAP - NAV_H / 2;
 
   const go = (fn: () => void) => () => {
     setFan(false);
@@ -231,7 +234,7 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
         s'arrêtait à la barre laissait le haut du bouton hors limites, donc mort
         au toucher sur Android.
       */}
-      <Reanimated.View pointerEvents={hidden ? 'none' : 'box-none'} style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: ORB_LIFT }, dockStyle]}>
+      <Reanimated.View pointerEvents={hidden ? 'none' : 'box-none'} style={[{ position: 'absolute', left: 16, right: 16, bottom: padB + BAR_GAP }, dockStyle]}>
         {/*
           Ombre et rognage sur DEUX vues : sur iOS, `overflow: 'hidden'` rogne
           aussi l'ombre de la vue qui le porte. L'externe porte l'ombre (iOS),
@@ -239,17 +242,15 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
         */}
         <View
           onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}
-          style={Platform.OS === 'ios' ? { borderTopLeftRadius: radii.xxl, borderTopRightRadius: radii.xxl, shadowColor: dark ? '#000' : '#5A3A18', shadowOpacity: dark ? 0.5 : 0.1, shadowRadius: 18, shadowOffset: { width: 0, height: -4 } } : undefined}
+          style={Platform.OS === 'ios' ? { borderRadius: radii.full, shadowColor: dark ? '#000' : '#5A3A18', shadowOpacity: dark ? 0.4 : 0.12, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } } : undefined}
         >
           <View
             style={{
-              height: NAV_H + padB,
-              paddingBottom: padB,
-              borderTopLeftRadius: radii.xxl,
-              borderTopRightRadius: radii.xxl,
+              height: NAV_H,
+              borderRadius: radii.full,
               backgroundColor: colors.surface1,
-              borderTopWidth: 1,
-              borderTopColor: dark ? colors.rim : colors.border,
+              borderWidth: 1,
+              borderColor: dark ? colors.rim : colors.border,
               flexDirection: 'row',
               alignItems: 'center',
               overflow: 'hidden',
@@ -257,7 +258,7 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
             }}
           >
             {slot ? (
-              <Reanimated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: (NAV_H - DOT - 16) / 2 + 1, height: DOT, width: DOT, borderRadius: radii.full, backgroundColor: tints.send.bg }, pillStyle]} />
+              <Reanimated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: (NAV_H - DOT - 16) / 2 + 1, height: DOT, width: DOT, borderRadius: radii.full, backgroundColor: colors.surface3 }, pillStyle]} />
             ) : null}
             {TABS.slice(0, 2).map((it) => (
               <TabButton key={it.key} it={it} active={active} t={t} onPress={() => navigation.navigate(it.key)} />
@@ -271,8 +272,8 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
         </View>
 
         {/* ── LE BOUTON SWAP ── */}
-        <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: -ORB_RING, alignItems: 'center' }}>
-          <View style={{ width: ORB + ORB_RING * 2, height: ORB + ORB_RING * 2, borderRadius: radii.full, backgroundColor: colors.surface1, alignItems: 'center', justifyContent: 'center' }}>
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: (NAV_H - ORB) / 2, alignItems: 'center' }}>
+          <View style={{ width: ORB + ORB_RING * 2, height: ORB + ORB_RING * 2, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center' }}>
             {/* L'anneau de progression de l'appui long (au-dessus de la découpe du fond). */}
             <Svg width={ORB + ORB_RING * 2} height={ORB + ORB_RING * 2} style={StyleSheet.absoluteFill} pointerEvents="none">
               <AnimatedCircle
@@ -280,7 +281,7 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
                 cy={(ORB + ORB_RING * 2) / 2}
                 r={RING_R}
                 fill="none"
-                stroke="#F6A57C"
+                stroke={BRAND_GOLD.light}
                 strokeWidth={3}
                 strokeLinecap="round"
                 strokeDasharray={[RING_C, RING_C]}
@@ -302,30 +303,19 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
                 accessibilityLabel={fanOpen ? t('close') : t('actionSwap')}
                 accessibilityActions={[{ name: 'longpress', label: `${t('actionSend')} · ${t('actionReceive')} · ${t('scan')}` }]}
                 onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'longpress') setFan(!fanOpen); }}
-                style={{ width: ORB, height: ORB, borderRadius: ORB / 2, backgroundColor: dark ? '#F6A57C' : colors.primary, alignItems: 'center', justifyContent: 'center', elevation: 16 }}
+                style={{ width: ORB, height: ORB, borderRadius: ORB / 2, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', elevation: 16 }}
               >
-                {/* Anneau pêche → lavande (le crépuscule de la marque) et reflet du haut. */}
+                {/* Anneau or de 1,5 px : la signature, identique dans les deux thèmes. */}
                 <Svg width={ORB} height={ORB} style={StyleSheet.absoluteFill} pointerEvents="none">
-                  <Defs>
-                    <SvgLinearGradient id="orb-ring" x1="0" y1="0" x2="1" y2="1">
-                      <Stop offset="0" stopColor="#FFD2B0" />
-                      <Stop offset="1" stopColor="#9C83EC" />
-                    </SvgLinearGradient>
-                    <SvgLinearGradient id="orb-sheen" x1="0" y1="0" x2="0" y2="1">
-                      <Stop offset="0" stopColor="#FFFFFF" stopOpacity={dark ? 0.35 : 0.14} />
-                      <Stop offset="0.55" stopColor="#FFFFFF" stopOpacity={0} />
-                    </SvgLinearGradient>
-                  </Defs>
-                  <Circle cx={ORB / 2} cy={ORB / 2} r={ORB / 2 - 1} fill="url(#orb-sheen)" />
-                  <Circle cx={ORB / 2} cy={ORB / 2} r={ORB / 2 - 1.25} fill="none" stroke="url(#orb-ring)" strokeWidth={2.5} />
+                  <Circle cx={ORB / 2} cy={ORB / 2} r={ORB / 2 - 0.75} fill="none" stroke={BRAND_GOLD.light} strokeWidth={1.5} />
                 </Svg>
                 <Reanimated.View style={orbIconStyle}>
                   <Reanimated.View style={swapIconStyle}>
-                    <Icon name="exchange" size={25} color={dark ? '#16131F' : '#F6A57C'} />
+                    <Icon name="exchange" size={25} color={colors.onPrimary} />
                   </Reanimated.View>
                 </Reanimated.View>
                 <Reanimated.View pointerEvents="none" style={[{ position: 'absolute' }, closeStyle]}>
-                  <Icon name="close" size={24} color={dark ? '#16131F' : '#F6A57C'} />
+                  <Icon name="close" size={24} color={colors.onPrimary} />
                 </Reanimated.View>
               </KPressable>
             </View>

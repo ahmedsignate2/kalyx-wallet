@@ -112,6 +112,8 @@ function SwapInner() {
   }, [awaitingTo]);
   /** `params.to` appliqué UNE fois : il ne doit plus écraser un choix fait ensuite. */
   const paramToApplied = useRef(false);
+  /** Jeton d'arrivée choisi par l'utilisateur (sélecteur ou inversion) : le défaut ne le remplace plus. */
+  const toChosen = useRef(false);
   const account = useWallet((s) => s.account);
   const executeSwap = useWallet((s) => s.executeSwap);
   const chain = getAdapter(activeChain).config;
@@ -324,6 +326,29 @@ function SwapInner() {
 
   const toTok = toTokens[to] ?? toTokens[0];
 
+  /*
+   * JETON D'ARRIVÉE PAR DÉFAUT : un stablecoin connu (USDC, puis USDT).
+   * Avant, c'était simplement le 2e jeton de la liste du réseau, qui pouvait
+   * être un mème inconnu (« POOF » sur Ethereum) : mauvais signal pour un
+   * wallet qui protège des arnaques. Un choix explicite (sélecteur, lien
+   * d'arrivée, inversion) n'est jamais remplacé.
+   */
+  const pickDefaultTo = useEffectEvent(() => {
+    if (toChosen.current || paramToApplied.current || pendingTo.current || params.to) return;
+    if (!toTokens.length) return;
+    const fromAddr = fromTok?.address.toLowerCase();
+    for (const sym of ['USDC', 'USDT', 'USD₮']) {
+      const idx = toTokens.findIndex((tk) => tk.symbol.toUpperCase() === sym && tk.address.toLowerCase() !== fromAddr);
+      if (idx >= 0) {
+        setTo(idx);
+        return;
+      }
+    }
+  });
+  useEffect(() => {
+    pickDefaultTo();
+  }, [toChain, toTokens.length, fromTok?.address]);
+
   // Arrivée depuis une fiche token ou le marché : le token demandé en destination.
   const selectParamTo = useEffectEvent(() => {
     const sym = String(params.to ?? '').toLowerCase();
@@ -366,6 +391,7 @@ function SwapInner() {
     // Un montant tiré d'un cran (« Max » de l'ancien jeton) ne vaut rien pour l'autre : effacé.
     if (sliderPct != null) setAmount('');
     setSliderPct(null);
+    toChosen.current = true;
     setFrom(to);
     setTo(from);
     reset();
@@ -893,6 +919,7 @@ function SwapInner() {
               setToChain(chainId);
               setFrom(0);
               setTo(1);
+              toChosen.current = false; // nouveau réseau : le défaut (stablecoin) s'applique de nouveau
             } else {
               const idx = fromTokens.findIndex((tk) => tk.address.toLowerCase() === token.address.toLowerCase());
               if (idx >= 0) setFrom(idx);
@@ -907,6 +934,7 @@ function SwapInner() {
              * (on aurait échangé vers autre chose que ce qui a été choisi).
              */
             paramToApplied.current = true; // un choix explicite prime sur le lien d'arrivée
+            toChosen.current = true;
             if (idx >= 0) {
               pendingTo.current = null;
               setAwaitingTo(false);

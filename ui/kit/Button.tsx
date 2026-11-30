@@ -174,14 +174,18 @@ export function Button({
   const busy = loading || success;
   const height = size === 'lg' ? BUTTON_HEIGHT : size === 'md' ? 44 : 36;
   // Pilule pour le grand bouton (comme la maquette), rayon de champ pour les petits.
-  const r = size === 'lg' ? height / 2 : radius.input;
+  // Refonte 2026-11 : une seule forme, la pilule, à toutes les tailles.
+  const r = height / 2;
+  void radius;
 
+  // Désactivé : un vrai état lisible (surface + texte tertiaire), jamais un bouton « boueux » à 40 %.
   const bg =
-    variant === 'primary' ? colors.primary
+    disabled && (variant === 'primary' || variant === 'destructive') ? colors.surface3
+    : variant === 'primary' ? colors.primary
     : variant === 'secondary' ? colors.surface1
     : variant === 'destructive' ? colors.danger
     : 'transparent';
-  const fg = variant === 'primary' ? colors.onPrimary : variant === 'destructive' ? '#FFFFFF' : colors.text;
+  const fg = disabled && (variant === 'primary' || variant === 'destructive') ? colors.textTertiary : variant === 'primary' ? colors.onPrimary : variant === 'destructive' ? '#FFFFFF' : colors.text;
 
   const button = (
     <Pressable
@@ -207,7 +211,7 @@ export function Button({
           gap: space[2],
           // « Interdit » s'efface ; « pas encore » reste lisible, car il invite
           // à être tapé pour obtenir son explication.
-          opacity: disabled ? 0.4 : notYet ? 0.55 : 1,
+          opacity: disabled ? (variant === 'primary' || variant === 'destructive' ? 1 : 0.5) : notYet ? 0.55 : 1,
           borderWidth: variant === 'secondary' || variant === 'outline' ? 1 : 0,
           borderColor: colors.border,
         },
