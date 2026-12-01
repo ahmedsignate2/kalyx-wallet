@@ -13,11 +13,12 @@ import { Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import QRCode from 'react-native-qrcode-svg';
-import { LogoImage, Text, Button, IconButton, AddressGlyph, SegmentedControl, Pressable as KPressable, Card } from '../ui/kit';
-import { Rise, ScreenDunes } from '../ui/nova';
+import { LogoImage, Text, Button, AddressGlyph, SegmentedControl, Pressable as KPressable } from '../ui/kit';
+import { Rise } from '../ui/nova';
+import { HeadRound } from '../ui/TabHeader';
 import { Icon } from '../ui/icon';
 import { useTheme } from '../ui/theme';
-import { space, SCREEN_MARGIN, radius, fontSize, radii, monoFont } from '../ui/tokens';
+import { space, SCREEN_MARGIN, radius, radii, monoFont, fontFamily } from '../ui/tokens';
 import { useWallet } from '../lib/walletStore';
 import { addressForChain } from '../lib/accountAddress';
 import { accountDisplayName } from '../lib/walletNames';
@@ -25,7 +26,7 @@ import { useSettings, useT } from '../lib/settingsStore';
 import { useCustomChains } from '../lib/customChainsStore';
 import { haptic } from '../lib/haptics';
 import { toast } from '../lib/toast';
-import { getAdapter, listChains, chainIconUrl, type ChainFamily } from '../src';
+import { getAdapter, listChains, chainIconUrl, groupAddress, type ChainFamily } from '../src';
 import { goBack } from '../lib/nav';
 
 type Fam = ChainFamily;
@@ -106,53 +107,49 @@ function ReceiveInner() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Stack.Screen options={{ headerShown: false }} />
-      <ScreenDunes />
-      <View style={{ paddingTop: insets.top, paddingHorizontal: SCREEN_MARGIN, height: insets.top + 48, flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-        <IconButton icon="back" label={t("back")} tone="glass" onPress={() => goBack()} />
-        <Text variant="title2" style={{ flex: 1 }}>{t("receive")}</Text>
+      {/* En-tête comme Envoyer : rond de retour, titre centré. */}
+      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: SCREEN_MARGIN }}>
+        <View style={{ height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <HeadRound icon="back" label={t("back")} onPress={() => goBack()} />
+          <Text numberOfLines={1} style={{ position: 'absolute', left: 60, right: 60, textAlign: 'center', fontSize: 21, lineHeight: 28, fontFamily: fontFamily.bold, color: colors.text }}>{t("receive")}</Text>
+          <View style={{ width: 48 }} />
+        </View>
       </View>
-      <ScrollView contentContainerStyle={{ padding: SCREEN_MARGIN, paddingBottom: insets.bottom + space[6], gap: space[5] }}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: SCREEN_MARGIN, paddingTop: space[3], paddingBottom: space[4], gap: space[4] }}>
         {showTestnets ? <SegmentedControl items={[{ key: 'mainnet', label: t("tabMainnet") }, { key: 'testnet', label: t("tabTestnet") }]} value={environment} onChange={(value) => {
           const next = value as 'mainnet' | 'testnet';
           setEnvironment(next);
           setSelectedChain(next === 'testnet' ? 'sepolia' : 'ethereum');
         }} /> : null}
-        {environment === 'mainnet' && networks.length > 1 ? <SegmentedControl
-          items={networks.map((c) => ({ key: c.id, label: c.name }))}
-          value={selected?.id ?? networks[0]?.id}
-          onChange={setSelectedChain}
-        /> : null}
+        {/* Réseaux en pastilles avec leur logo (la famille d'adresse se choisit ici). */}
+        {environment === 'mainnet' && networks.length > 1 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginHorizontal: -SCREEN_MARGIN }} contentContainerStyle={{ gap: 8, paddingHorizontal: SCREEN_MARGIN }}>
+            {networks.map((c) => {
+              const on = c.id === (selected?.id ?? networks[0]?.id);
+              return (
+                <KPressable key={c.id} onPress={() => { haptic.selection(); setSelectedChain(c.id); }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={c.name} style={{ height: 44, paddingLeft: 6, paddingRight: 16, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: on ? colors.text : colors.surface1, borderWidth: 1, borderColor: on ? colors.text : colors.border }}>
+                  {chainIconUrl(c.id) ? <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#000000', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}><LogoImage uri={chainIconUrl(c.id)!} size={32} /></View> : null}
+                  <Text style={{ fontSize: 15.5, fontFamily: fontFamily.bold, color: on ? colors.bg : colors.text }}>{c.name}</Text>
+                </KPressable>
+              );
+            })}
+          </ScrollView>
+        ) : null}
         {environment === 'testnet' && selected ? (
           <KPressable
             onPress={() => setTestnetPickerOpen(true)}
             accessibilityLabel={fill(t('a11yTestnetSelected'), { network: selected.name })}
             accessibilityRole="button"
-            style={{
-              alignSelf: 'center',
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 8,
-              borderRadius: radii.lg,
-              backgroundColor: 'rgba(255,255,255,0.05)',
-              paddingVertical: 8,
-              paddingHorizontal: 14,
-            }}
+            style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, borderRadius: 22, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14 }}
           >
-            {chainIconUrl(selected.id) ? <LogoImage uri={chainIconUrl(selected.id)!} size={20} /> : null}
-            <Text variant="caption">{selected.name}</Text>
-            <Icon name="caretDown" size={16} tone="muted" />
+            {chainIconUrl(selected.id) ? <LogoImage uri={chainIconUrl(selected.id)!} size={24} /> : null}
+            <Text style={{ fontSize: 15, fontFamily: fontFamily.bold, color: colors.text }}>{selected.name}</Text>
+            <Icon name="caretDown" size={16} color={colors.text} />
           </KPressable>
         ) : null}
-        {/* « Ethereum & EVM · Base, Arbitrum… » : seulement sur Ethereum — il restait affiché sur Solana, Bitcoin et TON. */}
-        {environment === 'mainnet' && selected?.family === 'evm' ? (
-          <Text variant="caption" tone="secondary">{t("evmDescription")}</Text>
-        ) : null}
 
-        <Card style={{ alignItems: 'center', gap: space[4], paddingVertical: space[6], borderRadius: radii.xl }}>
-          {selected && environment === 'mainnet' ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            {chainIconUrl(selected.id) ? <LogoImage uri={chainIconUrl(selected.id)!} size={22} /> : null}
-            <Text variant="body">{selected.name}</Text>
-          </View> : null}
+        {/* Le QR au centre de l'espace libre, sur sa carte blanche. */}
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: space[4], minHeight: 380 }}>
           {/*
             JAMAIS DE QR SANS ADRESSE. `react-native-qrcode-svg` lève
             « No input text » sur une valeur vide, et cette exception faisait
@@ -162,16 +159,20 @@ function ReceiveInner() {
           */}
           {address ? (
             <Rise key={address} delay={60}>
-            <View pointerEvents="none" style={{ position: 'absolute', left: '50%', top: '50%' }}>
-            </View>
-            <View style={{ padding: space[3], backgroundColor: '#FFFFFF', borderRadius: radius.container }}>
-              <QRCode value={address} size={220} ecl="H" backgroundColor="#FFFFFF" color="#06070D" />
-              <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
-                <View style={{ backgroundColor: '#FFFFFF', borderRadius: radius.round, padding: 4 }}>
-                  <AddressGlyph address={address} size={48} background />
+              <View style={{ padding: 18, backgroundColor: '#FFFFFF', borderRadius: 32, alignItems: 'center', gap: 14, borderWidth: 1, borderColor: colors.border }}>
+                <View>
+                  <QRCode value={address} size={236} ecl="H" backgroundColor="#FFFFFF" color="#000000" />
+                  <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
+                    <View style={{ backgroundColor: '#FFFFFF', borderRadius: radius.round, padding: 4 }}>
+                      {selected && chainIconUrl(selected.id) ? <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: '#000000', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}><LogoImage uri={chainIconUrl(selected.id)!} size={48} /></View> : <AddressGlyph address={address} size={48} background />}
+                    </View>
+                  </View>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <AddressGlyph address={address} size={26} />
+                  <Text numberOfLines={1} style={{ fontSize: 15, fontFamily: fontFamily.bold, color: '#000000', maxWidth: 200 }}>{accountDisplayName(stored, t)}</Text>
                 </View>
               </View>
-            </View>
             </Rise>
           ) : (
             <View style={{ paddingHorizontal: space[4], gap: space[2], alignItems: 'center' }}>
@@ -181,37 +182,32 @@ function ReceiveInner() {
               </Text>
             </View>
           )}
-          <Text
-            variant="body"
-            tabular
-            selectable
-            accessibilityLabel={fill(t('a11yAddress'), { address: address })}
-            style={{
-              fontSize: fontSize.sm,
-              fontFamily: monoFont,
-              color: colors.text,
-              textAlign: 'center',
-              lineHeight: 20,
-              paddingHorizontal: 16,
-              flexShrink: 1,
-            }}
-          >
-            {address}
-          </Text>
-          <Text variant="caption" tone="secondary">{accountDisplayName(stored, t)}</Text>
+          {/* L'adresse, par groupes de 4 (à lire à voix haute) ; un appui la copie. */}
+          {address ? (
+            <KPressable noScale onPress={copy} accessibilityLabel={fill(t('a11yAddress'), { address: address })} style={{ alignSelf: 'stretch', paddingVertical: 14, paddingHorizontal: 18, borderRadius: 24, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
+              <Text tabular selectable style={{ fontSize: 15, lineHeight: 22, fontFamily: monoFont, color: colors.text, textAlign: 'center' }}>{groupAddress(address)}</Text>
+            </KPressable>
+          ) : null}
           {isTestnet ? <Text variant="bodySecondary" tone="warning">{t("testnetWarning")}</Text> : null}
-        </Card>
-
-        <View style={{ gap: space[2] }}>
-          <Text variant="bodySecondary" tone="secondary">{hint}</Text>
-          <Text variant="bodySecondary" tone="warning">{warn}</Text>
         </View>
 
-        <View style={{ flexDirection: 'row', gap: space[2] }}>
-          <Button label={t("actionCopy")} icon="copy" variant="primary" style={{ flex: 1 }} onPress={copy} disabled={!address} />
-          <Button label={t("share")} icon="share" variant="secondary" style={{ flex: 1 }} onPress={share} disabled={!address} />
+        {/* Ce qu'on peut recevoir ici, puis la mise en garde, en lignes discrètes avec icône. */}
+        <View style={{ gap: space[2] }}>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Icon name="info" size={18} color={colors.textSecondary} />
+            <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, color: colors.textSecondary }}>{environment === 'mainnet' && selected?.family === 'evm' ? `${t("evmDescription")} ${hint}` : hint}</Text>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Icon name="warning" size={18} color={colors.warning} />
+            <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, color: colors.warning }}>{warn}</Text>
+          </View>
         </View>
       </ScrollView>
+      {/* Copier / Partager, fixés en bas comme les boutons d'Envoyer. */}
+      <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: SCREEN_MARGIN, paddingTop: 10, paddingBottom: insets.bottom + space[3], backgroundColor: colors.bg }}>
+        <Button label={t("share")} icon="share" variant="secondary" style={{ flex: 1 }} onPress={share} disabled={!address} />
+        <Button label={t("actionCopy")} icon="copy" variant="primary" style={{ flex: 1.4 }} onPress={copy} disabled={!address} />
+      </View>
       <SafeModal
         visible={testnetPickerOpen}
         transparent
