@@ -15,11 +15,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import * as Clipboard from 'expo-clipboard';
 import { Linking } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Text, Button, ListRow, IconButton, Skeleton, EmptyState, Chip, Pressable as KPressable, Card, TokenIcon, LogoImage, Sheet, Input, Checkbox } from '../ui/kit';
+import { Text, Button, ListRow, Skeleton, EmptyState, Chip, Pressable as KPressable, Card, TokenIcon, LogoImage, Sheet, Input, Checkbox } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 import { Icon } from '../ui/icon';
-import { space, SCREEN_MARGIN } from '../ui/tokens';
+import { space, SCREEN_MARGIN, fontFamily } from '../ui/tokens';
 import { ConfirmUnlock } from '../ui/ConfirmUnlock';
 import { usePay, payAmountText, buildCollectUrl, type PayOption } from '../lib/walletconnectPay';
 import { getPayInfo, savePayInfo, forgetPayInfo } from '../lib/payerProfile';
@@ -51,7 +50,8 @@ import {
 import { useWallet } from '../lib/walletStore';
 import { usePortfolioStore } from '../lib/portfolio';
 import { useShallow } from 'zustand/react/shallow';
-import { ScreenDunes, IconDisc } from '../ui/nova';
+import { IconDisc } from '../ui/nova';
+import { HeadRound } from '../ui/TabHeader';
 import type { Holding } from '../lib/portfolio/portfolioStore';
 
 /** Une ligne « moyen de paiement » : une option du service, ou un solde trop faible. */
@@ -74,9 +74,9 @@ const NO_HOLDINGS: readonly Holding[] = [];
 function SummaryRow({ label, value, last }: { label: string; value: string; last?: boolean }) {
   const { colors } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[3], paddingHorizontal: space[4], paddingVertical: space[3], borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.border }}>
-      <Text variant="caption" tone="secondary">{label}</Text>
-      <Text variant="bodyStrong" tabular numberOfLines={1} style={{ flexShrink: 1, textAlign: 'right' }}>{value}</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[3], paddingHorizontal: 18, minHeight: 52, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.border }}>
+      <Text style={{ fontSize: 15, color: colors.textSecondary }}>{label}</Text>
+      <Text tabular numberOfLines={1} style={{ flexShrink: 1, textAlign: 'right', fontSize: 15, fontFamily: fontFamily.semibold, color: colors.text }}>{value}</Text>
     </View>
   );
 }
@@ -95,6 +95,25 @@ function ChainLogos({ ids, max = 3 }: { ids: readonly string[]; max?: number }) 
       {ids.length > max ? <Text variant="micro" tone="secondary" style={{ marginLeft: 4 }}>{`+${ids.length - max}`}</Text> : null}
     </View>
   );
+}
+
+/** En-tête commun : rond de retour, titre centré. */
+function PayHeader({ title, onBack }: { title?: string; onBack: () => void }) {
+  const { colors } = useTheme();
+  const t = useT();
+  return (
+    <View style={{ height: 56, paddingHorizontal: SCREEN_MARGIN, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <HeadRound icon="back" label={t('back')} onPress={onBack} />
+      {title ? <Text numberOfLines={1} style={{ position: 'absolute', left: 76, right: 76, textAlign: 'center', fontSize: 21, lineHeight: 28, fontFamily: fontFamily.bold, color: colors.text }}>{title}</Text> : null}
+      <View style={{ width: 48 }} />
+    </View>
+  );
+}
+
+/** Carte arrondie commune (fond léger, contour fin, coins de 28). */
+function PayCard({ children, padded = true }: { children: React.ReactNode; padded?: boolean }) {
+  const { colors } = useTheme();
+  return <View style={{ borderRadius: 28, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, padding: padded ? 16 : 0, gap: 12, overflow: 'hidden' }}>{children}</View>;
 }
 
 /** Domaines autorisés dans la WebView de capture. */
@@ -310,10 +329,8 @@ function PayScreenInner() {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
         <Stack.Screen options={{ headerShown: false }} />
-        <ScreenDunes />
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: SCREEN_MARGIN, height: 48 }}>
-          <IconButton icon="back" label={t('back')} tone="glass" onPress={close} />
-        </View>
+        <View style={{ height: 8 }} />
+        <PayHeader title={t('payInfoTitle')} onBack={close} />
         <ScrollView contentContainerStyle={{ paddingHorizontal: SCREEN_MARGIN, gap: space[3], paddingBottom: insets.bottom + space[6] }} keyboardShouldPersistTaps="handled">
           <Text variant="title2">{t('payInfoTitle')}</Text>
           <Text variant="caption" tone="secondary">{t('payInfoBody')}</Text>
@@ -397,10 +414,8 @@ function PayScreenInner() {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
         <Stack.Screen options={{ headerShown: false }} />
-        <ScreenDunes />
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: SCREEN_MARGIN, height: 48 }}>
-          <IconButton icon="back" label={t('back')} tone="glass" onPress={close} />
-        </View>
+        <View style={{ height: 8 }} />
+        <PayHeader title={t('payInfoTitle')} onBack={close} />
         {/*
           CE QUI PART, ET CHEZ QUI. L'utilisateur s'apprête à saisir son nom
           légal, sa date de naissance et son lieu de résidence dans une page
@@ -503,7 +518,6 @@ function PayScreenInner() {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
         <Stack.Screen options={{ headerShown: false }} />
-        <ScreenDunes />
         <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: SCREEN_MARGIN, gap: space[5], paddingBottom: insets.bottom + space[6] }}>
           <View style={{ alignItems: 'center', gap: space[3] }}>
             <View style={{ width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface2 }}>
@@ -519,12 +533,12 @@ function PayScreenInner() {
             ) : null}
           </View>
 
-          <Card padded={false}>
+          <PayCard padded={false}>
             {paid ? <SummaryRow label={t('payPaidWith')} value={`${formatTokenAmount(BigInt(paid.value || '0'), paid.display.decimals)} ${paid.display.assetSymbol}`} /> : null}
             {settled?.name || paid?.display.networkName ? <SummaryRow label={t('network')} value={settled?.name ?? paid?.display.networkName ?? ''} /> : null}
             {info ? <SummaryRow label={t('payMerchant')} value={info.merchant.name} /> : null}
             {txId ? <SummaryRow label={t('payTxId')} value={shortAddress(txId)} last /> : null}
-          </Card>
+          </PayCard>
 
           <View style={{ gap: space[2] }}>
             {/* LA PREUVE : sans lien d'explorateur, l'utilisateur n'a que notre parole. */}
@@ -590,16 +604,16 @@ function PayScreenInner() {
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          gap: space[3],
-          padding: space[3],
-          borderRadius: 18,
+          gap: 12,
+          padding: 14,
+          borderRadius: 24,
           borderWidth: 1.5,
           borderColor: active ? colors.text : colors.border,
-          backgroundColor: active ? colors.surface2 : 'transparent',
+          backgroundColor: active ? colors.surface2 : colors.surface1,
           opacity: r.short ? 0.55 : 1,
         }}
       >
-        <TokenIcon symbol={r.symbol} logo={r.logo} size={40} badge={r.badge} />
+        <TokenIcon symbol={r.symbol} logo={r.logo} size={48} badge={r.badge} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text variant="bodyStrong" numberOfLines={1}>{r.symbol}</Text>
           <Text variant="caption" tone="secondary" numberOfLines={1}>
@@ -625,24 +639,33 @@ function PayScreenInner() {
 
   /* ── Carte du marchand : ce qu'on paie et à qui, toujours en tête ─────── */
   const merchantCard = info ? (
-    <Card>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+    <PayCard>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         {info.merchant.iconUrl ? (
-          <LogoImage uri={info.merchant.iconUrl} size={48} style={{ borderRadius: 14, backgroundColor: colors.surface2 }} />
+          <LogoImage uri={info.merchant.iconUrl} size={52} style={{ borderRadius: 16, backgroundColor: colors.surface2 }} />
         ) : (
-          <IconDisc name="buy" size={48} />
+          <IconDisc name="buy" size={52} />
         )}
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text variant="bodyStrong" numberOfLines={1}>{info.merchant.name}</Text>
-          <Text variant="caption" tone="secondary" tabular>{fill(t('payAmountRequested'), { amount: requestedText })}</Text>
+          <Text numberOfLines={1} style={{ fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{info.merchant.name}</Text>
+          <Text numberOfLines={1} style={{ fontSize: 14, color: colors.textSecondary }}>{t('payMerchant')}</Text>
         </View>
         {expiresIn != null ? (
-          <Text variant="micro" tone={expiresIn < 60 ? 'warning' : 'tertiary'} tabular>
-            {`${t('payExpiresIn')} ${Math.floor(Math.max(0, expiresIn) / 60)}:${String(Math.max(0, expiresIn) % 60).padStart(2, '0')}`}
-          </Text>
+          <View style={{ height: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: colors.surface2, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Icon name="clock" size={14} color={expiresIn < 60 ? colors.warning : colors.textSecondary} />
+            <Text tabular style={{ fontSize: 13.5, fontFamily: fontFamily.semibold, color: expiresIn < 60 ? colors.warning : colors.text }}>
+              {`${Math.floor(Math.max(0, expiresIn) / 60)}:${String(Math.max(0, expiresIn) % 60).padStart(2, '0')}`}
+            </Text>
+          </View>
         ) : null}
       </View>
-    </Card>
+    </PayCard>
+  ) : null;
+  /** Le montant demandé, en grand au centre (comme le montant d'Envoyer). */
+  const amountHero = info ? (
+    <View style={{ alignItems: 'center', gap: 6, paddingVertical: space[2] }}>
+      <Text tabular numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 56, lineHeight: 64, fontFamily: fontFamily.bold, letterSpacing: -2, color: colors.text }}>{requestedText}</Text>
+    </View>
   ) : null;
 
   /* ── Pas de fonds utilisables : l'explication, CONTEXTUELLE ───────────── */
@@ -686,13 +709,11 @@ function PayScreenInner() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Stack.Screen options={{ headerShown: false }} />
-      <ScreenDunes />
-      <View style={{ paddingTop: insets.top, paddingHorizontal: SCREEN_MARGIN, height: insets.top + 48, flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-        <IconButton icon="back" label={t('back')} tone="glass" onPress={reviewing ? () => setStep('choose') : close} />
-        <Text variant="title2">{reviewing ? t('payReviewTitle') : t('qrPayTitle')}</Text>
+      <View style={{ paddingTop: insets.top + 8 }}>
+        <PayHeader title={reviewing ? t('payReviewTitle') : t('qrPayTitle')} onBack={reviewing ? () => setStep('choose') : close} />
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: SCREEN_MARGIN, gap: space[4], paddingBottom: insets.bottom + space[6] }}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, padding: SCREEN_MARGIN, paddingTop: space[3], gap: space[4], paddingBottom: insets.bottom + space[5] }}>
         {phase === 'loading' ? (
           <>
             <Card><View style={{ flexDirection: 'row', gap: space[3], alignItems: 'center' }}><Skeleton width={48} height={48} /><View style={{ flex: 1, gap: space[2] }}><Skeleton width="60%" /><Skeleton width="40%" height={12} /></View></View></Card>
@@ -709,13 +730,13 @@ function PayScreenInner() {
               <Text variant="title1" tabular style={{ textAlign: 'center' }}>{requestedText}</Text>
               <Text variant="body" tone="secondary" tabular>{`≈ ${amountOf(selected)} ${selected.amount.display.assetSymbol}`}</Text>
             </View>
-            <Card padded={false}>
+            <PayCard padded={false}>
               {selectedRow?.network ? <SummaryRow label={t('network')} value={selectedRow.network} /> : null}
               <SummaryRow label={t('payToken')} value={selected.amount.display.assetSymbol} />
               {info ? <SummaryRow label={t('payMerchant')} value={info.merchant.name} /> : null}
               {payer ? <SummaryRow label={t('payAccountUsed')} value={shortAddress(payer.evmAddress)} /> : null}
               {selected.etaS ? <SummaryRow label={t('payEta')} value={`~${selected.etaS} s`} last /> : null}
-            </Card>
+            </PayCard>
             <View style={{ gap: space[2] }}>
               <Button label={t('payConfirmPayment')} loading={phase === 'signing'} disabled={phase === 'signing'} onPress={() => setAsking(true)} />
               <Button label={t('back')} variant="ghost" disabled={phase === 'signing'} onPress={() => setStep('choose')} />
@@ -727,9 +748,10 @@ function PayScreenInner() {
         {!reviewing && phase !== 'loading' && phase !== 'error' && (info || rows.length > 0) ? (
           <>
             {merchantCard}
+            {amountHero}
             {rows.length > 0 ? (
               <View style={{ gap: space[2] }}>
-                <Text variant="bodyStrong">{t('payChooseMethod')}</Text>
+                <Text style={{ fontSize: 15, fontFamily: fontFamily.bold, color: colors.textSecondary }}>{t('payChooseMethod')}</Text>
                 <View style={{ gap: space[2] }}>{visibleRows.map(renderMethod)}</View>
                 {rows.length > 3 ? (
                   <Button
@@ -742,6 +764,7 @@ function PayScreenInner() {
                 ) : null}
               </View>
             ) : null}
+            <View style={{ flex: 1 }} />
             <View style={{ gap: space[2] }}>
               <Button
                 label={requestedText ? fill(t('payPayAmount'), { amount: requestedText }) : t('payConfirm')}
@@ -761,9 +784,9 @@ function PayScreenInner() {
               {insufficient ? (
                 <IconDisc name="warning" tone="danger" size={72} />
               ) : (
-                <LinearGradient colors={['#FF9A5A', '#B07CFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ color: '#FFFFFF', fontSize: 34, lineHeight: 40, fontWeight: '800' }}>!</Text>
-                </LinearGradient>
+                <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name="wallet" size={34} color={colors.text} />
+                </View>
               )}
               <Text variant="title2" style={{ textAlign: 'center' }}>{insufficient ? t('payInsufficientTitle') : t('payNoFundsTitle')}</Text>
               {insufficient ? (
@@ -799,7 +822,7 @@ function PayScreenInner() {
                 })}
               </View>
             ) : (
-              <Card padded={false}>
+              <PayCard padded={false}>
                 <View style={{ flexDirection: 'row' }}>
                   {accepted.length > 0 ? (
                     <View style={{ flex: 1, padding: space[4], gap: space[2], borderRightWidth: elsewhereSummary ? 1 : 0, borderRightColor: colors.border }}>
@@ -826,7 +849,7 @@ function PayScreenInner() {
                     </View>
                   ) : null}
                 </View>
-              </Card>
+              </PayCard>
             )}
 
             <View style={{ gap: space[2] }}>
