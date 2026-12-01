@@ -31,6 +31,8 @@ export interface MarketCoin {
   price: number;
   change24h: number;
   sparkline: number[];
+  /** Capitalisation dans la devise demandée (absente si la source ne la donne pas). */
+  marketCap?: number;
 }
 
 export type MarketOrder = 'top' | 'gainers' | 'losers';
@@ -89,6 +91,7 @@ export function parseMarkets(json: unknown): MarketCoin[] {
       sparkline: Array.isArray(c.sparkline_in_7d?.price)
         ? c.sparkline_in_7d.price.map((n: unknown) => Number(n) || 0)
         : [],
+      marketCap: Number(c.market_cap) > 0 ? Number(c.market_cap) : undefined,
     }));
 }
 

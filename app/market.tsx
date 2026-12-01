@@ -1,12 +1,12 @@
-import { memo, useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react';
-import { Text, RefreshControl, ScrollView, Pressable } from 'react-native';
+import { memo, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { Text, RefreshControl, ScrollView, Pressable, View } from 'react-native';
 import { fontFamily } from '../ui/tokens';
-import { Stack, router, usePathname } from 'expo-router';
+import { Stack, router, usePathname, useFocusEffect } from 'expo-router';
 import { TabHeader } from '../ui/TabHeader';
 import { EmptyState, ScreenHeader, Avatar, RemoteIcon, Card, CardCell, Input, ListRow, MarketRow, ScreenList, SegmentedControl, SkeletonRow } from '../ui/kit';
 import { spacing, useTheme } from '../ui/theme';
 import { useSettings, useT, fiatSymbol } from '../lib/settingsStore';
-import { getMarkets, getMarketsByIds, peekMarkets, peekMarketsByIds, sortMarkets, searchCoins, getTrendingIds, peekTrendingIds, inTrendingOrder, type MarketCoin, type SearchCoin, formatFiat } from '../src';
+import { getMarkets, getMarketsByIds, peekMarkets, peekMarketsByIds, sortMarkets, searchCoins, getTrendingIds, peekTrendingIds, inTrendingOrder, type MarketCoin, type SearchCoin, formatFiat, decimalSeparator } from '../src';
 import { useShallow } from 'zustand/react/shallow';
 
 const money = formatFiat;
@@ -22,27 +22,49 @@ const keyOf = (m: MarketCoin) => m.id;
  */
 const CoinRow = memo(
   function CoinRow({ coin, fiat, first, last }: { coin: MarketCoin; fiat: string; first: boolean; last: boolean }) {
+    // Ligne façon Coinbase Wallet (2026-12) : gros logo, symbole en gras, capitalisation, prix et ▲/▼.
     const { colors } = useTheme();
+    const t = useT();
     const open = useCallback(() => router.push(`/token/${coin.id}`), [coin.id]);
+    const up = coin.change24h >= 0;
+    // EN DIRECT : un prix qui bouge s'allume une seconde dans le sens du mouvement.
+    const prev = useRef(coin.price);
+    const [flash, setFlash] = useState<'up' | 'down' | null>(null);
+    useEffect(() => {
+      if (coin.price === prev.current) return;
+      setFlash(coin.price > prev.current ? 'up' : 'down');
+      prev.current = coin.price;
+      const id = setTimeout(() => setFlash(null), 900);
+      return () => clearTimeout(id);
+    }, [coin.price]);
+    const cap = coin.marketCap ? `${t('marketCapShort')} ${compactMoney(coin.marketCap)} ${fiatSymbol(fiat)}` : coin.name;
     return (
-      <CardCell first={first} last={last}>
-        <MarketRow
-          divider={!first}
-          icon={coin.symbol.slice(0, 1)}
-          color={colors.surface2}
-          imageUri={coin.image}
-          name={coin.name}
-          symbol={coin.symbol}
-          price={`${money(coin.price, coin.price >= 100 ? 0 : 2)} ${fiatSymbol(fiat)}`}
-          change={coin.change24h}
-          spark={coin.sparkline}
-          onPress={open}
-        />
-      </CardCell>
+      <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={coin.name} style={{ height: 76, flexDirection: 'row', alignItems: 'center', gap: 14, borderTopWidth: first ? 0 : 1, borderTopColor: colors.border }}>
+        <RemoteIcon uri={coin.image} label={coin.symbol} size={46} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text numberOfLines={1} style={{ fontSize: 17, lineHeight: 22, fontFamily: fontFamily.bold, color: colors.text }}>{coin.symbol}</Text>
+          <Text numberOfLines={1} style={{ fontSize: 14, lineHeight: 19, color: colors.textSecondary }}>{cap}</Text>
+        </View>
+        <View style={{ alignItems: 'flex-end' }}>
+          <Text numberOfLines={1} style={{ fontSize: 17, lineHeight: 22, fontFamily: fontFamily.bold, fontVariant: ['tabular-nums'], color: flash === 'up' ? colors.up : flash === 'down' ? colors.down : colors.text }}>{`${money(coin.price, coin.price >= 100 ? 2 : coin.price >= 1 ? 2 : 5)} ${fiatSymbol(fiat)}`}</Text>
+          <Text style={{ fontSize: 14, lineHeight: 19, fontFamily: fontFamily.bold, fontVariant: ['tabular-nums'], color: up ? colors.up : colors.down }}>{up ? '▲' : '▼'} {Math.abs(coin.change24h).toFixed(2).replace('.', decimalSeparator())} %</Text>
+        </View>
+      </Pressable>
     );
   },
   (a, b) => a.coin === b.coin && a.fiat === b.fiat && a.first === b.first && a.last === b.last,
 );
+
+/** Montant compact (1,78 T / 344 Md / 64,8 M), avec repli si Intl ne connaît pas « compact ». */
+function compactMoney(v: number): string {
+  try {
+    return new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 2 }).format(v);
+  } catch {
+    const u: [number, string][] = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'k']];
+    for (const [n, l] of u) if (v >= n) return `${(v / n).toFixed(2)} ${l}`;
+    return v.toFixed(0);
+  }
+}
 
 export default function Market() {
   // Onglet Marchés (barre) : l'avatar ; écran poussé (/market) : la flèche de retour.
@@ -107,6 +129,15 @@ export default function Market() {
     // En échec, on GARDE ce qui est affiché (valeurs réelles, datées) plutôt qu'un écran vide.
     getMarkets(fiat, 50).then((l) => l.length && setCoins(l)).catch(() => {});
   }, [fiat]);
+
+  // EN DIRECT : tant que l'écran est affiché, les prix se relisent toutes les 30 s
+  // (rythme sûr pour CoinGecko). En échec, on garde les derniers prix connus.
+  useFocusEffect(
+    useCallback(() => {
+      const id = setInterval(() => { getMarkets(fiat, 50).then((l) => l.length && setCoins(l)).catch(() => {}); }, 30_000);
+      return () => clearInterval(id);
+    }, [fiat]),
+  );
 
   // Balayer vers le bas pour rafraîchir le marché.
   const [refreshing, setRefreshing] = useState(false);
@@ -227,7 +258,7 @@ export default function Market() {
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 22 }} style={{ flexGrow: 0, borderBottomWidth: 1, borderBottomColor: colors.border }}>
                 {tabs.map((it) => (
                   <Pressable key={it.key} onPress={() => setTab(it.key as typeof tab)} accessibilityRole="tab" accessibilityState={{ selected: tab === it.key }} style={{ paddingBottom: 10, borderBottomWidth: 2, borderBottomColor: tab === it.key ? colors.text : 'transparent', marginBottom: -1 }}>
-                    <Text style={{ fontSize: 15, fontFamily: fontFamily.bold, color: tab === it.key ? colors.text : colors.textSecondary }}>{it.label}</Text>
+                    <Text style={{ fontSize: 18, fontFamily: fontFamily.bold, color: tab === it.key ? colors.text : colors.textSecondary }}>{it.label}</Text>
                   </Pressable>
                 ))}
               </ScrollView>
