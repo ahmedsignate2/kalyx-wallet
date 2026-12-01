@@ -826,7 +826,18 @@ export default function Home() {
 
         {/* ── Tokens · NFT · Activité ── */}
         <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(260)} style={{ gap: space[3] }}>
-          <TextTabs variant="underline" items={[{ key: 'tokens', label: t("tabTokens") }, { key: 'nft', label: t("tabNft") }, { key: 'activity', label: t("tabActivity") }]} value={tab} onChange={setTab} />
+          {/* Titres de section en gros et gras (variante A) : l'actif en noir, les autres en gris ; « Tout afficher » à droite. */}
+          <View accessibilityRole="tablist" style={{ flexDirection: 'row', alignItems: 'baseline', gap: space[4] }}>
+            {([['tokens', t("tabTokens")], ['nft', t("tabNft")], ['activity', t("tabActivity")]] as const).map(([k, label]) => (
+              <KPressable key={k} onPress={() => { haptic.selection(); setTab(k); }} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} hitSlop={8}>
+                <Text variant="title2" style={{ fontFamily: fontFamily.bold, color: tab === k ? colors.text : colors.textTertiary }}>{label}</Text>
+              </KPressable>
+            ))}
+            <View style={{ flex: 1 }} />
+            <KPressable onPress={() => router.navigate('/activity')} hitSlop={8}>
+              <Text variant="caption" tone="secondary" style={{ fontFamily: fontFamily.semibold }}>{t("fullHistory")}</Text>
+            </KPressable>
+          </View>
 
           <Animated.View key={tab} entering={reduceMotion ? undefined : FadeInDown.duration(240)} style={{ gap: space[3] }}>
           {tab === 'tokens' ? (
