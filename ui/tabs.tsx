@@ -34,6 +34,7 @@ import { useTheme } from './theme';
 import { Icon, type IconName } from './icon';
 import { Pressable as KPressable, Text } from './kit';
 import Svg, { Circle } from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
 
 const AnimatedCircle = Reanimated.createAnimatedComponent(Circle);
 /** Délai de l'appui long du bouton central : l'anneau de progression le remplit exactement. */
@@ -227,6 +228,11 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
         <KPressable noScale onPress={() => setFan(false)} accessibilityLabel={t('close')} style={{ flex: 1 }}>
           <View />
         </KPressable>
+      </Reanimated.View>
+
+      {/* Fondu sous la barre flottante : plus aucun texte ne dépasse dessous (refonte 2026-11). */}
+      <Reanimated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, height: NAV_H + padB + BAR_GAP + 28 }, dockStyle]}>
+        <LinearGradient colors={[dark ? 'rgba(11,11,16,0)' : 'rgba(244,238,229,0)', colors.bg]} locations={[0, 0.55]} style={{ flex: 1 }} />
       </Reanimated.View>
 
       {/*

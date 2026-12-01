@@ -38,8 +38,7 @@ import { FadeInUp } from '../../ui/FadeInUp';
 import { cascadeDelay } from '../../ui/motion';
 import { holdingLabel } from '../../lib/holdingLabel';
 import { holdingIcon } from '../../ui/kit/useFallbackLogo';
-import { LogoImage, Text, IconButton, Divider, TokenRow, TokenIcon, AmountDisplay, Skeleton, EmptyState, ActivityRow, Pressable as KPressable, Card } from '../../ui/kit';
-import { WalletAvatar } from '../../ui/avatarArt';
+import { LogoImage, Monogram, Text, IconButton, Divider, TokenRow, TokenIcon, AmountDisplay, Skeleton, EmptyState, ActivityRow, Pressable as KPressable, Card } from '../../ui/kit';
 import { KalyxLogo } from '../../ui/KalyxLogo';
 import { ActionTile, Pills, TextTabs } from '../../ui/nova';
 import { TonNftSendSheet } from '../../ui/TonNftSendSheet';
@@ -682,9 +681,15 @@ export default function Home() {
         <View style={{ gap: space[5], marginBottom: -space[2] }}>
         {/* ── En-tête, comme la maquette : la marque à gauche ; réseau, notifications, scanner et avatar à droite ── */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[2], minWidth: 0 }} accessible accessibilityRole="header" accessibilityLabel="Kalyx">
-            <KalyxLogo size={28} />
-            <Text variant="title2" numberOfLines={1} style={{ letterSpacing: 0.3 }}>Kalyx</Text>
+          {/* Refonte 2026-11 : le soleil, puis le compte en pastille (avatar + nom), comme le prototype. */}
+          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[2], minWidth: 0 }}>
+            <KalyxLogo size={24} />
+            <KPressable onPress={() => router.push('/accounts')} accessibilityLabel={`${greeting} · ${t("a11ySwitchAccount")}`} style={{ flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingLeft: 4, paddingRight: 10, borderRadius: radius.round, backgroundColor: sky.surface1, borderWidth: 1, borderColor: sky.border }}>
+              {/* Monogramme du compte (plus d'avatar emoji). */}
+              <Monogram size={26} label={accountDisplayName(stored, t).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('')} bg="#C9B48A" fg="#1D1A16" />
+              <Text variant="caption" numberOfLines={1} style={{ flexShrink: 1, minWidth: 0, fontFamily: fontFamily.semibold }}>{accountDisplayName(stored, t)}</Text>
+              <Icon name="caretDown" size={12} tone="muted" />
+            </KPressable>
           </View>
           {/* Réseau actif (Envoyer / Swap / dApps) : un tap ouvre le sélecteur. */}
           <KPressable
@@ -708,20 +713,12 @@ export default function Home() {
             {/* Scanner : seule porte d'entrée pour connecter une dApp ou la webapp par QR. */}
             <IconButton icon="scan" label={t("scanQr")} tone="ghost" onPress={() => router.push('/scan')} />
           </View>
-          {/* L'avatar du compte : il ouvre le choix du compte. */}
-          <KPressable onPress={() => router.push('/accounts')} accessibilityLabel={t("a11ySwitchAccount")} style={{ width: 40, height: 40, borderRadius: radii.full, borderWidth: 1.5, borderColor: sky.rim, backgroundColor: sky.surface1, alignItems: 'center', justifyContent: 'center' }}>
-            <WalletAvatar size={32} />
-          </KPressable>
         </View>
 
-        {/* Refonte 2026-11 : plus de salutation en grand, le nom du compte tient sur une ligne. */}
-        <KPressable noScale onPress={() => router.push('/accounts')} accessibilityLabel={`${greeting} · ${t("a11ySwitchAccount")}`} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: -space[3] }}>
-          <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1, minWidth: 0 }}>{accountDisplayName(stored, t)}</Text>
-          <Icon name="caretDown" size={14} tone="muted" />
-        </KPressable>
 
         {/* ── Solde, posé sur le ciel ── */}
         <Animated.View style={[{ gap: space[1] }, bigBalanceStyle]}>
+          <Text variant="small" tone="secondary">{t("homeTotalBalance")}</Text>
           <KPressable onLongPress={toggleHidden} delayLongPress={350} accessibilityLabel={hidden ? t("a11yHiddenBalance") : t("a11yVisibleBalance")}>
             {initialLoading ? (
               <Skeleton width={220} height={52} />
@@ -758,10 +755,10 @@ export default function Home() {
         {/* ── Graphique + périodes ── */}
         <View style={{ gap: space[3] }}>
           {points.length > 1 && !hidden ? (
-            <InteractiveChart points={points} color={mood === 'down' ? '#FFC9BF' : '#FFF1DC'} width={chartWidth} height={80} onScrub={(p) => { if (p && scrub?.t !== p.t) haptic.selection(); setScrub(p); }} />
+            <InteractiveChart points={points} color={mood === 'down' ? '#FFC9BF' : '#FFF1DC'} width={chartWidth} height={72} onScrub={(p) => { if (p && scrub?.t !== p.t) haptic.selection(); setScrub(p); }} />
           ) : (
-            <View style={{ height: 80, alignItems: 'center', justifyContent: 'center' }}>
-              {chartLoading || initialLoading ? <Skeleton width="100%" height={80} /> : <Text variant="caption" tone="tertiary">{hidden ? ' ' : t("noHistoryYet")}</Text>}
+            <View style={{ height: 40, alignItems: 'center', justifyContent: 'center' }}>
+              {chartLoading || initialLoading ? <Skeleton width="100%" height={40} /> : <Text variant="caption" tone="tertiary">{hidden ? ' ' : t("noHistoryYet")}</Text>}
             </View>
           )}
           <Pills items={PERIODS.map((p) => ({ key: p, label: periodLabels[p] || p }))} value={period} onChange={setPeriod} />
@@ -775,7 +772,9 @@ export default function Home() {
           puis tout le reste monte sur un fond plein aux coins arrondis.
         */}
         <View style={{ marginHorizontal: -SCREEN_MARGIN, minHeight: windowH }} onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.y + 46); setHeroH((cur) => (cur === h ? cur : h)); }}>
-          <View pointerEvents="none" style={{ position: 'absolute', top: 46, left: 0, right: 0, bottom: -(insets.bottom + 120), backgroundColor: colors.bg, borderTopLeftRadius: radii.xxl, borderTopRightRadius: radii.xxl }} />
+          {/* Refonte 2026-11 : plus de « feuille » à coins ronds ; le ciel se FOND dans le fond de l'app, sans ligne nette. */}
+          <LinearGradient pointerEvents="none" colors={['transparent', colors.bg]} style={{ position: 'absolute', top: -24, left: 0, right: 0, height: 70 }} />
+          <View pointerEvents="none" style={{ position: 'absolute', top: 46, left: 0, right: 0, bottom: -(insets.bottom + 120), backgroundColor: colors.bg }} />
           <View style={{ flexDirection: 'row', gap: space[2], paddingHorizontal: SCREEN_MARGIN }}>
             <ActionTile index={0} tint="buy" icon="buy" label={t("buy")} onPress={() => router.push('/buy')} />
             <ActionTile index={1} tint="send" icon="send" label={t("actionSend")} onPress={() => router.push('/send')} />
@@ -812,7 +811,7 @@ export default function Home() {
 
         {/* ── Tokens · NFT · Activité ── */}
         <View style={{ gap: space[3] }}>
-          <TextTabs items={[{ key: 'tokens', label: t("tabTokens") }, { key: 'nft', label: t("tabNft") }, { key: 'activity', label: t("tabActivity") }]} value={tab} onChange={setTab} />
+          <TextTabs variant="underline" items={[{ key: 'tokens', label: t("tabTokens") }, { key: 'nft', label: t("tabNft") }, { key: 'activity', label: t("tabActivity") }]} value={tab} onChange={setTab} />
 
           <Animated.View key={tab} entering={reduceMotion ? undefined : FadeInDown.duration(240)} style={{ gap: space[3] }}>
           {tab === 'tokens' ? (
@@ -829,11 +828,11 @@ export default function Home() {
               </Card>
             ) : pf.holdings.length === 0 ? (
               <>
-              <Card>
+              <View>
                 <EmptyState icon="receive" title={t("emptyTokensTitle")} body={t("emptyTokensBody")} actionLabel={t("actionReceive")} onAction={() => router.push('/receive')} />
                 {/* Hors ligne → « réseau injoignable » ; sinon un échec de lecture (RPC, chaîne) : ne pas accuser le réseau. */}
                 {pf.error ? <Text variant="caption" tone="warning" style={{ textAlign: 'center' }}>{t(online ? 'balancesLoadFailed' : 'errNetworkOffline')}</Text> : null}
-              </Card>
+              </View>
               {testnetSection}
               </>
             ) : (

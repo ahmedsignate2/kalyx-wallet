@@ -280,7 +280,7 @@ export function TextTabs<K extends string>({ items, value, onChange, variant = '
   if (variant === 'underline') {
     return (
       <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 4, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-        {cur ? <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, bottom: -1, height: 2.5, borderRadius: radii.full, backgroundColor: colors.text }, pill]} /> : null}
+        {cur ? <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, bottom: -1, height: 2.5, borderRadius: radii.full, backgroundColor: colors.warm }, pill]} /> : null}
         {items.map((it) => {
           const on = it.key === value;
           return (
