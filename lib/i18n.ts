@@ -1077,6 +1077,7 @@ const en = {
   collapse: "Collapse",
   viewAllWord: "View all",
   homeShowAll: "Show all",
+  drawerAddWallet: "Add a wallet",
   searchGoogleOrUrl: "Search Google or enter a URL",
   suspiciousDomainBanner:
     "This domain resembles a known brand without being its official site. Don’t sign anything.",
@@ -3593,6 +3594,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     collapse: "Réduire",
     viewAllWord: "Voir tout",
     homeShowAll: "Tout afficher",
+    drawerAddWallet: "Ajouter un wallet",
     searchGoogleOrUrl: "Rechercher sur Google ou saisir une URL",
     suspiciousDomainBanner:
       "Ce domaine ressemble à une marque connue sans en être le site officiel. Ne signe rien.",
@@ -6009,6 +6011,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     collapse: "Contraer",
     viewAllWord: "Ver todo",
     homeShowAll: "Mostrar todo",
+    drawerAddWallet: "Añadir una wallet",
     searchGoogleOrUrl: "Buscar en Google o introducir una URL",
     suspiciousDomainBanner:
       "Este dominio se parece a una marca conocida sin ser su sitio oficial. No firmes nada.",
@@ -8519,6 +8522,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     collapse: "Recolher",
     viewAllWord: "Ver tudo",
     homeShowAll: "Mostrar tudo",
+    drawerAddWallet: "Adicionar uma wallet",
     searchGoogleOrUrl: "Pesquisar no Google ou introduzir um URL",
     suspiciousDomainBanner:
       "Este domínio parece-se com uma marca conhecida sem ser o site oficial. Não assines nada.",
@@ -11020,6 +11024,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     collapse: "Einklappen",
     viewAllWord: "Alle anzeigen",
     homeShowAll: "Alle anzeigen",
+    drawerAddWallet: "Wallet hinzufügen",
     searchGoogleOrUrl: "Google durchsuchen oder URL eingeben",
     suspiciousDomainBanner:
       "Diese Domain ähnelt einer bekannten Marke, ist aber nicht deren offizielle Website. Signiere nichts.",
@@ -13519,6 +13524,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     collapse: "Riduci",
     viewAllWord: "Vedi tutto",
     homeShowAll: "Mostra tutto",
+    drawerAddWallet: "Aggiungi un wallet",
     searchGoogleOrUrl: "Cerca su Google o inserisci un URL",
     suspiciousDomainBanner:
       "Questo dominio somiglia a un marchio noto senza esserne il sito ufficiale. Non firmare nulla.",
@@ -16009,6 +16015,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     collapse: "Inklappen",
     viewAllWord: "Alles bekijken",
     homeShowAll: "Alles tonen",
+    drawerAddWallet: "Wallet toevoegen",
     searchGoogleOrUrl: "Zoek op Google of voer een URL in",
     suspiciousDomainBanner:
       "Dit domein lijkt op een bekend merk zonder de officiële site te zijn. Onderteken niets.",
@@ -18522,6 +18529,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     collapse: "Zwiń",
     viewAllWord: "Zobacz wszystko",
     homeShowAll: "Pokaż wszystko",
+    drawerAddWallet: "Dodaj wallet",
     searchGoogleOrUrl: "Szukaj w Google lub wpisz URL",
     suspiciousDomainBanner:
       "Ta domena przypomina znaną markę, ale nie jest jej oficjalną stroną. Nie podpisuj niczego.",
@@ -21025,6 +21033,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     collapse: "Daralt",
     viewAllWord: "Tümünü gör",
     homeShowAll: "Tümünü göster",
+    drawerAddWallet: "Wallet ekle",
     searchGoogleOrUrl: "Google’da ara veya bir URL gir",
     suspiciousDomainBanner:
       "Bu alan adı bilinen bir markaya benziyor ama resmi sitesi değil. Hiçbir şey imzalama.",
@@ -23539,6 +23548,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     collapse: "Свернуть",
     viewAllWord: "Показать всё",
     homeShowAll: "Показать все",
+    drawerAddWallet: "Добавить wallet",
     searchGoogleOrUrl: "Искать в Google или ввести URL",
     suspiciousDomainBanner:
       "Этот домен похож на известный бренд, но не является его официальным сайтом. Ничего не подписывайте.",
@@ -26062,6 +26072,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     collapse: "طيّ",
     viewAllWord: "عرض الكل",
     homeShowAll: "عرض الكل",
+    drawerAddWallet: "إضافة wallet",
     searchGoogleOrUrl: "ابحث في Google أو أدخل عنوان URL",
     suspiciousDomainBanner:
       "يشبه هذا النطاق علامة تجارية معروفة دون أن يكون موقعها الرسمي. لا توقّع أي شيء.",
@@ -28574,6 +28585,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     collapse: "संक्षिप्त करें",
     viewAllWord: "सब देखें",
     homeShowAll: "सभी दिखाएँ",
+    drawerAddWallet: "Wallet जोड़ें",
     searchGoogleOrUrl: "Google पर खोजें या URL दर्ज करें",
     suspiciousDomainBanner:
       "यह डोमेन किसी जानी-मानी ब्रांड जैसा दिखता है पर उसकी आधिकारिक साइट नहीं है। कुछ भी हस्ताक्षर न करें।",
@@ -31072,6 +31084,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     collapse: "收起",
     viewAllWord: "查看全部",
     homeShowAll: "显示全部",
+    drawerAddWallet: "添加 wallet",
     searchGoogleOrUrl: "在 Google 搜索或输入网址",
     suspiciousDomainBanner:
       "此域名与知名品牌相似但并非其官方网站。请勿签名。",
@@ -33550,6 +33563,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     collapse: "折りたたむ",
     viewAllWord: "すべて表示",
     homeShowAll: "すべて表示",
+    drawerAddWallet: "Walletを追加",
     searchGoogleOrUrl: "Googleで検索またはURLを入力",
     suspiciousDomainBanner:
       "このドメインは有名ブランドに似ていますが公式サイトではありません。何も署名しないでください。",
@@ -36053,6 +36067,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     collapse: "접기",
     viewAllWord: "모두 보기",
     homeShowAll: "모두 보기",
+    drawerAddWallet: "Wallet 추가",
     searchGoogleOrUrl: "Google 검색 또는 URL 입력",
     suspiciousDomainBanner:
       "이 도메인은 유명 브랜드와 비슷하지만 공식 사이트가 아닙니다. 아무것도 서명하지 마세요.",

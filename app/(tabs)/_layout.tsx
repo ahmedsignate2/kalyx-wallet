@@ -35,9 +35,11 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="home" />
+      <Tabs.Screen name="markets" />
       <Tabs.Screen name="browser" />
       <Tabs.Screen name="activity" />
-      <Tabs.Screen name="menu" />
+      {/* Réglages : hors de la barre (2026-12), ouverts depuis le tiroir de l'avatar. */}
+      <Tabs.Screen name="menu" options={{ href: null }} />
       {/* Gagner : onglet du navigateur (gardé monté, les tuiles de l'accueil y mènent), hors de la barre. */}
       <Tabs.Screen name="earn" options={{ href: null }} />
     </Tabs>

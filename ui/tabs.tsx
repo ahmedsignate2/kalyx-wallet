@@ -40,7 +40,7 @@ const AnimatedCircle = Reanimated.createAnimatedComponent(Circle);
 /** Délai de l'appui long du bouton central : l'anneau de progression le remplit exactement. */
 const LONG_PRESS_MS = 320;
 
-export type MainTab = 'home' | 'browser' | 'activity' | 'menu';
+export type MainTab = 'home' | 'markets' | 'browser' | 'activity';
 
 /** Un onglet peut masquer la barre (le navigateur, quand une dApp occupe l'écran). */
 export const useTabBar = create<{ hidden: boolean; setHidden: (h: boolean) => void }>((set) => ({
@@ -63,9 +63,9 @@ const DOT = 44;
 
 const TABS: { key: MainTab; icon: IconName; label: (t: (k: Key) => string) => string }[] = [
   { key: 'home', icon: 'tabHome', label: (t) => t('navHome') },
+  { key: 'markets', icon: 'market', label: (t) => t('market') },
   { key: 'browser', icon: 'tabExplore', label: (t) => t('navExplore') },
   { key: 'activity', icon: 'tabActivity', label: (t) => t('activity') },
-  { key: 'menu', icon: 'tabSettings', label: (t) => t('settings') },
 ];
 /** Cinq emplacements : deux onglets, le bouton central, deux onglets. */
 const slotOf = (tabIdx: number) => (tabIdx < 2 ? tabIdx : tabIdx + 1);
