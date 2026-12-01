@@ -23,10 +23,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming, useReducedMotion } from 'react-native-reanimated';
 import { StatusBar } from 'expo-status-bar';
 import { Text, Button, Pressable, Checkbox, Pressable as KPressable } from '../ui/kit';
-import { Landscape } from '../ui/Landscape';
-import { KalyxLogoIgnite } from '../ui/KalyxLogo';
+import { KalyxLogo, KalyxLogoIgnite } from '../ui/KalyxLogo';
 import { Icon, type IconName } from '../ui/icon';
-import { useTheme, OnSky, skyColors as sky } from '../ui/theme';
+import { useTheme } from '../ui/theme';
 import { space, SCREEN_MARGIN, fontSize, fontFamily, radii, type ActionTint } from '../ui/tokens';
 import { useSkyPhase } from '../ui/sky';
 import { useWallet } from '../lib/walletStore';
@@ -54,7 +53,8 @@ const STAGGER = 95;
 
 /** Un argument, avec son propre décalage d'entrée. */
 function Argument({ icon, tint, title, sub, delay, reduced }: { icon: IconName; tint: ActionTint; title: string; sub: string; delay: number; reduced: boolean }) {
-  const { tints } = useTheme();
+  const { colors } = useTheme();
+  void tint;
   const v = useSharedValue(reduced ? 1 : 0);
   useEffect(() => {
     if (reduced) { v.value = 1; return; }
@@ -62,21 +62,21 @@ function Argument({ icon, tint, title, sub, delay, reduced }: { icon: IconName; 
   }, [v, delay, reduced]);
   const style = useAnimatedStyle(() => ({ opacity: v.value, transform: [{ translateY: (1 - v.value) * 14 }] }));
   return (
-    <Animated.View style={[{ flexDirection: 'row', alignItems: 'center', gap: space[3] }, style]}>
-      {/* Carré teinté du sujet, comme la maquette. */}
-      <View style={{ width: 48, height: 48, borderRadius: 14, backgroundColor: tints[tint].bg, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name={icon} size={22} color={tints[tint].ink} />
+    <Animated.View style={[{ flexDirection: 'row', alignItems: 'center', gap: 12 }, style]}>
+      {/* Style A (2026-12) : carré neutre, icône à la couleur du texte. */}
+      <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name={icon} size={18} color={colors.text} />
       </View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text variant="bodyStrong">{title}</Text>
-        <Text variant="caption" tone="secondary" style={{ lineHeight: 18 }}>{sub}</Text>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={{ fontSize: 14.5, lineHeight: 19, fontFamily: fontFamily.bold, color: colors.text }}>{title}</Text>
+        <Text numberOfLines={1} style={{ fontSize: 12.5, lineHeight: 17, color: colors.textSecondary }}>{sub}</Text>
       </View>
     </Animated.View>
   );
 }
 
 export default function Welcome() {
-  const { colors } = useTheme();
+  const { colors, mode } = useTheme();
   const insets = useSafeAreaInsets();
   const { width: winW, height: winH } = useWindowDimensions();
   /** Bas du ciel (mesuré) : la feuille des actions monte dessus. */
@@ -139,7 +139,7 @@ export default function Welcome() {
   const ctaStyle = useAnimatedStyle(() => ({ transform: [{ scale: cta.value }] }));
 
   /** Les arguments ne s'affichent que s'il reste la place : les actions passent avant. */
-  const showProps = winH >= 760;
+  const showProps = winH >= 640;
   const PROPS: { icon: IconName; tint: ActionTint; title: string; sub: string }[] = [
     { icon: 'security', tint: 'send', title: t('propNonCustodial'), sub: t('propNonCustodialSub') },
     { icon: 'exchange', tint: 'swap', title: t('propSwap'), sub: t('propSwapSub') },
@@ -155,98 +155,59 @@ export default function Welcome() {
   return (
     <KPressable onPress={skip} noScale haptic="none" accessible={false} style={{ flex: 1, backgroundColor: colors.bg }}>
       <Stack.Screen options={{ headerShown: false }} />
-      {/* Le ciel de l'accueil, à l'heure de l'utilisateur ; barre d'état claire dessus. */}
-      <Landscape width={winW} height={(heroH || winH * 0.55) + 32} phase={phase} />
-      {focused ? <StatusBar style="light" /> : null}
-      {/*
-        ScrollView + flexGrow:1 : centré quand tout tient, défilant sinon (petit
-        écran, texte légal long, langue verbeuse). Une View flex:1 laissait la
-        carte déborder par-dessus les boutons, car un enfant ne rétrécit pas par
-        défaut dans Yoga, contrairement au web.
-      */}
-      {/*
-        TOUT TIENT SUR L'ÉCRAN, sans défilement : un nouvel utilisateur ne sait
-        pas qu'il y a « Importer » ou la restauration Google Drive plus bas.
-        Le haut (logo, nom, arguments) prend la place qui reste et se tasse ;
-        le bas (consentement et actions) est toujours entièrement visible. Sur
-        un petit écran, les arguments cèdent leur place plutôt que les actions.
-      */}
-      <View style={{ flex: 1, paddingTop: insets.top + space[3], paddingHorizontal: SCREEN_MARGIN }}>
+      {/* Style A (2026-12) : fond uni noir ou blanc, plus de ciel. */}
+      {focused ? <StatusBar style={mode === 'dark' ? 'light' : 'dark'} /> : null}
+      <View style={{ flex: 1, paddingTop: insets.top + 14, paddingHorizontal: 24, paddingBottom: insets.bottom + 22 }}>
+        {/* La marque, en petit, en haut à gauche. */}
+        <Animated.View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10 }, nameStyle]}>
+          <KalyxLogo size={34} />
+          <Text style={{ fontSize: 22, lineHeight: 28, fontFamily: fontFamily.bold, letterSpacing: -0.4, color: colors.text }}>Kalyx</Text>
+        </Animated.View>
         {/*
-          Au tout premier lancement, AUCUN splash ne précède cet écran (cf.
-          app/_layout.tsx) : la bienvenue EST l'ouverture de l'app. La cérémonie
-          se joue donc ici, en entier — le noyau s'allume, les seize rayons en
-          jaillissent un par un au ressort, le halo naît du même point au même
-          instant, et le tout redescend à sa taille normale quand le nom monte.
+          Au tout premier lancement, aucun splash ne précède cet écran : la
+          bienvenue EST l'ouverture. Le grand soleil s'allume au centre, rayon
+          par rayon, puis le titre et les actions montent.
         */}
-        <OnSky>
-        <View onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.y + e.nativeEvent.layout.height); setHeroH((c) => (c === h ? c : h)); }} style={{ flex: 1, minHeight: 0, justifyContent: 'flex-start', paddingTop: space[6], paddingBottom: space[6] }}>
-          {/* Comme la maquette : le logo et le nom en haut à gauche, le slogan en grand dessous. */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-            <Animated.View style={ceremonyStyle} pointerEvents="none">
-              <KalyxLogoIgnite size={46} reduced={reduced} delay={IGNITE.delay} stagger={IGNITE.stagger} alive />
-            </Animated.View>
-            <Animated.View style={nameStyle}>
-              <Text variant="title1" style={{ fontSize: fontSize.h1, lineHeight: 40, letterSpacing: 0.5 }}>Kalyx</Text>
-            </Animated.View>
-          </View>
-          <Animated.View style={[{ width: '100%' }, taglineStyle]}>
-            <Text style={{ marginTop: space[5], maxWidth: 320, fontSize: fontSize.h2, lineHeight: 36, fontFamily: fontFamily.semibold, color: sky.text, letterSpacing: -0.4 }}>
-              {t('tagline')}
-            </Text>
+        <View style={{ flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center' }}>
+          <Animated.View style={ceremonyStyle} pointerEvents="none">
+            <KalyxLogoIgnite size={108} reduced={reduced} delay={IGNITE.delay} stagger={IGNITE.stagger} alive />
           </Animated.View>
         </View>
-        </OnSky>
-
-        {/* LA FEUILLE : arguments, consentement et actions, sur le fond du thème, coins arrondis sur le ciel. */}
-        <View style={{ marginHorizontal: -SCREEN_MARGIN, paddingHorizontal: SCREEN_MARGIN, paddingTop: space[5], paddingBottom: insets.bottom + space[4], backgroundColor: colors.bg, borderTopLeftRadius: radii.xxl, borderTopRightRadius: radii.xxl }}>
-
-        {/*
-          TROIS repères, pas un.
-          Le plan (§15.1) demandait de réduire à un seul argument, au motif
-          qu'une fonctionnalité se prouve dans l'usage. Essayé, et le verdict sur
-          l'écran réel est sans appel : il paraît vide. Un premier écran doit
-          donner assez de matière pour qu'on ait envie d'entrer ; réduire à une
-          ligne laisse un grand trou sous le logo.
-
-          La cascade reste la seule tolérée par la doctrine §2 : liste courte,
-          figée, au premier affichage uniquement — jamais au re-rendu.
-        */}
+        <Animated.View style={taglineStyle}>
+          <Text style={{ marginBottom: 16, fontSize: 31, lineHeight: 34, fontFamily: fontFamily.bold, letterSpacing: -1, color: colors.text }}>{t('tagline')}</Text>
+        </Animated.View>
         {showProps ? (
-          <View style={{ gap: space[3], marginBottom: space[4], padding: space[3], borderRadius: radii.xl, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
+          <View style={{ gap: 10, marginBottom: 16 }}>
             {PROPS.map((p, i) => (
               <Argument key={p.title} {...p} delay={BEAT.props + i * STAGGER} reduced={reduced} />
             ))}
           </View>
         ) : null}
-
-        <Animated.View style={[{ gap: space[3] }, actionsStyle]}>
+        <Animated.View style={[{ gap: 9 }, actionsStyle]}>
           <Checkbox
             checked={agreed}
             onChange={setAgreed}
             shake={nudge}
-            label={<Text variant="caption" tone="secondary" style={{ lineHeight: 18 }}>{t('legalConsentLabel')}</Text>}
+            label={<Text style={{ fontSize: 12.5, lineHeight: 17, color: colors.textSecondary }}>{t('legalConsentLabel')}</Text>}
           />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space[4], rowGap: space[1], marginLeft: 34 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 2, marginLeft: 34, marginBottom: 4 }}>
             <Pressable onPress={() => router.push({ pathname: '/legal', params: { doc: 'terms' } })} noScale hitSlop={8}>
-              <Text variant="caption" style={{ color: colors.primary, textDecorationLine: 'underline' }}>{t('legalTermsOfService')}</Text>
+              <Text style={{ fontSize: 12.5, lineHeight: 17, fontFamily: fontFamily.bold, color: colors.text }}>{t('legalTermsOfService')}</Text>
             </Pressable>
             <Pressable onPress={() => router.push({ pathname: '/legal', params: { doc: 'privacy' } })} noScale hitSlop={8}>
-              <Text variant="caption" style={{ color: colors.primary, textDecorationLine: 'underline' }}>{t('legalPrivacyPolicy')}</Text>
+              <Text style={{ fontSize: 12.5, lineHeight: 17, fontFamily: fontFamily.bold, color: colors.text }}>{t('legalPrivacyPolicy')}</Text>
             </Pressable>
           </View>
-
           <Animated.View style={ctaStyle}>
-            <Button label={t('createWalletT')} onPress={guarded(() => { newDraft(128); router.push('/backup'); })} sheen style={{ marginTop: space[1] }} />
+            <Button label={t('createWalletT')} onPress={guarded(() => { newDraft(128); router.push('/backup'); })} />
           </Animated.View>
-          <Button label={t('havePhrase')} variant="secondary" onPress={guarded(() => router.push('/import'))} />
+          <Button label={t('havePhrase')} variant="outline" onPress={guarded(() => router.push('/import'))} />
           {isDriveConfigured() ? (
-            <Pressable onPress={guarded(() => router.push('/restore-drive'))} noScale hitSlop={8} style={{ alignItems: 'center', paddingVertical: space[2] }}>
-              <Text variant="caption" style={{ color: colors.textSecondary }}>{t('driveRestore')}</Text>
+            <Pressable onPress={guarded(() => router.push('/restore-drive'))} noScale hitSlop={8} style={{ alignItems: 'center', paddingTop: 4 }}>
+              <Text style={{ fontSize: 13.5, fontFamily: fontFamily.bold, color: colors.textSecondary }}>{t('driveRestore')}</Text>
             </Pressable>
           ) : null}
         </Animated.View>
-        </View>
       </View>
     </KPressable>
   );
