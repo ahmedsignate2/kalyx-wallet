@@ -3,6 +3,7 @@ import { Text, RefreshControl, ScrollView, Pressable, View } from 'react-native'
 import { fontFamily } from '../ui/tokens';
 import { Stack, router, usePathname, useFocusEffect } from 'expo-router';
 import { TabHeader, HeadRound } from '../ui/TabHeader';
+import { Icon } from '../ui/icon';
 import { EmptyState, ScreenHeader, Avatar, RemoteIcon, Card, CardCell, Input, ListRow, MarketRow, ScreenList, SegmentedControl, SkeletonRow } from '../ui/kit';
 import { spacing, useTheme } from '../ui/theme';
 import { useSettings, useT, fiatSymbol } from '../lib/settingsStore';
@@ -39,16 +40,20 @@ const CoinRow = memo(
     }, [coin.price]);
     const cap = coin.marketCap ? `${t('marketCapShort')} ${compactMoney(coin.marketCap)} ${fiatSymbol(fiat)}` : coin.name;
     return (
-      <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={coin.name} style={{ height: 76, flexDirection: 'row', alignItems: 'center', gap: 14, borderTopWidth: first ? 0 : 1, borderTopColor: colors.border }}>
-        <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-          <RemoteIcon uri={coin.image} label={coin.symbol} size={46} />
+      <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={coin.name} style={{ height: 76, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+          <RemoteIcon uri={coin.image} label={coin.symbol} size={48} />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text numberOfLines={1} style={{ fontSize: 17, lineHeight: 22, fontFamily: fontFamily.bold, color: colors.text }}>{coin.symbol}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 17, lineHeight: 22, fontFamily: fontFamily.bold, color: colors.text }}>{coin.symbol}</Text>
+            {/* Top 50 par capitalisation (CoinGecko) : badge de token référencé, comme Coinbase. */}
+            <Icon name="verified" size={16} color={colors.textSecondary} />
+          </View>
           <Text numberOfLines={1} style={{ fontSize: 14, lineHeight: 19, color: colors.textSecondary }}>{cap}</Text>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
-          <Text numberOfLines={1} style={{ fontSize: 17, lineHeight: 22, fontFamily: fontFamily.bold, fontVariant: ['tabular-nums'], color: flash === 'up' ? colors.up : flash === 'down' ? colors.down : colors.text }}>{`${money(coin.price, coin.price >= 100 ? 2 : coin.price >= 1 ? 2 : 5)} ${fiatSymbol(fiat)}`}</Text>
+          <Text numberOfLines={1} style={{ fontSize: 17, lineHeight: 22, fontFamily: fontFamily.bold, fontVariant: ['tabular-nums'], color: flash === 'up' ? colors.up : flash === 'down' ? colors.down : colors.text }}>{`${money(coin.price, coin.price >= 0.1 ? 2 : coin.price >= 0.001 ? 4 : 6)} ${fiatSymbol(fiat)}`}</Text>
           <Text style={{ fontSize: 14, lineHeight: 19, fontFamily: fontFamily.bold, fontVariant: ['tabular-nums'], color: up ? colors.up : colors.down }}>{up ? '▲' : '▼'} {Math.abs(coin.change24h).toFixed(2).replace('.', decimalSeparator())} %</Text>
         </View>
       </Pressable>
@@ -266,6 +271,13 @@ export default function Market() {
                   </Pressable>
                 ))}
               </ScrollView>
+              {/* Pastille de devise : la seule vraie option de filtre (pas de faux filtre réseau). */}
+              <View style={{ flexDirection: 'row' }}>
+                <Pressable onPress={() => router.push('/settings')} accessibilityRole="button" accessibilityLabel={t('currency')} style={{ height: 34, borderRadius: 17, paddingHorizontal: 14, backgroundColor: colors.surface2, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Text style={{ fontSize: 14, fontFamily: fontFamily.bold, color: colors.text }}>{`${fiat.toUpperCase()} ${fiatSymbol(fiat)}`}</Text>
+                  <Icon name="caretDown" size={14} color={colors.text} />
+                </Pressable>
+              </View>
               {tab === 'trending' ? <Text style={[typography.muted, { fontSize: 12 }]}>{t('marketTrendingNote')}</Text> : null}
               {favEmpty ? (
                 <Card variant="glass">
