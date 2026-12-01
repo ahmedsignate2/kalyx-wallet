@@ -34,6 +34,7 @@ export function InteractiveChart({
   width,
   height = 190,
   onScrub,
+  baseline,
 }: {
   points: ChartPoint[];
   color: string;
@@ -41,6 +42,8 @@ export function InteractiveChart({
   height?: number;
   /** Appelé avec le point sous le doigt pendant le scrub, puis null au relâchement. */
   onScrub?: (p: ChartPoint | null) => void;
+  /** Ligne pointillée au premier point de la série. */
+  baseline?: boolean;
 }) {
   const { colors } = useTheme();
   // Refs : le rappel JS lancé depuis le geste voit toujours les données à jour.
@@ -228,6 +231,8 @@ export function InteractiveChart({
             </SvgLinearGradient>
           </Defs>
           <AnimatedPath d={area} fill="url(#chartGrad)" animatedProps={areaProps} />
+          {/* Pointillés au prix d'ouverture de la période (repère, comme Coinbase). */}
+          {baseline ? <Line x1={0} x2={width} y1={xy[0][1]} y2={xy[0][1]} stroke={color} strokeOpacity={0.5} strokeWidth={1} strokeDasharray="2 5" /> : null}
         </Svg>
         {/* Courbe qui se dessine, puis le prix actuel qui pulse au bout. */}
         <Animated.View pointerEvents="none" style={[layer, restLayer]}>

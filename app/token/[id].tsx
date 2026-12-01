@@ -1,19 +1,16 @@
-import { LogoImage, ScreenHeader, Pressable as KPressable, Button, TokenIcon, Skeleton, Card, Screen } from '../../ui/kit';
+import { LogoImage, Pressable as KPressable, Button, TokenIcon, Skeleton, Card, Screen } from '../../ui/kit';
 import { fill } from '../../lib/i18n';
 import { SafeModal } from '../../ui/kit/SafeModal';
 import React, { useEffect, useState } from 'react';
-import { View, Text, useWindowDimensions, TextInput, KeyboardAvoidingView, Linking, Platform, InputAccessoryView, Keyboard } from 'react-native';
+import { View, Text, ScrollView, useWindowDimensions, TextInput, KeyboardAvoidingView, Linking, Platform, InputAccessoryView, Keyboard, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Halo } from '../../ui/kit/Halo';
-import { ActionDisc, Pills, Rise, SectionLabel } from '../../ui/nova';
-import { Aurora } from '../../ui/Aurora';
-import { tokenTint } from '../../lib/tokenColors';
-import { CHAIN_LOGO_SVG } from '../../src/domain/chains/chainLogos.generated';
 import { TxRow } from '../../ui/TxRow';
 import { InteractiveChart } from '../../ui/InteractiveChart';
 import { Icon } from '../../ui/icon';
+import { HeadRound } from '../../ui/TabHeader';
+import { SCREEN_MARGIN } from '../../ui/tokens';
 import { fonts, spacing, useTheme, fontSize, radii } from '../../ui/theme';
 import { useSettings, useT, fiatSymbol } from '../../lib/settingsStore';
 import { toast } from '../../lib/toast';
@@ -83,27 +80,17 @@ function compactNumber(v: number): string {
   return formatNumber(v);
 }
 
-/** Tuile de statistique (marché) : libellé discret, valeur en avant. */
-function StatTile({ label, value, wide }: { label: string; value: string; wide?: boolean }) {
-  const { colors, typography } = useTheme();
-  return (
-    <View style={{ flexBasis: wide ? '100%' : '48%', flexGrow: 1, padding: spacing(1.75), borderRadius: radii.lg, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, gap: 4 }}>
-      <Text style={typography.muted} numberOfLines={1}>{label}</Text>
-      <Text style={[typography.bodyStrong, { fontVariant: ['tabular-nums'] }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
-    </View>
-  );
-}
-
-/** Ligne libellé → valeur d'une carte d'informations ; touchable si `onPress`. */
-function InfoRow({ label, right, divider, onPress, a11y }: { label: string; right: React.ReactNode; divider?: boolean; onPress?: () => void; a11y?: string }) {
-  const { colors, typography } = useTheme();
+/** Ligne de statistique à la Coinbase : libellé, pointillés, valeur (touchable si `onPress`). */
+function StatRow({ label, value, right, onPress }: { label: string; value?: string; right?: React.ReactNode; onPress?: () => void }) {
+  const { colors } = useTheme();
   const body = (
-    <View style={{ minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing(2), paddingHorizontal: spacing(2), borderTopWidth: divider ? 1 : 0, borderTopColor: colors.border }}>
-      <Text style={typography.muted}>{label}</Text>
-      <View style={{ flexShrink: 1, alignItems: 'flex-end' }}>{right}</View>
+    <View style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <Text numberOfLines={1} style={{ flexShrink: 0, maxWidth: '62%', fontSize: 15, color: colors.textSecondary }}>{label}</Text>
+      <View style={{ flex: 1, minWidth: 12, height: 1, borderBottomWidth: 1, borderStyle: 'dotted', borderColor: colors.border, marginTop: 6 }} />
+      {right ?? <Text numberOfLines={1} style={{ fontSize: 15, fontFamily: fonts.semibold, color: colors.text, fontVariant: ['tabular-nums'] }}>{value}</Text>}
     </View>
   );
-  return onPress ? <KPressable noScale onPress={onPress} accessibilityLabel={a11y ?? label}>{body}</KPressable> : body;
+  return onPress ? <KPressable noScale onPress={onPress} accessibilityLabel={label}>{body}</KPressable> : body;
 }
 
 /** Lien entre le champ « prix cible » et sa barre « OK » (iOS). */
@@ -132,6 +119,7 @@ export default function TokenDetail() {
   const [activity, setActivity] = useState<import('../../src').TxSummary[] | null>(null);
   const [activityError, setActivityError] = useState(false);
   const [aboutExpanded, setAboutExpanded] = useState(false);
+  const [tab, setTab] = useState<'overview' | 'activity'>('overview');
   const [risk, setRisk] = useState<import('../../src').RiskAssessment | null>(null);
   // Point sous le doigt pendant le scrub du graphique (null = pas de scrub).
   const [scrub, setScrub] = useState<ChartPoint | null>(null);
@@ -154,11 +142,7 @@ export default function TokenDetail() {
     toast.success(t("alertCreated"), `${(detail?.symbol || id).toUpperCase()} ${alertDir === 'above' ? '≥' : '≤'} ${target} ${fiatSymbol(fiat)}`);
   };
 
-  // Largeur MESURÉE du conteneur du graphique : il occupe toute la ligne, sans
-  // vide à droite, quelles que soient les marges de l'écran.
   const { width } = useWindowDimensions();
-  const [chartBox, setChartBox] = useState(0);
-  const chartWidth = chartBox || width - spacing(2.5) * 2;
 
   // Chaîne Kalyx correspondante (si le token est une de nos chaînes natives).
   // Un ID CoinGecko peut représenter plusieurs natifs (ETH sur L2) ; le
@@ -267,10 +251,6 @@ export default function TokenDetail() {
     return () => { alive = false; };
   }, [chain, accounts, activeAccountIndex, detail?.symbol, hasHolding, holdingContract, holdingKind, holdingSymbol, heldEvmContract, marketContract]);
 
-  // La couleur reflète toujours la variation affichée (24 h), jamais une
-  // tendance d'une période différente du sélecteur.
-  const up = (detail?.change24h ?? 0) >= 0;
-  const chartColor = up ? colors.up : colors.down;
   // Prix affiché : celui sous le doigt pendant le scrub, sinon le prix actuel.
   const shownPrice = scrub ? scrub.v : detail?.price ?? 0;
   // Variation depuis le début de la période jusqu'au point scrubbé.
@@ -280,9 +260,6 @@ export default function TokenDetail() {
   const networkLogo = chain ? chainIconUrl(chain.id) : undefined;
   const assetName = detail?.name ?? (loadingDetail ? '…' : id ?? '');
   const networkName = chain?.name;
-  const displaySymbol = detail?.symbol
-    ? `${detail.symbol}${networkName ? ` · ${networkName}` : ''}`
-    : '';
 
   const goSendReceive = (route: '/send' | '/receive') => {
     if (chain) {
@@ -312,8 +289,6 @@ export default function TokenDetail() {
   const contract = holding?.contract ?? marketContract;
   const decimals = holding?.decimals ?? (contract ? undefined : chain?.nativeDecimals);
   const fiatSym = fiatSymbol(fiat);
-  const changeShown = scrub ? scrubChange : detail?.change24h ?? null;
-  const changeUp = (changeShown ?? 0) >= 0;
   const explorerHref = chain?.explorerUrl
     ? contract && chain.family === 'evm'
       ? `${chain.explorerUrl.replace(/\/+$/, '')}/token/${contract}`
@@ -333,46 +308,50 @@ export default function TokenDetail() {
   };
 
   /*
-   * LA FICHE PREND LA COULEUR DE L'ACTIF (ou de son réseau) : aurore, cartes,
-   * pilule de période. Le graphique garde le vert/rouge — il porte un sens.
+   * FICHE TOKEN (2026-12), sur le modèle de Coinbase Wallet : en-tête compact
+   * (retour, logo, symbole, favori, alerte), prix en grand, variation et
+   * chiffres du marché sur une ligne, graphique bord à bord avec le prix
+   * d'ouverture en pointillés, périodes, Envoyer / Recevoir, onglets
+   * Aperçu / Activité, et Swap / Acheter toujours visibles en bas.
    */
-  const accent = tokenTint(id, chain?.id, CHAIN_LOGO_SVG);
+  const periodChange = period === '24h' ? detail?.change24h ?? null : chart.length > 1 && chart[0].v > 0 ? ((chart[chart.length - 1].v - chart[0].v) / chart[0].v) * 100 : null;
+  const shownChange = scrub ? scrubChange : periodChange;
+  const shownUp = (shownChange ?? 0) >= 0;
+  const lineColor = shownChange == null ? colors.textSecondary : shownUp ? colors.up : colors.down;
+  const priceDigits = (v: number) => (v >= 1 ? 2 : v >= 0.01 ? 4 : 6);
+  const sub = { fontSize: 15, lineHeight: 20, color: colors.textSecondary } satisfies TextStyle;
+  const strong = { fontSize: 15, lineHeight: 20, fontFamily: fonts.semibold, color: colors.text, fontVariant: ['tabular-nums'] } satisfies TextStyle;
+  const H2 = ({ children }: { children: React.ReactNode }) => <Text style={{ fontSize: 20, lineHeight: 26, fontFamily: fonts.bold, color: colors.text, marginBottom: 4 }}>{children}</Text>;
+
+  const footer = (
+    <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 10) + 6, backgroundColor: colors.bg }}>
+      <KPressable onPress={() => router.push({ pathname: '/swap', params: { to: detail?.symbol ?? '' } })} haptic="light" accessibilityRole="button" accessibilityLabel={t('actionSwap')} style={{ flex: 1, height: 56, borderRadius: 28, backgroundColor: colors.surface2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+        <Icon name="swapVertical" size={20} color={colors.text} />
+        <Text style={{ fontSize: 17, fontFamily: fonts.bold, color: colors.text }}>{t('actionSwap')}</Text>
+      </KPressable>
+      <KPressable onPress={() => router.push({ pathname: '/buy', params: { symbol: detail?.symbol ?? '', chain: chain?.id ?? '' } })} haptic="light" accessibilityRole="button" accessibilityLabel={t('buy')} style={{ flex: 1.6, height: 56, borderRadius: 28, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ fontSize: 17, fontFamily: fonts.bold, color: colors.onPrimary }}>{t('buy')}</Text>
+      </KPressable>
+    </View>
+  );
+
   return (
     <>
       <Stack.Screen options={{ headerShown: false }} />
-      <Screen>
-      {/* Aurore aux couleurs de l'actif, ou de son réseau (ETH sur Base : bleu Base). */}
-      <View pointerEvents="none" style={{ position: 'absolute', top: -60, left: -20, right: -20, height: 520 }}>
-        <Aurora height={520} mood={detail ? (up ? 'up' : 'down') : 'flat'} tint={accent} />
-      </View>
-      <View pointerEvents="none" style={{ position: 'absolute', top: 0, right: 0, width: 300, height: 300 }}>
-        <Halo
-          size={260}
-          mood={detail ? (up ? 'up' : 'down') : 'flat'}
-          style={{ position: 'absolute', top: -70, left: 80, opacity: 0.75 }}
-        />
-      </View>
-      {/*
-        EN-TÊTE UNIQUE. Le nom figurait deux fois (barre, puis rangée du logo) ;
-        le favori vit ici, à droite ; l'alerte a son disque sous le graphique
-        (la cloche figurait en double, en-tête ET disque).
-      */}
-      <ScreenHeader
-        right={
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing(2) }}>
-            <KPressable
-              onPress={() => id && toggleFavorite(id)}
-              hitSlop={10}
-              haptic="light"
-              accessibilityRole="switch"
-              accessibilityState={{ checked: isFav }}
-              accessibilityLabel={t('favorites')}
-            >
-              <Icon name={isFav ? 'starFilled' : 'star'} size={23} color={isFav ? colors.warm : colors.textSecondary} />
-            </KPressable>
+      <Screen scene="none" footer={failed ? undefined : footer}>
+      {/* En-tête : retour, logo (pastille réseau), symbole et réseau, favori, alerte. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 }}>
+        <HeadRound icon="back" label={t('back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/markets'))} />
+        <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          {tokenLogo ? <TokenIcon symbol={detail?.symbol ?? id ?? '?'} logo={tokenLogo} seed={contract ?? id} size={44} badge={showBadge ? networkLogo : null} /> : <Skeleton width={44} height={44} round />}
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text numberOfLines={1} style={{ fontSize: 18, lineHeight: 23, fontFamily: fonts.bold, color: colors.text }}>{detail?.symbol ?? (loadingDetail ? ' ' : (id ?? '').toUpperCase())}</Text>
+            <Text numberOfLines={1} style={{ fontSize: 14, lineHeight: 18, color: colors.textSecondary }}>{networkName ?? t('multiChainMarket')}</Text>
           </View>
-        }
-      />
+        </View>
+        <HeadRound icon={isFav ? 'starFilled' : 'star'} label={t('favorites')} onPress={() => id && toggleFavorite(id)} />
+        <HeadRound icon="bell" label={t('actionAlert')} onPress={openAlert} disabled={!detail} />
+      </View>
 
       {failed ? (
         <Card variant="glass">
@@ -382,167 +361,164 @@ export default function TokenDetail() {
         </Card>
       ) : (
         <>
-          {/* Identité : logo du jeton (pastille réseau), nom, symbole · réseau. */}
-          <Rise style={{ flexDirection: 'row', alignItems: 'center', gap: spacing(1.5) }}>
-            {tokenLogo ? (
-              <TokenIcon symbol={detail?.symbol ?? id ?? '?'} logo={tokenLogo} seed={contract ?? id} size={52} badge={showBadge ? networkLogo : null} />
-            ) : (
-              <Skeleton width={52} height={52} round />
-            )}
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={typography.section} numberOfLines={1}>{assetName}</Text>
-              <Text style={typography.muted} numberOfLines={1}>{displaySymbol || ' '}</Text>
-            </View>
-          </Rise>
-
-          {/* Prix : grand, puis la variation en pastille colorée (date du point pendant le scrub). */}
-          <View style={{ gap: spacing(1) }}>
+          {/* Nom, prix (celui sous le doigt pendant le scrub), puis variation et marché sur une ligne. */}
+          <View style={{ gap: 2, marginTop: -6 }}>
+            <Text numberOfLines={1} style={{ fontSize: 15, lineHeight: 20, fontFamily: fonts.semibold, color: colors.textSecondary }}>{assetName}</Text>
             {loadingDetail && !scrub ? (
-              <Skeleton width={180} height={44} />
+              <Skeleton width={200} height={46} />
             ) : (
-              <Text style={typography.hero} numberOfLines={1} adjustsFontSizeToFit>
-                {money(shownPrice, shownPrice >= 100 ? 0 : 2)} <Text style={{ color: colors.textSecondary, fontSize: fontSize.h3 }}>{fiatSym}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 42, lineHeight: 50, fontFamily: fonts.bold, letterSpacing: -1, color: colors.text, fontVariant: ['tabular-nums'] }}>
+                {money(shownPrice, priceDigits(shownPrice))} {fiatSym}
               </Text>
             )}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing(1) }}>
-              {changeShown != null ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, height: 28, borderRadius: radii.full, gap: 4, backgroundColor: changeUp ? 'rgba(52,199,123,0.14)' : 'rgba(255,92,92,0.14)' }}>
-                  <Icon name={changeUp ? 'trendUp' : 'trendDown'} size={15} color={changeUp ? colors.up : colors.down} weight="bold" />
-                  <Text style={{ color: changeUp ? colors.up : colors.down, fontFamily: fonts.bold, fontSize: fontSize.md, fontVariant: ['tabular-nums'] }}>
-                    {changeUp ? '+' : '−'}{formatPercent(Math.abs(changeShown))}
-                  </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 16, alignItems: 'center' }} style={{ flexGrow: 0 }}>
+              <Text style={sub}>
+                {shownChange != null ? <Text style={{ fontFamily: fonts.semibold, color: lineColor, fontVariant: ['tabular-nums'] }}>{shownUp ? '▲' : '▼'} {formatPercent(Math.abs(shownChange))} </Text> : null}
+                {scrub ? formatScrubDate(scrub.t, period) : periodLabels[period]}
+              </Text>
+              {detail && detail.marketCap > 0 ? <Text style={sub}><Text style={strong}>{compact(detail.marketCap)} {fiatSym}</Text> {t('marketCapShort')}</Text> : null}
+              {detail && detail.volume24h > 0 ? <Text style={sub}><Text style={strong}>{compact(detail.volume24h)} {fiatSym}</Text> {t('volShort')}</Text> : null}
+            </ScrollView>
+          </View>
+
+          {/* Graphique bord à bord. */}
+          <View style={{ marginHorizontal: -SCREEN_MARGIN, height: 250, justifyContent: 'center', marginTop: -8 }}>
+            {loadingChart && chart.length === 0 ? (
+              <View style={{ paddingHorizontal: SCREEN_MARGIN }}><Skeleton height={200} /></View>
+            ) : chart.length < 2 ? (
+              <Text style={[typography.muted, { textAlign: 'center' }]}>{t("noChartData")}</Text>
+            ) : (
+              <InteractiveChart points={chart} color={lineColor} width={width} height={250} onScrub={setScrub} baseline />
+            )}
+          </View>
+
+          {/* Périodes : texte simple, la période active dans une pastille. */}
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: -10 }}>
+            {CHART_PERIODS.map((p) => {
+              const on = p.key === period;
+              return (
+                <KPressable key={p.key} onPress={() => setPeriod(p.key)} haptic="light" accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={periodLabels[p.key] || p.label} style={{ height: 34, paddingHorizontal: 14, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.surface2 : 'transparent' }}>
+                  <Text style={{ fontSize: 14.5, fontFamily: on ? fonts.bold : fonts.semibold, color: on ? colors.text : colors.textSecondary }}>{periodLabels[p.key] || p.label}</Text>
+                </KPressable>
+              );
+            })}
+          </View>
+
+          {/* Envoyer / Recevoir. */}
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            {([['send', t('send'), () => goSendReceive('/send'), chain?.family === 'bitcoin'], ['receive', t('receive'), () => goSendReceive('/receive'), false]] as const).map(([icon, label, onPress, off]) => (
+              <KPressable key={icon} onPress={onPress} disabled={off} haptic="light" accessibilityRole="button" accessibilityLabel={label} style={{ flex: 1, height: 50, borderRadius: 25, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: off ? 0.4 : 1 }}>
+                <Icon name={icon} size={19} color={colors.text} />
+                <Text style={{ fontSize: 16, fontFamily: fonts.bold, color: colors.text }}>{label}</Text>
+              </KPressable>
+            ))}
+          </View>
+
+          {/* Onglets Aperçu / Activité. */}
+          <View style={{ flexDirection: 'row', gap: 24, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+            {([['overview', t('tokenOverview')], ['activity', t('activity')]] as const).map(([k, label]) => (
+              <KPressable key={k} noScale onPress={() => setTab(k)} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} accessibilityLabel={label} style={{ paddingBottom: 10, borderBottomWidth: 2, borderBottomColor: tab === k ? colors.text : 'transparent', marginBottom: -1 }}>
+                <Text style={{ fontSize: 18, fontFamily: fonts.bold, color: tab === k ? colors.text : colors.textSecondary }}>{label}</Text>
+              </KPressable>
+            ))}
+          </View>
+
+          {tab === 'overview' ? (
+            <>
+              {/* Ta position : valeur, puis le détail par réseau. */}
+              {owned.length > 0 ? (
+                <View>
+                  <H2>{t('yourBalance')}</H2>
+                  <Text style={{ fontSize: 28, lineHeight: 34, fontFamily: fonts.bold, color: colors.text, fontVariant: ['tabular-nums'] }} numberOfLines={1} adjustsFontSizeToFit>{money(ownedTotal, 2)} {fiatSym}</Text>
+                  {owned.map((h: Holding) => (
+                    <View key={h.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 56 }}>
+                      {chainIconUrl(h.chainId) ? <LogoImage uri={chainIconUrl(h.chainId)!} size={28} /> : null}
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={strong} numberOfLines={1}>{formatTokenAmount(h.raw, h.decimals)} {h.symbol}</Text>
+                        <Text style={[sub, { fontSize: 13.5 }]} numberOfLines={1}>{ALL_CHAINS.find((c) => c.id === h.chainId)?.name ?? h.chainId}</Text>
+                      </View>
+                      <Text style={strong}>{money(h.fiat, 2)} {fiatSym}</Text>
+                    </View>
+                  ))}
                 </View>
               ) : null}
-              <Text style={typography.muted}>{scrub ? formatScrubDate(scrub.t, period) : t('today')}</Text>
-            </View>
-          </View>
 
-          {/* Graphique */}
-          <View style={{ gap: spacing(1.5) }}>
-            <View style={{ height: 200, justifyContent: 'center' }} onLayout={(e) => setChartBox(Math.round(e.nativeEvent.layout.width))}>
-              {loadingChart && chart.length === 0 ? (
-                <Skeleton height={160} />
-              ) : chart.length < 2 ? (
-                <Text style={[typography.muted, { textAlign: 'center' }]}>{t("noChartData")}</Text>
+              {/* Statistiques du marché, lignes à pointillés. */}
+              {detail ? (
+                <View>
+                  <H2>{t('tokenStats')}</H2>
+                  {detail.marketCap > 0 ? <StatRow label={labelOf(t('marketCapLabel'))} value={`${compact(detail.marketCap)} ${fiatSym}`} /> : null}
+                  {detail.volume24h > 0 ? <StatRow label={labelOf(t('volume24hLabel'))} value={`${compact(detail.volume24h)} ${fiatSym}`} /> : null}
+                  {detail.circulatingSupply > 0 ? <StatRow label={labelOf(t('circulatingSupplyLabel'))} value={compactNumber(detail.circulatingSupply)} /> : null}
+                  {detail.ath > 0 ? <StatRow label="ATH" value={`${money(detail.ath, priceDigits(detail.ath))} ${fiatSym}`} /> : null}
+                  {detail.atl > 0 ? <StatRow label="ATL" value={`${money(detail.atl, priceDigits(detail.atl))} ${fiatSym}`} /> : null}
+                </View>
+              ) : null}
+
+              {/* Token : réseau, contrat (copiable), décimales, sécurité, explorateur. */}
+              <View>
+                <H2>{t('tokenDetailsTitle')}</H2>
+                <StatRow label={labelOf(t('networkLabel'))} right={
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    {networkLogo ? <LogoImage uri={networkLogo} size={18} /> : null}
+                    <Text style={strong}>{chain?.name ?? t('multiChainMarket')}</Text>
+                  </View>
+                } />
+                {contract ? (
+                  <StatRow label={t('contractLabel')} onPress={copyContract} right={
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text style={strong}>{shortAddress(contract)}</Text>
+                      <Icon name="copy" size={15} color={colors.textSecondary} />
+                    </View>
+                  } />
+                ) : null}
+                {decimals != null ? <StatRow label={labelOf(t('decimalsLabel'))} value={String(decimals)} /> : null}
+                <StatRow label={t('securityTitle')} right={
+                  risk ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                      <Icon name={risk.level === 'danger' ? 'warning' : 'check'} size={15} color={risk.level === 'danger' ? colors.danger : colors.up} />
+                      <Text style={[strong, { color: risk.level === 'danger' ? colors.danger : colors.up }]}>{risk.level === 'danger' ? t('securityRisk') : t('securitySafe')}</Text>
+                    </View>
+                  ) : (
+                    <Text style={strong}>—</Text>
+                  )
+                } />
+                {!risk ? <Text style={[sub, { fontSize: 13.5, marginTop: -6 }]}>{t('securityUnavailable')}</Text> : null}
+                {risk?.level === 'danger' && risk.reasons.length > 0 ? (
+                  <Text style={[sub, { color: colors.danger, fontSize: 13.5 }]}>{risk.reasons.map((r) => t(r as never) || r).join(' · ')} · {t('goplusAnalysis')}</Text>
+                ) : null}
+                {explorerHref ? (
+                  <StatRow label={t('viewOnExplorer')} onPress={() => Linking.openURL(explorerHref).catch(() => {})} right={<Icon name="chevron" size={16} color={colors.textSecondary} />} />
+                ) : null}
+              </View>
+
+              {/* À propos. */}
+              {detail?.description ? (
+                <View>
+                  <H2>{fill(t('aboutTokenTitle'), { name: detail.name })}</H2>
+                  <Text numberOfLines={aboutExpanded ? undefined : 5} style={[sub, { lineHeight: 22, color: colors.text, opacity: 0.85 }]}>{detail.description}</Text>
+                  {detail.description.length > 320 ? (
+                    <KPressable onPress={() => setAboutExpanded((v) => !v)} hitSlop={8} accessibilityLabel={aboutExpanded ? t('readLess') : t('readMore')}>
+                      <Text style={{ fontSize: 15, color: colors.text, marginTop: 8, fontFamily: fonts.bold }}>{aboutExpanded ? t("readLess") : t("readMore")}</Text>
+                    </KPressable>
+                  ) : null}
+                </View>
+              ) : null}
+            </>
+          ) : (
+            /* Activité de ce token. */
+            <View>
+              {activity === null ? (
+                <View style={{ gap: 10 }}>{[0, 1, 2].map((i) => <Skeleton key={i} height={52} />)}</View>
+              ) : activityError ? (
+                <Text style={sub}>{t("activityUnavailable")}</Text>
+              ) : activity.length === 0 ? (
+                <Text style={sub}>{t("noTxFound")}</Text>
               ) : (
-                <InteractiveChart points={chart} color={chartColor} width={chartWidth} onScrub={setScrub} />
+                activity.map((tx, i) => <TxRow key={tx.hash} tx={tx} symbol={detail?.symbol ?? id ?? ''} decimals={tx.decimals ?? decimals ?? chain?.nativeDecimals ?? 18} logoUri={tokenLogo} price={detail?.price} fiatSymbol={fiatSym} divider={i > 0} explorerUrl={chain?.explorerUrl} />)
               )}
             </View>
-            <Pills
-              accent={accent}
-              items={CHART_PERIODS.map((p) => ({ key: p.key, label: periodLabels[p.key] || p.label }))}
-              value={period}
-              onChange={(k) => setPeriod(k as ChartPeriod)}
-            />
-          </View>
-
-          {/* Actions : les mêmes disques que l'accueil. */}
-          <View style={{ flexDirection: 'row', gap: spacing(1) }}>
-            <ActionDisc index={0} tone="primary" icon="buy" label={t('buy')} onPress={() => router.push({ pathname: '/buy', params: { symbol: detail?.symbol ?? '', chain: chain?.id ?? '' } })} />
-            <ActionDisc index={1} icon="send" label={t('send')} disabled={chain?.family === 'bitcoin'} onPress={() => goSendReceive('/send')} />
-            <ActionDisc index={2} icon="receive" label={t('receive')} onPress={() => goSendReceive('/receive')} />
-            <ActionDisc index={3} icon="exchange" label={t('actionSwap')} onPress={() => router.push({ pathname: '/swap', params: { to: detail?.symbol ?? '' } })} />
-            <ActionDisc index={4} tone="gold" icon="bell" label={t('actionAlert')} onPress={openAlert} />
-          </View>
-
-          {/* Ta position : valeur, puis le détail par réseau. */}
-          {owned.length > 0 ? (
-            <>
-              <SectionLabel>{t('yourBalance')}</SectionLabel>
-              <Card rise tint={accent}>
-                <Text style={[typography.hero, { fontSize: fontSize.h1, lineHeight: 40 }]} numberOfLines={1} adjustsFontSizeToFit>
-                  {money(ownedTotal, 2)} <Text style={{ color: colors.textSecondary, fontSize: fontSize.xxl }}>{fiatSym}</Text>
-                </Text>
-                {owned.map((h: Holding, i) => (
-                  <View key={h.id} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing(1.25), paddingTop: spacing(1.5), marginTop: i === 0 ? spacing(1.5) : 0, borderTopWidth: i === 0 ? 1 : 0, borderTopColor: colors.border }}>
-                    {chainIconUrl(h.chainId) ? <LogoImage uri={chainIconUrl(h.chainId)!} size={24} /> : null}
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={typography.body} numberOfLines={1}>{formatTokenAmount(h.raw, h.decimals)} {h.symbol}</Text>
-                      <Text style={typography.muted} numberOfLines={1}>{ALL_CHAINS.find((c) => c.id === h.chainId)?.name ?? h.chainId}</Text>
-                    </View>
-                    <Text style={[typography.body, { fontVariant: ['tabular-nums'] }]}>{money(h.fiat, 2)} {fiatSym}</Text>
-                  </View>
-                ))}
-              </Card>
-            </>
-          ) : null}
-
-          {/* Marché : des tuiles, plus des lignes de texte gris. */}
-          {detail ? (
-            <>
-              <SectionLabel>{t('marketDetailsTitle')}</SectionLabel>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing(1) }}>
-                {detail.marketCap > 0 ? <StatTile label={labelOf(t('marketCapLabel'))} value={`${compact(detail.marketCap)} ${fiatSym}`} /> : null}
-                {detail.volume24h > 0 ? <StatTile label={labelOf(t('volume24hLabel'))} value={`${compact(detail.volume24h)} ${fiatSym}`} /> : null}
-                {detail.ath > 0 ? <StatTile label="ATH" value={`${money(detail.ath)} ${fiatSym}`} /> : null}
-                {detail.atl > 0 ? <StatTile label="ATL" value={`${money(detail.atl)} ${fiatSym}`} /> : null}
-                {detail.circulatingSupply > 0 ? <StatTile label={labelOf(t('circulatingSupplyLabel'))} value={compactNumber(detail.circulatingSupply)} wide /> : null}
-              </View>
-            </>
-          ) : null}
-
-          {/* Jeton : réseau, contrat (copiable), décimales, explorateur — et la sécurité, en badge. */}
-          <SectionLabel>{t('tokenDetailsTitle')}</SectionLabel>
-          <Card rise tint={accent} padded={false}>
-            <InfoRow label={labelOf(t('networkLabel'))} right={
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                {networkLogo ? <LogoImage uri={networkLogo} size={18} /> : null}
-                <Text style={typography.body}>{chain?.name ?? t('multiChainMarket')}</Text>
-              </View>
-            } />
-            {contract ? (
-              <InfoRow divider label={t('contractLabel')} onPress={copyContract} a11y={t('copyAddress')} right={
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Text style={[typography.body, { fontVariant: ['tabular-nums'] }]}>{shortAddress(contract)}</Text>
-                  <Icon name="copy" size={15} color={colors.textSecondary} />
-                </View>
-              } />
-            ) : null}
-            {decimals != null ? <InfoRow divider label={labelOf(t('decimalsLabel'))} right={<Text style={typography.body}>{decimals}</Text>} /> : null}
-            <InfoRow divider label={t('securityTitle')} right={
-              risk ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, height: 26, borderRadius: radii.full, backgroundColor: risk.level === 'danger' ? 'rgba(255,92,92,0.14)' : 'rgba(52,199,123,0.14)' }}>
-                  <Icon name={risk.level === 'danger' ? 'warning' : 'check'} size={13} color={risk.level === 'danger' ? colors.danger : colors.up} />
-                  <Text style={{ color: risk.level === 'danger' ? colors.danger : colors.up, fontFamily: fonts.semibold, fontSize: fontSize.sm }}>{risk.level === 'danger' ? t('securityRisk') : t('securitySafe')}</Text>
-                </View>
-              ) : (
-                <Text style={[typography.muted, { flexShrink: 1, textAlign: 'right' }]} numberOfLines={2}>{t('securityUnavailable')}</Text>
-              )
-            } />
-            {explorerHref ? (
-              <InfoRow divider label={t('viewOnExplorer')} onPress={() => Linking.openURL(explorerHref).catch(() => {})} a11y={t('viewOnExplorer')} right={<Icon name="chevron" size={16} color={colors.textSecondary} />} />
-            ) : null}
-          </Card>
-          {risk?.level === 'danger' && risk.reasons.length > 0 ? (
-            <Text style={[typography.muted, { color: colors.danger, marginTop: -spacing(1) }]}>{risk.reasons.map((r) => t(r as never) || r).join(' · ')} · {t('goplusAnalysis')}</Text>
-          ) : null}
-
-          {/* À propos */}
-          {detail?.description ? (
-            <>
-              <SectionLabel>{fill(t('aboutTokenTitle'), { name: detail.name })}</SectionLabel>
-              <Card rise tint={accent}>
-                <Text numberOfLines={aboutExpanded ? undefined : 5} style={[typography.muted, { lineHeight: 21 }]}>{detail.description}</Text>
-                {detail.description.length > 320 ? (
-                  <KPressable onPress={() => setAboutExpanded((v) => !v)} hitSlop={8} accessibilityLabel={aboutExpanded ? t('readLess') : t('readMore')}>
-                    <Text style={{ color: colors.warm, marginTop: spacing(1), fontFamily: fonts.semibold }}>{aboutExpanded ? t("readLess") : t("readMore")}</Text>
-                  </KPressable>
-                ) : null}
-              </Card>
-            </>
-          ) : null}
-
-          {/* Activité de ce jeton */}
-          {activity !== null ? (
-            <>
-              <SectionLabel>{t('tokenActivityTitle')}</SectionLabel>
-              <Card rise tint={accent} padded={activityError || activity.length === 0}>
-                {activityError ? <Text style={typography.muted}>{t("activityUnavailable")}</Text> : activity.length === 0 ? <Text style={typography.muted}>{t("noTxFound")}</Text> : (
-                  activity.map((tx, i) => <TxRow key={tx.hash} tx={tx} symbol={detail?.symbol ?? id ?? ''} decimals={tx.decimals ?? decimals ?? chain?.nativeDecimals ?? 18} logoUri={tokenLogo} price={detail?.price} fiatSymbol={fiatSym} divider={i > 0} explorerUrl={chain?.explorerUrl} />)
-                )}
-              </Card>
-            </>
-          ) : null}
+          )}
         </>
       )}
 
