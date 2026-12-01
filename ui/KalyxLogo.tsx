@@ -37,9 +37,10 @@ function ray(i: number) {
   return { angle, outer, height: outer - INNER };
 }
 
-export function KalyxLogo({ size = 96 }: { size?: number }) {
+export function KalyxLogo({ size = 96, color }: { size?: number; /** Couleur imposée (ex. noir sur la carte blanche d'un QR). */ color?: string }) {
   // Noir et blanc (2026-12) : le logo prend la couleur du texte (blanc sur noir, noir sur blanc).
-  const ink = useTheme().colors.text;
+  const themeInk = useTheme().colors.text;
+  const ink = color ?? themeInk;
   const gid = `kalyxGold-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   return (
     <Svg width={size} height={size} viewBox="-50 -50 100 100">
