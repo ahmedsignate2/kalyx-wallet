@@ -743,7 +743,7 @@ export default function Home() {
               /* Échec réseau : une petite pilule près du solde (un tap relance), plus un texte orange sous les cartes. */
               <KPressable onPress={onRefresh} haptic="light" accessibilityRole="button" accessibilityLabel={t(online ? 'balancesLoadFailed' : 'errNetworkOffline')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 26, paddingHorizontal: space[3], borderRadius: radii.full, backgroundColor: colors.surface2 }}>
                 <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.warning }} />
-                <Text variant="small" tone="secondary">{t("retry")}</Text>
+                <Text variant="small" tone="secondary">{online ? t("retry") : `${t("offlineBanner").split(/[.。]/)[0]} · ${t("retry")}`}</Text>
               </KPressable>
             ) : (
               <Text variant="caption" tone="tertiary">{pf.fromCache ? t("updating") : ' '}</Text>
