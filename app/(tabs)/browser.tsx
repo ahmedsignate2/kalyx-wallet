@@ -43,10 +43,10 @@ import { AddressBar, shieldLook } from '../../ui/browser/AddressBar';
 import { useTabBar } from '../../ui/tabs';
 import { Comet } from '../../ui/browser/Comet';
 import { createTicker, useTicker } from '../../lib/ticker';
-import { DappTile, DappLogo, siteName } from '../../ui/browser/DappTile';
-import { TabHeader } from '../../ui/TabHeader';
+import { DappLogo, siteName } from '../../ui/browser/DappTile';
+import { TabHeader, HeadRound } from '../../ui/TabHeader';
 import { useTheme } from '../../ui/theme';
-import { space, SCREEN_MARGIN, radius, radii, springs, fontSize } from '../../ui/tokens';
+import { space, SCREEN_MARGIN, radius, radii, springs, fontSize, fontFamily } from '../../ui/tokens';
 import { Rise, TextTabs, ScreenDunes } from '../../ui/nova';
 import { haptic } from '../../lib/haptics';
 import { sound } from '../../lib/sound';
@@ -1084,55 +1084,99 @@ export default function Browser() {
    */
   const NewTabPage = () => {
     const cat = VERIFIED_DAPPS.find((c) => c.category === category) ?? VERIFIED_DAPPS[0];
-    const card = { borderRadius: radii.xl, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border } as const;
+    const group = { borderRadius: 28, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14 } as const;
+    const sectionTitle = { fontSize: 15, fontFamily: fontFamily.bold, color: colors.textSecondary } as const;
     return (
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, padding: SCREEN_MARGIN, paddingTop: space[3], paddingBottom: space[10], gap: space[5] }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        {/* En-tête : le titre, et la même orbite que l'accueil, en petit, en haut à droite. */}
-        <TabHeader title={t('navExplore')} />
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, padding: SCREEN_MARGIN, paddingTop: space[3], paddingBottom: insets.bottom + 120, gap: space[4] }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <TabHeader title={t('navExplore')} right={<>
+          <HeadRound icon="tabs" label={`${tabs.length} ${t('tabs')}`} onPress={() => setSwitcher(true)} />
+          <HeadRound icon="more" label={t('menu')} onPress={() => setMenu(true)} />
+        </>} />
+        {/* La recherche en grand, en haut : elle ouvre la saisie d'adresse (suggestions, favoris, récents). */}
+        <KPressable noScale onPress={() => { setInput(''); setEditing(true); }} accessibilityRole="search" accessibilityLabel={t('searchOrEnterUrl')} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, height: 56, paddingHorizontal: 18, borderRadius: 28, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
+          <Icon name="search" size={20} color={colors.textSecondary} />
+          <Text numberOfLines={1} style={{ flex: 1, fontSize: 16, color: colors.textTertiary }}>{t('searchOrEnterUrl')}</Text>
+          <KPressable onPress={() => router.push('/scan')} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('scanQr')}>
+            <Icon name="scan" size={20} color={colors.text} />
+          </KPressable>
+        </KPressable>
         {activeTab.incognito ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
             <Icon name="incognito" size={18} tone="muted" />
             <Text variant="caption" tone="secondary">{t('privateTabMsg')}</Text>
           </View>
         ) : null}
+        {/* Favoris : une rangée qui défile, logo et nom. */}
         {favorites.length > 0 ? (
-          <Rise delay={60} style={{ gap: space[3] }}>
-            <Text variant="title2">{t('favorites')}</Text>
-            <View style={[card, { flexDirection: 'row', flexWrap: 'wrap', rowGap: space[4], paddingVertical: space[4], paddingHorizontal: space[2] }]}>
-              {favorites.map((f) => <DappTile key={f.host} host={f.host} label={f.title || f.host} width="33.33%" onPress={() => go(f.url, f.title)} />)}
-            </View>
+          <Rise delay={60} style={{ gap: space[2] }}>
+            <Text style={sectionTitle}>{t('favorites')}</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -SCREEN_MARGIN }} contentContainerStyle={{ gap: 14, paddingHorizontal: SCREEN_MARGIN }}>
+              {favorites.map((f) => (
+                <KPressable key={f.host} onPress={() => go(f.url, f.title)} accessibilityRole="button" accessibilityLabel={f.title || f.host} style={{ width: 72, alignItems: 'center', gap: 6 }}>
+                  <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}>
+                    <DappLogo host={f.host} size={38} />
+                  </View>
+                  <Text numberOfLines={1} style={{ fontSize: 12.5, fontFamily: fontFamily.semibold, color: colors.text }}>{f.title || siteName(f.host)}</Text>
+                </KPressable>
+              ))}
+            </ScrollView>
           </Rise>
         ) : null}
+        {/* Récents : lignes dans une carte arrondie. */}
         {recents.length > 0 && !activeTab.incognito ? (
-          <Rise delay={110} style={{ gap: space[3] }}>
-            <Text variant="title2">{t('recents')}</Text>
-            <View style={[card, { paddingVertical: space[1], overflow: 'hidden' }]}>
-              {recents.slice(0, 5).map((r, i, arr) => (
-                <React.Fragment key={r.host}>
-                  <ListRow style={{ minHeight: 60 }} left={<DappLogo host={r.host} size={34} />} title={siteName(r.host)} subtitle={r.host} onPress={() => go(r.url, siteName(r.host))} />
-                  {i < arr.length - 1 ? <Divider inset={66} /> : null}
-                </React.Fragment>
+          <Rise delay={110} style={{ gap: space[2] }}>
+            <Text style={sectionTitle}>{t('recents')}</Text>
+            <View style={group}>
+              {recents.slice(0, 4).map((r, i) => (
+                <KPressable key={r.host} noScale onPress={() => go(r.url, siteName(r.host))} accessibilityRole="button" accessibilityLabel={siteName(r.host)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, borderTopWidth: i > 0 ? 1 : 0, borderTopColor: colors.border }}>
+                  <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}><DappLogo host={r.host} size={28} /></View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text numberOfLines={1} style={{ fontSize: 16, fontFamily: fontFamily.bold, color: colors.text }}>{siteName(r.host)}</Text>
+                    <Text numberOfLines={1} style={{ fontSize: 13.5, color: colors.textSecondary }}>{r.host}</Text>
+                  </View>
+                  <Icon name="chevron" size={16} color={colors.textSecondary} />
+                </KPressable>
               ))}
             </View>
           </Rise>
         ) : null}
-        <Rise delay={160} style={{ gap: space[4] }}>
+        {/* dApps vérifiées, par catégorie : une liste lisible (logo, nom, réseaux compatibles, Ouvrir). */}
+        <Rise delay={160} style={{ gap: space[3] }}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingRight: space[4] }}>
             <TextTabs variant="underline" items={VERIFIED_DAPPS.map((c) => ({ key: c.category, label: c.category }))} value={category} onChange={(k) => { haptic.selection(); setCategory(k); }} />
           </ScrollView>
-          {/* Trois par ligne : à deux colonnes, la carte laissait un grand vide à droite. */}
-          <View style={[card, { flexDirection: 'row', flexWrap: 'wrap', rowGap: space[4], paddingVertical: space[4], paddingHorizontal: space[2] }]}>
-            {cat.items.map((d) => <DappTile key={d.host} host={d.host} label={d.name} width="33.33%" badge={dappCompat(d).map((c) => t(COMPAT_KEY[c] as never)).join(' · ')} onPress={() => go(d.url, d.name)} />)}
+          <View style={group}>
+            {cat.items.map((d, i) => (
+              <KPressable key={d.host} noScale onPress={() => go(d.url, d.name)} accessibilityRole="button" accessibilityLabel={d.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 76, borderTopWidth: i > 0 ? 1 : 0, borderTopColor: colors.border }}>
+                <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}><DappLogo host={d.host} size={34} /></View>
+                <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                    <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 16.5, fontFamily: fontFamily.bold, color: colors.text }}>{d.name}</Text>
+                    <Icon name="verified" size={16} color="#3DB6F2" />
+                  </View>
+                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                    {dappCompat(d).map((c) => (
+                      <View key={c} style={{ height: 22, paddingHorizontal: 8, borderRadius: 11, backgroundColor: colors.surface2, justifyContent: 'center' }}>
+                        <Text style={{ fontSize: 11.5, fontFamily: fontFamily.semibold, color: colors.textSecondary }}>{t(COMPAT_KEY[c] as never)}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+                <View style={{ height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: colors.surface2, justifyContent: 'center' }}>
+                  <Text style={{ fontSize: 14, fontFamily: fontFamily.bold, color: colors.text }}>{t('open')}</Text>
+                </View>
+              </KPressable>
+            ))}
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[2] }}>
             <Icon name="security" size={14} color={colors.up} />
-            <Text variant="caption" tone="secondary" style={{ flex: 1, fontFamily: 'Kalyx-Regular' }}>{t('verifiedDappsMsg')}</Text>
+            <Text style={{ flex: 1, fontSize: 13, lineHeight: 18, color: colors.textSecondary }}>{t('verifiedDappsMsg')}</Text>
           </View>
           {/* Aucun fournisseur Solana injecté : une dApp Solana se connecte seulement par un lien WalletConnect. */}
           {cat.items.some((d) => dappCompat(d).includes('walletconnect')) ? (
             <KPressable onPress={() => setLinkSheet(true)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[2] }}>
               <Icon name="walletconnect" size={14} tone="muted" />
-              <Text variant="caption" tone="secondary" style={{ flex: 1, fontFamily: 'Kalyx-Regular' }}>{t('dappCompatWalletConnectHelp')}</Text>
+              <Text style={{ flex: 1, fontSize: 13, lineHeight: 18, color: colors.textSecondary }}>{t('dappCompatWalletConnectHelp')}</Text>
             </KPressable>
           ) : null}
         </Rise>
@@ -1313,6 +1357,7 @@ export default function Browser() {
         pendant ce temps — le clavier occupe déjà la place, l'ajouter creuserait
         un trou.
       */}
+      {activeTab.url || editing ? (
       <View style={{ marginBottom: kbHeight }}>
         <Animated.View style={[{ flexDirection: 'row', alignItems: 'center', gap: space[1], paddingHorizontal: space[2], paddingTop: space[2], paddingBottom: showTabBar ? insets.bottom + 84 : (kbHeight > 0 ? space[2] : insets.bottom + space[2]), backgroundColor: colors.bg }, chromeStyle]}>
           {editing ? (
@@ -1356,6 +1401,7 @@ export default function Browser() {
           )}
         </Animated.View>
       </View>
+      ) : null}
 
       {/* Grille d'onglets */}
       <Sheet visible={switcher} onClose={() => setSwitcher(false)}>
