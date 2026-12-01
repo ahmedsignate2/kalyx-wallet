@@ -7,15 +7,15 @@ import { Pressable } from './Pressable';
 import { Text } from './Text';
 import { Icon, type IconName } from '../icon';
 import { useTheme } from '../theme';
-import { radius, space } from '../tokens';
+import { fontFamily, radius, space } from '../tokens';
 import { useT } from '../../lib/settingsStore';
 
 export function Chip({ label, selected, onPress, icon }: { label: string; selected?: boolean; onPress?: () => void; icon?: IconName }) {
   const { colors } = useTheme();
   const inner = (
-    <View style={{ height: 34, paddingHorizontal: space[4], borderRadius: radius.round, backgroundColor: selected ? colors.primary : colors.surface2, borderWidth: 1, borderColor: selected ? colors.primary : colors.border, flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
-      {icon ? <Icon name={icon} size={14} color={selected ? colors.onPrimary : colors.text} /> : null}
-      <Text variant="caption" style={{ color: selected ? colors.onPrimary : colors.text }}>{label}</Text>
+    <View style={{ height: 40, paddingHorizontal: space[4], borderRadius: radius.round, backgroundColor: selected ? colors.primary : colors.surface2, borderWidth: 1, borderColor: selected ? colors.primary : colors.border, flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
+      {icon ? <Icon name={icon} size={16} color={selected ? colors.onPrimary : colors.text} /> : null}
+      <Text style={{ fontSize: 14.5, fontFamily: fontFamily.semibold, color: selected ? colors.onPrimary : colors.text }}>{label}</Text>
     </View>
   );
   return onPress ? <Pressable onPress={onPress} accessibilityState={{ selected: !!selected }}>{inner}</Pressable> : inner;

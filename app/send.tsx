@@ -88,7 +88,7 @@ import { useHistoryStore } from '../lib/historyStore';
 import { AntiDrainerBanner } from '../src/components/security/AntiDrainerBanner';
 import { useShallow } from 'zustand/react/shallow';
 import { goBack } from '../lib/nav';
-import { ScreenDunes } from '../ui/nova';
+import { HeadRound } from '../ui/TabHeader';
 
 type Step = 0 | 1 | 2 | 3 | 4;
 
@@ -914,22 +914,21 @@ function SendInner() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Stack.Screen options={{ headerShown: false }} />
-      <ScreenDunes />
-      {/* En-tête + barre de progression */}
-      <View style={{ paddingTop: insets.top, paddingHorizontal: SCREEN_MARGIN }}>
-        <View style={{ height: 48, flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-          <IconButton icon="back" label={t("back")} tone="glass" onPress={() => (leavesOnBack ? goBack() : stepBack())} />
+      {/* En-tête (style A, 2026-12) : rond de retour, titre en gras, réseau, puis la progression. */}
+      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: SCREEN_MARGIN, gap: 10 }}>
+        <View style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <HeadRound icon="back" label={t("back")} onPress={() => (leavesOnBack ? goBack() : stepBack())} />
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
             {/* Le titre rétrécit (une ligne) : long (« Vérifie avant d'envoyer »), il poussait la pastille du réseau sur le compteur d'étapes. */}
-            <Text variant="title2" numberOfLines={1} style={{ flexShrink: 1 }}>{step === 0 ? t("aiSend") : step === 4 ? t("headerTracking") : step === 3 ? t("verifyBeforeSendTitle") : (fill(t('headerSendToken'), { symbol: symbol }) + (chain.testnet ? ` (${chain.name})` : ''))}</Text>
+            <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 26, lineHeight: 32, fontFamily: fontFamily.bold, letterSpacing: -0.5, color: colors.text }}>{step === 0 ? t("aiSend") : step === 4 ? t("headerTracking") : step === 3 ? t("verifyBeforeSendTitle") : (fill(t('headerSendToken'), { symbol: symbol }) + (chain.testnet ? ` (${chain.name})` : ''))}</Text>
             {step > 0 && chainIconUrl(chain.id) ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, height: 24, borderRadius: radii.full, backgroundColor: colors.surface2, flexShrink: 0 }}>
-                <LogoImage uri={chainIconUrl(chain.id)!} size={14} />
-                <Text variant="micro" tone="secondary">{chain.name}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, height: 30, borderRadius: radii.full, backgroundColor: colors.surface2, flexShrink: 0 }}>
+                <LogoImage uri={chainIconUrl(chain.id)!} size={16} />
+                <Text style={{ fontSize: 13, fontFamily: fontFamily.semibold, color: colors.text }}>{chain.name}</Text>
               </View>
             ) : null}
           </View>
-          {step > 0 ? <Text variant="caption" tone="tertiary">{step}/4</Text> : null}
+          {step > 0 ? <Text style={{ fontSize: 14, fontFamily: fontFamily.semibold, color: colors.textSecondary }}>{step}/4</Text> : null}
         </View>
         {step > 0 ? <StepBar step={step} total={4} /> : null}
       </View>
@@ -948,15 +947,16 @@ function SendInner() {
           });
           return (
             <>
-              <Input placeholder="usdc, arbitrum…" value={search} onChangeText={setSearch} autoCapitalize="none" />
+              <Input icon="search" placeholder="usdc, arbitrum…" value={search} onChangeText={setSearch} autoCapitalize="none" />
               {showTestnets ? <SegmentedControl items={[{ key: 'mainnet', label: t("tabMainnet") }, { key: 'testnet', label: t("tabTestnet") }]} value={environment} onChange={setEnvironment} /> : null}
               {pf.loading && pf.holdings.length === 0 ? (
                 <Card padded={false}>{[0, 1, 2].map((i) => <View key={i} style={{ height: 64, paddingHorizontal: space[4], justifyContent: 'center', gap: space[2] }}><Skeleton width="55%" /><Skeleton width="30%" height={12} /></View>)}</Card>
               ) : list.length === 0 ? (
                 <Card><EmptyState icon="send" title={q ? t("emptySearchTitle") : t("emptySendTitle")} body={q ? undefined : t("emptySendBody")} actionLabel={q ? undefined : t("receive")} onAction={q ? undefined : () => router.replace('/receive')} /></Card>
               ) : (
-                <Card padded={false}>
-                  {list.map((h, i) => (
+                // Liste à plat, sans carte ni traits (comme les tokens de l'accueil).
+                <View style={{ marginHorizontal: -space[2] }}>
+                  {list.map((h) => (
                     <React.Fragment key={h.id}>
                       <TokenRow
                         symbol={h.symbol}
@@ -979,10 +979,9 @@ function SendInner() {
                           setStep(1);
                         }}
                       />
-                      {i < list.length - 1 ? <Divider inset={68} /> : null}
                     </React.Fragment>
                   ))}
-                </Card>
+                </View>
               )}
             </>
           );
@@ -998,8 +997,8 @@ function SendInner() {
         {/* ── 1. Destinataire ── */}
         {step === 1 ? (
           <FadeInUp style={{ flex: 1, gap: space[5] }}>
-            <Card level={2} style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[3] }}>
-              {recipientOk ? <AddressGlyph address={recipient} size={40} /> : <View style={{ width: 40, height: 40, borderRadius: radius.round, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' }}><Icon name="profile" size={18} tone="faint" /></View>}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 76, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 24, backgroundColor: colors.surface1, borderWidth: 1, borderColor: recipientOk ? colors.text : colors.border }}>
+              {recipientOk ? <AddressGlyph address={recipient} size={44} /> : <View style={{ width: 44, height: 44, borderRadius: radius.round, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' }}><Icon name="profile" size={20} tone="faint" /></View>}
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text variant="caption" tone="secondary">{t("labelTo")}</Text>
                 <KPressable onPress={paste} accessibilityLabel={t("a11yPasteAddress")}>
@@ -1014,7 +1013,7 @@ function SendInner() {
                 </KPressable>
               </View>
               {to ? <IconButton icon="close" label={t("keypadErase")} tone="ghost" onPress={() => setTo('')} /> : null}
-            </Card>
+            </View>
             <View style={{ flexDirection: 'row', gap: space[2] }}>
               <Chip label={t("chipPaste")} icon="copy" onPress={paste} />
               <Chip label={t("chipScan")} icon="scan" onPress={() => router.push('/scan')} />
@@ -1060,15 +1059,12 @@ function SendInner() {
 
             {recents.length > 0 ? (
               <View style={{ gap: space[2] }}>
-                <Text variant="caption" tone="secondary">{t("recents")}</Text>
-                <Card padded={false}>
-                  {recents.slice(0, 5).map((r, i) => (
-                    <React.Fragment key={r.address}>
-                      <ListRow left={<AddressGlyph address={r.address} size={36} />} title={contacts.find((c) => c.address.toLowerCase() === r.address.toLowerCase())?.name ?? shortAddress(r.address)} subtitle={groupAddress(r.address)} onPress={() => setTo(r.address)} />
-                      {i < Math.min(recents.length, 5) - 1 ? <Divider inset={64} /> : null}
-                    </React.Fragment>
+                <Text style={{ fontSize: 20, lineHeight: 26, fontFamily: fontFamily.bold, color: colors.text }}>{t("recents")}</Text>
+                <View style={{ marginHorizontal: -space[2] }}>
+                  {recents.slice(0, 5).map((r) => (
+                    <ListRow key={r.address} left={<AddressGlyph address={r.address} size={40} />} title={contacts.find((c) => c.address.toLowerCase() === r.address.toLowerCase())?.name ?? shortAddress(r.address)} subtitle={groupAddress(r.address)} onPress={() => setTo(r.address)} />
                   ))}
-                </Card>
+                </View>
               </View>
             ) : null}
             {addressError ? <Text variant="caption" tone="danger">{addressError}</Text> : null}
@@ -1083,23 +1079,27 @@ function SendInner() {
         {/* ── 2. Montant ── */}
         {step === 2 ? (
           <FadeInUp style={{ flex: 1, gap: space[5] }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+            {/* Destinataire en pastille, au centre. */}
+            <View style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingLeft: 6, paddingRight: 14, borderRadius: 20, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, maxWidth: '100%' }}>
               <AddressGlyph address={recipient} size={28} />
-              <Text variant="caption" tone="secondary" numberOfLines={1} style={{ flex: 1 }}>{t("labelTo")} {destLabel ?? shortAddress(recipient)}</Text>
+              <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 14.5, color: colors.textSecondary }}>{t("labelTo")} <Text style={{ fontFamily: fontFamily.semibold, color: colors.text }}>{destLabel ?? shortAddress(recipient)}</Text></Text>
             </View>
-            <KPressable onPress={() => price > 0 && setInFiat((v) => !v)} accessibilityLabel={t("a11yToggleCurrency")} style={{ paddingVertical: space[4] }}>
-              <Text variant="balance" tabular numberOfLines={1} adjustsFontSizeToFit tone={overBalance ? 'danger' : 'primary'}>
-                {amount || '0'} <Text variant="title2" tone="secondary">{inFiat ? sym : symbol}</Text>
+            {/* Montant en très grand, centré ; un appui bascule token ⇄ devise. */}
+            <KPressable onPress={() => price > 0 && setInFiat((v) => !v)} accessibilityLabel={t("a11yToggleCurrency")} style={{ paddingVertical: space[3], alignItems: 'center', gap: 10 }}>
+              <Text tabular numberOfLines={1} adjustsFontSizeToFit style={{ textAlign: 'center', fontSize: 64, lineHeight: 74, fontFamily: fontFamily.bold, letterSpacing: -2, color: overBalance ? colors.danger : colors.text }}>
+                {amount || '0'}<Text style={{ fontSize: 30, fontFamily: fontFamily.semibold, color: colors.textSecondary }}> {inFiat ? sym : symbol}</Text>
               </Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-                <Text variant="caption" tone="secondary" tabular>
-                  {price > 0 ? (inFiat ? `≈ ${tokenAmountStr || '0'} ${symbol}` : `≈ ${formatFiat(fiatOfAmount)} ${sym}`) : ' '}
-                </Text>
-                {price > 0 ? <Icon name="arrowsDownUp" size={14} color={colors.textSecondary} /> : null}
-              </View>
+              {price > 0 ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: colors.surface2 }}>
+                  <Text tabular style={{ fontSize: 14.5, fontFamily: fontFamily.semibold, color: colors.text }}>
+                    {inFiat ? `≈ ${tokenAmountStr || '0'} ${symbol}` : `≈ ${formatFiat(fiatOfAmount)} ${sym}`}
+                  </Text>
+                  <Icon name="arrowsDownUp" size={14} color={colors.text} />
+                </View>
+              ) : null}
             </KPressable>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              {balance == null ? <Skeleton width={160} /> : <Text variant="caption" tone="secondary" tabular>{t("balanceLabel")} : {formatTokenAmount(balance, decimals)} {symbol}</Text>}
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+              {balance == null ? <Skeleton width={160} /> : <Text tabular style={{ fontSize: 14.5, color: colors.textSecondary }}>{t("balanceLabel")} : <Text style={{ fontFamily: fontFamily.semibold, color: colors.text }}>{formatTokenAmount(balance, decimals)} {symbol}</Text></Text>}
               <Chip label={t("chipMax")} onPress={setMax} />
             </View>
             {/*
