@@ -175,7 +175,7 @@ export function AmountKeypad({
               onPressOut={k === '⌫' ? stopHold : undefined}
               disabled={disabled}
               // Hauteur FIXE : le chiffre plafonne à 1,2× (Dynamic Type) pour y tenir.
-              height={compact ? 44 : 56}
+              height={compact ? 44 : 60}
             >
               {k === '⌫' ? <Icon name="backspace" size={22} /> : <Text variant="title1" tabular maxFontSizeMultiplier={1.2}>{k === '.' ? sep : k}</Text>}
             </KeyBase>

@@ -26,7 +26,7 @@ import { friendlyTxError } from '../lib/txError';
 const PRECHECK_BLOCKING = new Set(['SOL_RENT_SENDER', 'SOL_RENT_RECIPIENT', 'INSUFFICIENT_FUNDS', 'AMOUNT_TOO_SMALL', 'INSUFFICIENT_GAS', 'MEMO_REQUIRED', 'INVALID_ADDRESS', 'INVALID_AMOUNT', 'PREVIOUS_TX_PENDING']);
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
-import { LogoImage, Text, Button, IconButton, Divider, ListRow, AddressGlyph, AmountKeypad, StepBar, TxSteps, TokenIcon, Sheet, Chip, Skeleton, Input, EmptyState, SegmentedControl, type TxStage, Pressable as KPressable, Card, Checkbox } from '../ui/kit';
+import { LogoImage, Text, Button, IconButton, Divider, ListRow, AddressGlyph, AmountKeypad, TxSteps, TokenIcon, Sheet, Chip, Skeleton, Input, EmptyState, SegmentedControl, type TxStage, Pressable as KPressable, Card, Checkbox } from '../ui/kit';
 import { Icon } from '../ui/icon';
 import { ConfirmUnlock } from '../ui/ConfirmUnlock';
 import { ContactPicker } from '../ui/ContactPicker';
@@ -163,7 +163,10 @@ function SendInner() {
   /** Mes AUTRES comptes, à l'adresse de la famille en cours (EVM, Solana, Bitcoin, TON). */
   const ownTargets = accounts
     .filter((a) => a.index !== wallet.activeAccountIndex)
-    .map((a) => ({ label: a.label, address: addressForChain(a, chain) ?? '', chain: chain.name }))
+    .flatMap((a) => (presetToken || isPrefilledPayment
+      ? [{ label: a.label, address: addressForChain(a, chain) ?? '', chain: chain.name }]
+      // Sans token imposé : chaque famille du compte (l'adresse choisie dira le réseau).
+      : [{ label: a.label, address: a.evmAddress, chain: 'EVM' }, { label: a.label, address: a.solAddress ?? '', chain: 'Solana' }, { label: a.label, address: a.btcAddress, chain: 'Bitcoin' }]))
     .filter((o) => !!o.address);
   // La fonction unique : sans elle, un envoi TON serait parti de l'adresse EVM.
   const senderAddress = useMemo(() => addressForChain(activeSt, chain), [activeSt, chain]);
@@ -223,6 +226,8 @@ function SendInner() {
     [pf.holdings, testnetBals, showTestnets],
   );
   const [inFiat, setInFiat] = useState(false);
+  /** Montant en devise d'abord (comme Coinbase), dès que le prix est connu — sauf montant fourni par un lien (en token). */
+  const fiatFirstDone = useRef(false);
   const [addressError, setAddressError] = useState<string | null>(null);
   const [amountError, setAmountError] = useState<string | null>(null);
   // Vérification de l'envoi par la chaîne (sans clé) avant le récapitulatif.
@@ -907,6 +912,12 @@ function SendInner() {
     advance();
   }, [isPrefilledPayment, step, balance, amountRaw, isNativeSend, feeOptions]);
 
+  useEffect(() => {
+    if (fiatFirstDone.current || price <= 0 || isPrefilledPayment || amount) return;
+    fiatFirstDone.current = true;
+    setInFiat(true);
+  }, [price, isPrefilledPayment, amount]);
+
   const paste = async () => {
     try {
       const c = (await Clipboard.getStringAsync()).trim();
@@ -957,22 +968,13 @@ function SendInner() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Stack.Screen options={{ headerShown: false }} />
       {/* En-tête (style A, 2026-12) : rond de retour, titre en gras, réseau, puis la progression. */}
-      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: SCREEN_MARGIN, gap: 10 }}>
-        <View style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: SCREEN_MARGIN }}>
+        <View style={{ height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <HeadRound icon="back" label={t("back")} onPress={() => (leavesOnBack ? goBack() : stepBack())} />
-          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-            {/* Le titre rétrécit (une ligne) : long (« Vérifie avant d'envoyer »), il poussait la pastille du réseau sur le compteur d'étapes. */}
-            <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 26, lineHeight: 32, fontFamily: fontFamily.bold, letterSpacing: -0.5, color: colors.text }}>{step <= 2 ? t("aiSend") : step === 4 ? t("headerTracking") : t("verifyBeforeSendTitle")}</Text>
-            {step >= 2 && chainIconUrl(chain.id) ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, height: 30, borderRadius: radii.full, backgroundColor: colors.surface2, flexShrink: 0 }}>
-                <LogoImage uri={chainIconUrl(chain.id)!} size={16} />
-                <Text style={{ fontSize: 13, fontFamily: fontFamily.semibold, color: colors.text }}>{chain.name}</Text>
-              </View>
-            ) : null}
-          </View>
-          {step > 0 ? <Text style={{ fontSize: 14, fontFamily: fontFamily.semibold, color: colors.textSecondary }}>{step}/4</Text> : null}
+          {/* Titre centré (comme Coinbase) ; il rétrécit s'il est long (« Vérifie avant d'envoyer »). */}
+          <Text numberOfLines={1} adjustsFontSizeToFit style={{ position: 'absolute', left: 60, right: 60, textAlign: 'center', fontSize: 21, lineHeight: 28, fontFamily: fontFamily.bold, color: colors.text }}>{step <= 2 ? t("aiSend") : step === 4 ? t("headerTracking") : t("verifyBeforeSendTitle")}</Text>
+          <View style={{ width: 48 }} />
         </View>
-        {step > 0 ? <StepBar step={step} total={4} /> : null}
       </View>
 
       {/* Le clavier ne recouvre plus l'adresse, le montant, le mémo ni « Continuer » (Android bord à bord). */}
@@ -1025,12 +1027,12 @@ function SendInner() {
             ) : (
               <View style={{ gap: 4 }}>
                 {([['scan', t("chipScan"), t('sendScanSub'), () => router.push('/scan')], ['contacts', t("chipContacts"), t('sendContactsSub'), () => setPickContact(true)]] as const).map(([icon, title, subtitle, onPress]) => (
-                  <KPressable key={icon} noScale onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64 }}>
-                    <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                  <KPressable key={icon} noScale onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72 }}>
+                    <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
                       <Icon name={icon} size={22} color={colors.text} />
                     </View>
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={{ fontSize: 16.5, fontFamily: fontFamily.bold, color: colors.text }}>{title}</Text>
+                      <Text style={{ fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{title}</Text>
                       <Text numberOfLines={1} style={{ fontSize: 14, color: colors.textSecondary }}>{subtitle}</Text>
                     </View>
                   </KPressable>
@@ -1076,8 +1078,8 @@ function SendInner() {
               <View style={{ gap: 2 }}>
                 <Text style={{ fontSize: 15, fontFamily: fontFamily.bold, color: colors.textSecondary, marginBottom: 4 }}>{t("accounts")}</Text>
                 {ownTargets.map((o) => (
-                  <KPressable key={o.address} noScale onPress={() => { haptic.light(); setTo(o.address); }} accessibilityRole="button" accessibilityLabel={o.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64 }}>
-                    <AddressGlyph address={o.address} size={48} />
+                  <KPressable key={o.address} noScale onPress={() => { haptic.light(); setTo(o.address); }} accessibilityRole="button" accessibilityLabel={o.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72 }}>
+                    <AddressGlyph address={o.address} size={52} />
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text numberOfLines={1} style={{ fontSize: 16.5, fontFamily: fontFamily.bold, color: colors.text }}>{o.label}</Text>
                       <Text numberOfLines={1} style={{ fontSize: 14, color: colors.textSecondary }}>{shortAddress(o.address)} · {o.chain}</Text>
@@ -1087,15 +1089,22 @@ function SendInner() {
               </View>
             ) : null}
 
-            {!recipientOk ? (
+            {!recipientOk && allRecents.length === 0 && ownTargets.length === 0 ? (
+              /* Rien à proposer : un état vide qui occupe le bas de l'écran, au lieu d'un trou. */
+              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: space[6] }}>
+                <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name="send" size={30} color={colors.text} />
+                </View>
+                <Text style={{ fontSize: 18, fontFamily: fontFamily.bold, color: colors.text, textAlign: 'center' }}>{t('sendNoRecents')}</Text>
+                <Text style={{ fontSize: 15, lineHeight: 21, color: colors.textSecondary, textAlign: 'center', maxWidth: 280 }}>{t('placeholderAddress')}</Text>
+              </View>
+            ) : !recipientOk && allRecents.length > 0 ? (
               <View style={{ gap: 2 }}>
                 <Text style={{ fontSize: 15, fontFamily: fontFamily.bold, color: colors.textSecondary, marginBottom: 4 }}>{t("recents")}</Text>
-                {allRecents.length === 0 ? (
-                  <Text style={{ fontSize: 15, color: colors.textSecondary, textAlign: 'center', paddingVertical: space[4] }}>{t('sendNoRecents')}</Text>
-                ) : (
+                {(
                   allRecents.slice(0, 6).map((rc) => (
-                    <KPressable key={rc.address} noScale onPress={() => { haptic.light(); setTo(rc.address); }} accessibilityRole="button" accessibilityLabel={rc.address} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64 }}>
-                      <AddressGlyph address={rc.address} size={48} />
+                    <KPressable key={rc.address} noScale onPress={() => { haptic.light(); setTo(rc.address); }} accessibilityRole="button" accessibilityLabel={rc.address} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72 }}>
+                      <AddressGlyph address={rc.address} size={52} />
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <Text numberOfLines={1} style={{ fontSize: 16.5, fontFamily: fontFamily.bold, color: colors.text }}>{contacts.find((c) => sameAddress(c.address, rc.address))?.name ?? shortAddress(rc.address)}</Text>
                         <Text numberOfLines={1} style={{ fontSize: 14, color: colors.textSecondary }}>{groupAddress(rc.address)}</Text>
@@ -1118,15 +1127,15 @@ function SendInner() {
         {step === 2 ? (
           <FadeInUp style={{ flex: 1, gap: space[5] }}>
             {/* Le token, qu'on change d'un appui, et les raccourcis de montant. */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 24, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 28, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
               <KPressable noScale onPress={() => !presetToken && !isPrefilledPayment && setPickToken(true)} disabled={presetToken || isPrefilledPayment} accessibilityRole="button" accessibilityLabel={t('sendChooseToken')} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <TokenIcon symbol={symbol} logo={picked ? holdingIcon(picked, chain, chainIconUrl(chain.id)).logo : chainIconUrl(chain.id)} seed={picked?.contract ?? chain.id} size={44} badge={picked ? holdingIcon(picked, chain, chainIconUrl(chain.id)).badge : null} />
+                <TokenIcon symbol={symbol} logo={picked ? holdingIcon(picked, chain, chainIconUrl(chain.id)).logo : chainIconUrl(chain.id)} seed={picked?.contract ?? chain.id} size={52} badge={picked ? holdingIcon(picked, chain, chainIconUrl(chain.id)).badge : null} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                     <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{symbol}</Text>
                     {!presetToken && !isPrefilledPayment ? <Icon name="chevron" size={14} color={colors.textSecondary} /> : null}
                   </View>
-                  {balance == null ? <Skeleton width={70} height={12} /> : <Text numberOfLines={1} tabular style={{ fontSize: 13.5, color: colors.textSecondary }}>{price > 0 ? `${formatFiat((Number(balance) / 10 ** decimals) * price)} ${sym}` : `${formatTokenAmount(balance, decimals)} ${symbol}`}</Text>}
+                  {balance == null ? <Skeleton width={70} height={12} /> : <Text numberOfLines={1} tabular style={{ fontSize: 14, color: colors.textSecondary }}><Icon name="wallet" size={13} color={colors.textSecondary} /> {price > 0 ? `${formatFiat((Number(balance) / 10 ** decimals) * price)} ${sym}` : `${formatTokenAmount(balance, decimals)} ${symbol}`}</Text>}
                 </View>
               </KPressable>
               {price > 0 ? ['10', '25'].map((v) => (
@@ -1141,7 +1150,7 @@ function SendInner() {
             <View style={{ flex: 1, justifyContent: 'center', gap: space[3], minHeight: 200 }}>
             {/* Montant en très grand, centré ; un appui bascule token ⇄ devise. */}
             <KPressable onPress={() => price > 0 && setInFiat((v) => !v)} accessibilityLabel={t("a11yToggleCurrency")} style={{ paddingVertical: space[3], alignItems: 'center', gap: 10 }}>
-              <Text tabular numberOfLines={1} adjustsFontSizeToFit style={{ textAlign: 'center', fontSize: 64, lineHeight: 74, fontFamily: fontFamily.bold, letterSpacing: -2, color: overBalance ? colors.danger : colors.text }}>
+              <Text tabular numberOfLines={1} adjustsFontSizeToFit style={{ textAlign: 'center', fontSize: 76, lineHeight: 86, fontFamily: fontFamily.bold, letterSpacing: -2.5, color: overBalance ? colors.danger : colors.text }}>
                 {amount || '0'}<Text style={{ fontSize: 30, fontFamily: fontFamily.semibold, color: colors.textSecondary }}> {inFiat ? sym : symbol}</Text>
               </Text>
               {price > 0 ? (
@@ -1167,8 +1176,8 @@ function SendInner() {
             {amountError && hasEnteredAmount ? <Text variant="caption" tone="danger">{amountError}</Text> : null}
             </View>
             {/* Le destinataire, rappelé ; un appui ramène à son choix. */}
-            <KPressable noScale onPress={() => !isPrefilledPayment && setStep(1)} disabled={isPrefilledPayment} accessibilityRole="button" accessibilityLabel={t("labelTo")} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 24, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
-              <AddressGlyph address={recipient} size={44} />
+            <KPressable noScale onPress={() => !isPrefilledPayment && setStep(1)} disabled={isPrefilledPayment} accessibilityRole="button" accessibilityLabel={t("labelTo")} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 28, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
+              <AddressGlyph address={recipient} size={52} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text numberOfLines={1} style={{ fontSize: 16.5, fontFamily: fontFamily.bold, color: colors.text }}>{destLabel ?? t("unknownAddress")}</Text>
                 <Text numberOfLines={1} style={{ fontSize: 13.5, color: colors.textSecondary }}>{shortAddress(recipient)}</Text>
@@ -1178,8 +1187,9 @@ function SendInner() {
             <AmountKeypad value={amount} onChange={(v) => { setAmount(v); setAmountError(null); }} maxDecimals={inFiat ? 2 : Math.min(decimals, 8)} />
             {feeRaw > 0n && nativePrice > 0 ? (
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 }}>
-                <Text style={{ fontSize: 15, color: colors.textSecondary }}>{t("labelNetworkFee")}</Text>
-                <Text tabular style={{ fontSize: 15, fontFamily: fontFamily.semibold, color: colors.text }}>≈ {formatFiat(feeFiat)} {sym}</Text>
+                {/* Total = montant + frais (en devise), comme Coinbase ; les frais seuls si le prix du token manque. */}
+                <Text style={{ fontSize: 16, color: colors.textSecondary }}>{price > 0 && fiatOfAmount > 0 ? t("sendTotal") : t("labelNetworkFee")}</Text>
+                <Text tabular style={{ fontSize: 16, fontFamily: fontFamily.bold, color: colors.text }}>≈ {formatFiat(price > 0 && fiatOfAmount > 0 ? fiatOfAmount + feeFiat : feeFiat)} {sym}</Text>
               </View>
             ) : null}
             <Button label={t("verify")} onPress={() => void goStep3()} loading={checking} disabled={amountRaw <= 0n || checking} />
