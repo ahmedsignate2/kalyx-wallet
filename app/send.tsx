@@ -16,7 +16,7 @@ import { holdingLabel } from '../lib/holdingLabel';
 import { SendResult } from '../ui/SendResult';
 import { RecipientFacts } from '../ui/RecipientFacts';
 import React, { useCallback, useEffect, useEffectEvent, useMemo, useState, useRef } from 'react';
-import { View, ScrollView } from 'react-native';
+import { View, ScrollView, TextInput } from 'react-native';
 import { router, Stack, useLocalSearchParams, useNavigation } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { holdingIcon } from '../ui/kit/useFallbackLogo';
@@ -27,13 +27,13 @@ import { friendlyTxError } from '../lib/txError';
 const PRECHECK_BLOCKING = new Set(['SOL_RENT_SENDER', 'SOL_RENT_RECIPIENT', 'INSUFFICIENT_FUNDS', 'AMOUNT_TOO_SMALL', 'INSUFFICIENT_GAS', 'MEMO_REQUIRED', 'INVALID_ADDRESS', 'INVALID_AMOUNT', 'PREVIOUS_TX_PENDING']);
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
-import { LogoImage, Text, Button, IconButton, Divider, ListRow, TokenRow, AddressGlyph, AmountKeypad, StepBar, HoldRing, TxSteps, Chip, Skeleton, Input, EmptyState, SegmentedControl, type TxStage, Pressable as KPressable, Card, Checkbox } from '../ui/kit';
+import { LogoImage, Text, Button, IconButton, Divider, ListRow, TokenRow, AddressGlyph, AmountKeypad, StepBar, TxSteps, TokenIcon, Sheet, Chip, Skeleton, Input, EmptyState, SegmentedControl, type TxStage, Pressable as KPressable, Card, Checkbox } from '../ui/kit';
 import { Icon } from '../ui/icon';
 import { ConfirmUnlock } from '../ui/ConfirmUnlock';
 import { ContactPicker } from '../ui/ContactPicker';
 import { FadeInUp } from '../ui/FadeInUp';
 import { useTheme } from '../ui/theme';
-import { space, SCREEN_MARGIN, radius, radii, monoFont, fontFamily } from '../ui/tokens';
+import { space, SCREEN_MARGIN, radii, monoFont, fontFamily } from '../ui/tokens';
 import { useWallet, type Unlock } from '../lib/walletStore';
 import { useSettings, useT, fiatSymbol } from '../lib/settingsStore';
 import { useRecentRecipients, type RecipientFamily } from '../lib/recentRecipientsStore';
@@ -141,7 +141,9 @@ function SendInner() {
   const payeeLabel = params.payee ? String(params.payee) : null;
   const noteLabel = params.note ? String(params.note) : null;
   const memoLabel = params.memo ? String(params.memo) : null;
-  const [step, setStep] = useState<Step>(isPrefilledPayment ? 2 : presetToken ? 1 : 0);
+  // Parcours Coinbase (2026-12) : destinataire → montant (le token s'y choisit) → récapitulatif → suivi.
+  const [step, setStep] = useState<Step>(isPrefilledPayment ? 2 : 1);
+  const [pickToken, setPickToken] = useState(false);
   const [picked, setPicked] = useState<Holding | null>(null);
   const [search, setSearch] = useState('');
   const [environment, setEnvironment] = useState<'mainnet' | 'testnet'>('mainnet');
@@ -157,10 +159,18 @@ function SendInner() {
   }, [targetChainId, activeChain, setActiveChain]);
 
   const activeSt = accounts.find((a) => a.index === wallet.activeAccountIndex) ?? accounts[0];
+  /** Mes AUTRES comptes, à l'adresse de la famille en cours (EVM, Solana, Bitcoin, TON). */
+  const ownTargets = accounts
+    .filter((a) => a.index !== wallet.activeAccountIndex)
+    .map((a) => ({ label: a.label, address: addressForChain(a, chain) ?? '', chain: chain.name }))
+    .filter((o) => !!o.address);
   // La fonction unique : sans elle, un envoi TON serait parti de l'adresse EVM.
   const senderAddress = useMemo(() => addressForChain(activeSt, chain), [activeSt, chain]);
 
-  const recents = useRecentRecipients((s) => s.recents).filter((r) => r.family === family);
+  const allRecentsRaw = useRecentRecipients((s) => s.recents);
+  const recents = allRecentsRaw.filter((r) => r.family === family);
+  // Sans token imposé, l'adresse choisit le réseau : on propose les récents de toutes les familles.
+  const allRecents = presetToken || isPrefilledPayment ? recents : allRecentsRaw;
   const addRecent = useRecentRecipients((s) => s.add);
   const contacts = useContacts((s) => s.contacts);
 
@@ -267,6 +277,37 @@ function SendInner() {
       clearTimeout(timer);
     };
   }, [to, isEns, tonDomain, targetChainId]);
+  /*
+   * LE DESTINATAIRE D'ABORD. Sans token choisi, c'est l'adresse qui dit le
+   * réseau : 0x/ENS → EVM, bc1… → Bitcoin, EQ/UQ/.ton → TON, base58 → Solana.
+   * On prend alors le token le mieux doté de cette famille (le plus gros solde),
+   * que l'utilisateur change sur l'écran du montant. Un lien ou la fiche d'un
+   * token fixent le réseau : rien n'est deviné dans ce cas.
+   */
+  const autoPick = useEffectEvent((raw: string) => {
+    const a = raw.trim();
+    if (!a || presetToken || isPrefilledPayment) return;
+    const fam: RecipientFamily | null = normalizeTonDomain(a) ? 'ton'
+      : looksLikeEnsName(a) || isValidEvmAddress(a) ? 'evm'
+      : isValidBtcAddress(a) ? 'bitcoin'
+      : isValidTonAddress(a, { testnet: false }) ? 'ton'
+      : isValidSolanaAddress(a) ? 'solana'
+      : null;
+    if (!fam) return;
+    if (picked && getAdapter(picked.chainId).config.family === fam) return;
+    const best = sendable
+      .filter((h) => h.raw > 0n && !getAdapter(h.chainId).config.testnet && getAdapter(h.chainId).config.family === fam)
+      .sort((x, y) => y.fiat - x.fiat)[0];
+    setAmount('');
+    if (best) setPicked(best);
+    else {
+      setPicked(null);
+      setActiveChain(fam === 'evm' ? 'ethereum' : fam);
+    }
+  });
+  useEffect(() => {
+    autoPick(to);
+  }, [to, sendable]);
   const recipient = isEns ? ens.address ?? '' : to.trim();
   const recipientOk = !!recipient && validAddress(recipient);
 
@@ -886,7 +927,7 @@ function SendInner() {
    * destinataire et montant saisis étaient perdus. `usePreventRemove` les fait
    * passer par le même chemin que le bouton.
    */
-  const leavesOnBack = step === 0 || step === 4 || (step === 1 && presetToken);
+  const leavesOnBack = step <= 1 || step === 4;
   const stepBack = () => {
     setAddressError(null);
     setAmountError(null);
@@ -920,8 +961,8 @@ function SendInner() {
           <HeadRound icon="back" label={t("back")} onPress={() => (leavesOnBack ? goBack() : stepBack())} />
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
             {/* Le titre rétrécit (une ligne) : long (« Vérifie avant d'envoyer »), il poussait la pastille du réseau sur le compteur d'étapes. */}
-            <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 26, lineHeight: 32, fontFamily: fontFamily.bold, letterSpacing: -0.5, color: colors.text }}>{step === 0 ? t("aiSend") : step === 4 ? t("headerTracking") : step === 3 ? t("verifyBeforeSendTitle") : (fill(t('headerSendToken'), { symbol: symbol }) + (chain.testnet ? ` (${chain.name})` : ''))}</Text>
-            {step > 0 && chainIconUrl(chain.id) ? (
+            <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 26, lineHeight: 32, fontFamily: fontFamily.bold, letterSpacing: -0.5, color: colors.text }}>{step <= 2 ? t("aiSend") : step === 4 ? t("headerTracking") : t("verifyBeforeSendTitle")}</Text>
+            {step >= 2 && chainIconUrl(chain.id) ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, height: 30, borderRadius: radii.full, backgroundColor: colors.surface2, flexShrink: 0 }}>
                 <LogoImage uri={chainIconUrl(chain.id)!} size={16} />
                 <Text style={{ fontSize: 13, fontFamily: fontFamily.semibold, color: colors.text }}>{chain.name}</Text>
@@ -936,57 +977,6 @@ function SendInner() {
       {/* Le clavier ne recouvre plus l'adresse, le montant, le mémo ni « Continuer » (Android bord à bord). */}
       <KeyboardAvoid style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: SCREEN_MARGIN, paddingBottom: insets.bottom + space[6], gap: space[5], flexGrow: 1 }} keyboardShouldPersistTaps="handled">
-        {/* ── 0. Quoi envoyer (agrégé multi-chaîne) ── */}
-        {step === 0 ? (() => {
-          const { main, small } = splitHoldings(sendable);
-          const q = search.trim().toLowerCase();
-          const list = [...main, ...small].filter((h) => {
-            const isTestnet = getAdapter(h.chainId).config.testnet === true;
-            return h.raw > 0n && isTestnet === (environment === 'testnet') &&
-              (!q || h.symbol.toLowerCase().includes(q) || h.name.toLowerCase().includes(q) || getAdapter(h.chainId).config.name.toLowerCase().includes(q));
-          });
-          return (
-            <>
-              <Input icon="search" placeholder="usdc, arbitrum…" value={search} onChangeText={setSearch} autoCapitalize="none" />
-              {showTestnets ? <SegmentedControl items={[{ key: 'mainnet', label: t("tabMainnet") }, { key: 'testnet', label: t("tabTestnet") }]} value={environment} onChange={setEnvironment} /> : null}
-              {pf.loading && pf.holdings.length === 0 ? (
-                <Card padded={false}>{[0, 1, 2].map((i) => <View key={i} style={{ height: 64, paddingHorizontal: space[4], justifyContent: 'center', gap: space[2] }}><Skeleton width="55%" /><Skeleton width="30%" height={12} /></View>)}</Card>
-              ) : list.length === 0 ? (
-                <Card><EmptyState icon="send" title={q ? t("emptySearchTitle") : t("emptySendTitle")} body={q ? undefined : t("emptySendBody")} actionLabel={q ? undefined : t("receive")} onAction={q ? undefined : () => router.replace('/receive')} /></Card>
-              ) : (
-                // Liste à plat, sans carte ni traits (comme les tokens de l'accueil).
-                <View style={{ marginHorizontal: -space[2] }}>
-                  {list.map((h) => (
-                    <React.Fragment key={h.id}>
-                      <TokenRow
-                        symbol={h.symbol}
-                        name={holdingLabel(h.symbol, getAdapter(h.chainId).config.name, [h.name])}
-                        {...(() => {
-                          const ic = holdingIcon(h, getAdapter(h.chainId).config, chainIconUrl(h.chainId));
-                          return { logo: ic.logo, chainBadge: ic.badge };
-                        })()}
-                        chainId={h.chainId}
-                        address={h.contract ?? h.chainId}
-                        balance={`${formatTokenAmount(h.raw, h.decimals)} ${h.symbol}`}
-                        fiat={h.price > 0 ? `${formatFiat(h.fiat)} ${sym}` : getAdapter(h.chainId).config.testnet ? t('testnetNoValue') : undefined}
-                        onPress={() => {
-                          haptic.light();
-                          setPicked(h);
-                          setActiveChain(h.chainId);
-                          setAmount('');
-                          setAddressError(null);
-                          setAmountError(null);
-                          setStep(1);
-                        }}
-                      />
-                    </React.Fragment>
-                  ))}
-                </View>
-              )}
-            </>
-          );
-        })() : null}
-
         {/*
           CHAQUE ÉTAPE ENTRE EN FONDU. Les étapes s'échangeaient instantanément :
           le contenu changeait du tout au tout sans que rien ne relie l'avant à
@@ -994,36 +984,56 @@ function SendInner() {
           l'enrobage est obligatoire — l'espaceur qui pousse le bouton en bas
           d'écran s'écraserait sinon, et l'animation changerait la mise en page.
         */}
-        {/* ── 1. Destinataire ── */}
+        {/* ── 1. Destinataire (comme Coinbase : « Vers », Coller, Scanner, Contacts, mes comptes, récents) ── */}
         {step === 1 ? (
-          <FadeInUp style={{ flex: 1, gap: space[5] }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 76, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 24, backgroundColor: colors.surface1, borderWidth: 1, borderColor: recipientOk ? colors.text : colors.border }}>
-              {recipientOk ? <AddressGlyph address={recipient} size={44} /> : <View style={{ width: 44, height: 44, borderRadius: radius.round, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' }}><Icon name="profile" size={20} tone="faint" /></View>}
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text variant="caption" tone="secondary">{t("labelTo")}</Text>
-                <KPressable onPress={paste} accessibilityLabel={t("a11yPasteAddress")}>
-                  {recipientOk ? (
-                    <>
-                      <Text variant="body" numberOfLines={1}>{contactName ?? (isEns ? to.trim() : t("unknownAddress"))}</Text>
-                      <Text variant="caption" tone="secondary" numberOfLines={2}>{groupAddress(recipient)}</Text>
-                    </>
-                  ) : (
-                    <Text variant="body" numberOfLines={2} tone={to ? 'primary' : 'tertiary'}>{to || t("placeholderAddress")}</Text>
-                  )}
+          <FadeInUp style={{ flex: 1, gap: space[4] }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60, paddingLeft: 18, paddingRight: 8, borderRadius: 30, backgroundColor: colors.surface1, borderWidth: 1, borderColor: recipientOk ? colors.text : colors.border }}>
+              <Text style={{ fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{t("labelTo")}</Text>
+              <TextInput
+                value={to}
+                onChangeText={(v) => { setTo(v); setAddressError(null); }}
+                placeholder={t("placeholderAddress")}
+                placeholderTextColor={colors.textTertiary}
+                autoCapitalize="none"
+                autoCorrect={false}
+                spellCheck={false}
+                accessibilityLabel={t("placeholderAddress")}
+                style={{ flex: 1, minWidth: 0, fontSize: 16, fontFamily: fontFamily.medium, color: colors.text, paddingVertical: 12 }}
+              />
+              {to ? (
+                <IconButton icon="close" label={t("keypadErase")} tone="ghost" onPress={() => setTo('')} />
+              ) : (
+                <KPressable onPress={paste} haptic="light" accessibilityRole="button" accessibilityLabel={t("a11yPasteAddress")} style={{ height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ fontSize: 14, fontFamily: fontFamily.bold, letterSpacing: 0.6, color: colors.text }}>{t("chipPaste").toUpperCase()}</Text>
                 </KPressable>
+              )}
+            </View>
+
+            {recipientOk ? (
+              /* Ce qu'on reconnaît de l'adresse : contact, ENS, ou « adresse inconnue » et l'adresse groupée. */
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                <AddressGlyph address={recipient} size={48} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text numberOfLines={1} style={{ fontSize: 16.5, fontFamily: fontFamily.bold, color: colors.text }}>{contactName ?? (isEns ? to.trim() : t("unknownAddress"))}</Text>
+                  <Text numberOfLines={2} style={{ fontSize: 13.5, color: colors.textSecondary }}>{groupAddress(recipient)}</Text>
+                </View>
               </View>
-              {to ? <IconButton icon="close" label={t("keypadErase")} tone="ghost" onPress={() => setTo('')} /> : null}
-            </View>
-            <View style={{ flexDirection: 'row', gap: space[2] }}>
-              <Chip label={t("chipPaste")} icon="copy" onPress={paste} />
-              <Chip label={t("chipScan")} icon="scan" onPress={() => router.push('/scan')} />
-              {/*
-                LE CONTACT SE CHOISIT SUR PLACE. Ce bouton menait à l'écran des
-                contacts, donc hors du tunnel : on perdait le jeton choisi et il
-                fallait revenir. Une feuille garde l'utilisateur où il est.
-              */}
-              <Chip label={t("chipContacts")} icon="contacts" onPress={() => setPickContact(true)} />
-            </View>
+            ) : (
+              <View style={{ gap: 4 }}>
+                {([['scan', t("chipScan"), t('sendScanSub'), () => router.push('/scan')], ['contacts', t("chipContacts"), t('sendContactsSub'), () => setPickContact(true)]] as const).map(([icon, title, subtitle, onPress]) => (
+                  <KPressable key={icon} noScale onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64 }}>
+                    <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                      <Icon name={icon} size={22} color={colors.text} />
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={{ fontSize: 16.5, fontFamily: fontFamily.bold, color: colors.text }}>{title}</Text>
+                      <Text numberOfLines={1} style={{ fontSize: 14, color: colors.textSecondary }}>{subtitle}</Text>
+                    </View>
+                  </KPressable>
+                ))}
+              </View>
+            )}
+
             {isEns && ens.status === 'resolving' ? <Text variant="caption" tone="secondary">{t(tonDomain ? 'resolvingName' : 'resolvingEns')}</Text> : null}
 
             {poisoning ? (
@@ -1057,14 +1067,38 @@ function SendInner() {
               </View>
             ) : null}
 
-            {recents.length > 0 ? (
-              <View style={{ gap: space[2] }}>
-                <Text style={{ fontSize: 20, lineHeight: 26, fontFamily: fontFamily.bold, color: colors.text }}>{t("recents")}</Text>
-                <View style={{ marginHorizontal: -space[2] }}>
-                  {recents.slice(0, 5).map((r) => (
-                    <ListRow key={r.address} left={<AddressGlyph address={r.address} size={40} />} title={contacts.find((c) => c.address.toLowerCase() === r.address.toLowerCase())?.name ?? shortAddress(r.address)} subtitle={groupAddress(r.address)} onPress={() => setTo(r.address)} />
-                  ))}
-                </View>
+            {/* Mes autres comptes : s'envoyer à soi-même en un appui (adresses de la famille en cours). */}
+            {!recipientOk && ownTargets.length > 0 ? (
+              <View style={{ gap: 2 }}>
+                <Text style={{ fontSize: 15, fontFamily: fontFamily.bold, color: colors.textSecondary, marginBottom: 4 }}>{t("accounts")}</Text>
+                {ownTargets.map((o) => (
+                  <KPressable key={o.address} noScale onPress={() => { haptic.light(); setTo(o.address); }} accessibilityRole="button" accessibilityLabel={o.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64 }}>
+                    <AddressGlyph address={o.address} size={48} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text numberOfLines={1} style={{ fontSize: 16.5, fontFamily: fontFamily.bold, color: colors.text }}>{o.label}</Text>
+                      <Text numberOfLines={1} style={{ fontSize: 14, color: colors.textSecondary }}>{shortAddress(o.address)} · {o.chain}</Text>
+                    </View>
+                  </KPressable>
+                ))}
+              </View>
+            ) : null}
+
+            {!recipientOk ? (
+              <View style={{ gap: 2 }}>
+                <Text style={{ fontSize: 15, fontFamily: fontFamily.bold, color: colors.textSecondary, marginBottom: 4 }}>{t("recents")}</Text>
+                {allRecents.length === 0 ? (
+                  <Text style={{ fontSize: 15, color: colors.textSecondary, textAlign: 'center', paddingVertical: space[4] }}>{t('sendNoRecents')}</Text>
+                ) : (
+                  allRecents.slice(0, 6).map((rc) => (
+                    <KPressable key={rc.address} noScale onPress={() => { haptic.light(); setTo(rc.address); }} accessibilityRole="button" accessibilityLabel={rc.address} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64 }}>
+                      <AddressGlyph address={rc.address} size={48} />
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text numberOfLines={1} style={{ fontSize: 16.5, fontFamily: fontFamily.bold, color: colors.text }}>{contacts.find((c) => sameAddress(c.address, rc.address))?.name ?? shortAddress(rc.address)}</Text>
+                        <Text numberOfLines={1} style={{ fontSize: 14, color: colors.textSecondary }}>{groupAddress(rc.address)}</Text>
+                      </View>
+                    </KPressable>
+                  ))
+                )}
               </View>
             ) : null}
             {addressError ? <Text variant="caption" tone="danger">{addressError}</Text> : null}
@@ -1079,10 +1113,26 @@ function SendInner() {
         {/* ── 2. Montant ── */}
         {step === 2 ? (
           <FadeInUp style={{ flex: 1, gap: space[5] }}>
-            {/* Destinataire en pastille, au centre. */}
-            <View style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingLeft: 6, paddingRight: 14, borderRadius: 20, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, maxWidth: '100%' }}>
-              <AddressGlyph address={recipient} size={28} />
-              <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 14.5, color: colors.textSecondary }}>{t("labelTo")} <Text style={{ fontFamily: fontFamily.semibold, color: colors.text }}>{destLabel ?? shortAddress(recipient)}</Text></Text>
+            {/* Le token, qu'on change d'un appui, et les raccourcis de montant. */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 24, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
+              <KPressable noScale onPress={() => !presetToken && !isPrefilledPayment && setPickToken(true)} disabled={presetToken || isPrefilledPayment} accessibilityRole="button" accessibilityLabel={t('sendChooseToken')} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <TokenIcon symbol={symbol} logo={picked ? holdingIcon(picked, chain, chainIconUrl(chain.id)).logo : chainIconUrl(chain.id)} seed={picked?.contract ?? chain.id} size={44} badge={picked ? holdingIcon(picked, chain, chainIconUrl(chain.id)).badge : null} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{symbol}</Text>
+                    {!presetToken && !isPrefilledPayment ? <Icon name="chevron" size={14} color={colors.textSecondary} /> : null}
+                  </View>
+                  {balance == null ? <Skeleton width={70} height={12} /> : <Text numberOfLines={1} tabular style={{ fontSize: 13.5, color: colors.textSecondary }}>{price > 0 ? `${formatFiat((Number(balance) / 10 ** decimals) * price)} ${sym}` : `${formatTokenAmount(balance, decimals)} ${symbol}`}</Text>}
+                </View>
+              </KPressable>
+              {price > 0 ? ['10', '25'].map((v) => (
+                <KPressable key={v} onPress={() => { setInFiat(true); setAmount(v); setAmountError(null); }} haptic="light" accessibilityRole="button" accessibilityLabel={`${v} ${sym}`} style={{ height: 38, paddingHorizontal: 12, borderRadius: 19, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ fontSize: 14, fontFamily: fontFamily.bold, color: colors.text }}>{v} {sym}</Text>
+                </KPressable>
+              )) : null}
+              <KPressable onPress={setMax} haptic="light" accessibilityRole="button" accessibilityLabel={t("chipMax")} style={{ height: 38, paddingHorizontal: 12, borderRadius: 19, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontSize: 14, fontFamily: fontFamily.bold, color: colors.text }}>{t("chipMax")}</Text>
+              </KPressable>
             </View>
             {/* Montant en très grand, centré ; un appui bascule token ⇄ devise. */}
             <KPressable onPress={() => price > 0 && setInFiat((v) => !v)} accessibilityLabel={t("a11yToggleCurrency")} style={{ paddingVertical: space[3], alignItems: 'center', gap: 10 }}>
@@ -1098,10 +1148,7 @@ function SendInner() {
                 </View>
               ) : null}
             </KPressable>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
-              {balance == null ? <Skeleton width={160} /> : <Text tabular style={{ fontSize: 14.5, color: colors.textSecondary }}>{t("balanceLabel")} : <Text style={{ fontFamily: fontFamily.semibold, color: colors.text }}>{formatTokenAmount(balance, decimals)} {symbol}</Text></Text>}
-              <Chip label={t("chipMax")} onPress={setMax} />
-            </View>
+
             {/*
               MANQUE DE GAZ : un seul message, et il BLOQUE.
               Il s'affichait deux fois — en orange ici, et en rouge juste
@@ -1114,7 +1161,22 @@ function SendInner() {
             {notEnoughGas ? <Text variant="caption" tone="danger">{t('notEnoughGasForFee').replace('{symbol}', chain.nativeSymbol).replace('{details}', missingFeeText)}</Text> : null}
             {amountError && hasEnteredAmount ? <Text variant="caption" tone="danger">{amountError}</Text> : null}
             <View style={{ flex: 1 }} />
+            {/* Le destinataire, rappelé ; un appui ramène à son choix. */}
+            <KPressable noScale onPress={() => !isPrefilledPayment && setStep(1)} disabled={isPrefilledPayment} accessibilityRole="button" accessibilityLabel={t("labelTo")} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 24, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
+              <AddressGlyph address={recipient} size={44} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text numberOfLines={1} style={{ fontSize: 16.5, fontFamily: fontFamily.bold, color: colors.text }}>{destLabel ?? t("unknownAddress")}</Text>
+                <Text numberOfLines={1} style={{ fontSize: 13.5, color: colors.textSecondary }}>{shortAddress(recipient)}</Text>
+              </View>
+              {!isPrefilledPayment ? <Icon name="chevron" size={16} color={colors.textSecondary} /> : null}
+            </KPressable>
             <AmountKeypad value={amount} onChange={(v) => { setAmount(v); setAmountError(null); }} maxDecimals={inFiat ? 2 : Math.min(decimals, 8)} />
+            {feeRaw > 0n && nativePrice > 0 ? (
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 }}>
+                <Text style={{ fontSize: 15, color: colors.textSecondary }}>{t("labelNetworkFee")}</Text>
+                <Text tabular style={{ fontSize: 15, fontFamily: fontFamily.semibold, color: colors.text }}>≈ {formatFiat(feeFiat)} {sym}</Text>
+              </View>
+            ) : null}
             <Button label={t("verify")} onPress={() => void goStep3()} loading={checking} disabled={amountRaw <= 0n || checking} />
           </FadeInUp>
         ) : null}
@@ -1279,11 +1341,12 @@ function SendInner() {
         récapitulatif défile au-dessus — comme Phantom et Rainbow.
       */}
       {step === 3 ? (
-        <View style={{ alignItems: 'center', paddingTop: space[2], paddingBottom: insets.bottom + space[3], backgroundColor: colors.bg }}>
-          <HoldRing
-            hint={t("holdToSend")}
-            holdingHint={t('holdKeepGoing')}
-            onComplete={() => setConfirming(true)}
+        <View style={{ paddingHorizontal: SCREEN_MARGIN, paddingTop: space[2], paddingBottom: insets.bottom + space[3], backgroundColor: colors.bg }}>
+          {/* Comme les autres étapes, un bouton ; le code ou l'empreinte confirment ensuite (ConfirmUnlock). */}
+          <Button
+            label={t("send")}
+            variant={simResult?.warningLevel === 'critical' ? 'destructive' : 'primary'}
+            onPress={() => setConfirming(true)}
             /*
               ET ILS BLOQUENT. Les afficher sans empêcher l'envoi ne servirait à
               rien pour une PDA : les fonds y sont définitivement perdus, il n'y a
@@ -1297,11 +1360,63 @@ function SendInner() {
               isSolanaPda ||
               (simResult?.warningLevel === 'critical' && !forceSendChecked)
             }
-            danger={simResult?.warningLevel === 'critical'}
           />
         </View>
       ) : null}
       </KeyboardAvoid>
+
+      {/* Choisir le token à envoyer (ouvert depuis l'écran du montant). */}
+      <Sheet visible={pickToken} onClose={() => setPickToken(false)}>
+        <Text style={{ fontSize: 22, lineHeight: 28, fontFamily: fontFamily.bold, color: colors.text }}>{t('sendChooseToken')}</Text>
+          {(() => {
+          const { main, small } = splitHoldings(sendable);
+          const q = search.trim().toLowerCase();
+          const list = [...main, ...small].filter((h) => {
+            const isTestnet = getAdapter(h.chainId).config.testnet === true;
+            return h.raw > 0n && isTestnet === (environment === 'testnet') && (!recipientOk || getAdapter(h.chainId).config.family === family) &&
+              (!q || h.symbol.toLowerCase().includes(q) || h.name.toLowerCase().includes(q) || getAdapter(h.chainId).config.name.toLowerCase().includes(q));
+          });
+          return (
+            <>
+              <Input icon="search" placeholder="usdc, arbitrum…" value={search} onChangeText={setSearch} autoCapitalize="none" />
+              {showTestnets ? <SegmentedControl items={[{ key: 'mainnet', label: t("tabMainnet") }, { key: 'testnet', label: t("tabTestnet") }]} value={environment} onChange={setEnvironment} /> : null}
+              {pf.loading && pf.holdings.length === 0 ? (
+                <Card padded={false}>{[0, 1, 2].map((i) => <View key={i} style={{ height: 64, paddingHorizontal: space[4], justifyContent: 'center', gap: space[2] }}><Skeleton width="55%" /><Skeleton width="30%" height={12} /></View>)}</Card>
+              ) : list.length === 0 ? (
+                <Card><EmptyState icon="send" title={q ? t("emptySearchTitle") : t("emptySendTitle")} body={q ? undefined : t("emptySendBody")} actionLabel={q ? undefined : t("receive")} onAction={q ? undefined : () => router.replace('/receive')} /></Card>
+              ) : (
+                // Liste à plat, sans carte ni traits (comme les tokens de l'accueil).
+                <View style={{ marginHorizontal: -space[2] }}>
+                  {list.map((h) => (
+                    <React.Fragment key={h.id}>
+                      <TokenRow
+                        symbol={h.symbol}
+                        name={holdingLabel(h.symbol, getAdapter(h.chainId).config.name, [h.name])}
+                        {...(() => {
+                          const ic = holdingIcon(h, getAdapter(h.chainId).config, chainIconUrl(h.chainId));
+                          return { logo: ic.logo, chainBadge: ic.badge };
+                        })()}
+                        chainId={h.chainId}
+                        address={h.contract ?? h.chainId}
+                        balance={`${formatTokenAmount(h.raw, h.decimals)} ${h.symbol}`}
+                        fiat={h.price > 0 ? `${formatFiat(h.fiat)} ${sym}` : getAdapter(h.chainId).config.testnet ? t('testnetNoValue') : undefined}
+                        onPress={() => {
+                          haptic.light();
+                          setPicked(h);
+                          setActiveChain(h.chainId);
+                          setAmount('');
+                          setAmountError(null);
+                          setPickToken(false);
+                        }}
+                      />
+                    </React.Fragment>
+                  ))}
+                </View>
+              )}
+            </>
+          );
+        })()}
+      </Sheet>
 
       {/*
         Filtré sur la famille de la chaîne active : proposer un contact Bitcoin
