@@ -739,6 +739,12 @@ export default function Home() {
                 {pnlUp ? '+' : '−'}{formatFiat(Math.abs(pf.pnl24h))} {sym} · {t("today")}{pf.pnl24hPct != null ? ` (${pnlUp ? '+' : '−'}${Math.abs(pf.pnl24hPct).toFixed(1).replace('.', decimalSeparator())} %)` : ''}
                 </Text>
               </View>
+            ) : pf.error ? (
+              /* Échec réseau : une petite pilule près du solde (un tap relance), plus un texte orange sous les cartes. */
+              <KPressable onPress={onRefresh} haptic="light" accessibilityRole="button" accessibilityLabel={t(online ? 'balancesLoadFailed' : 'errNetworkOffline')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 26, paddingHorizontal: space[3], borderRadius: radii.full, backgroundColor: colors.surface2 }}>
+                <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.warning }} />
+                <Text variant="small" tone="secondary">{t("retry")}</Text>
+              </KPressable>
             ) : (
               <Text variant="caption" tone="tertiary">{pf.fromCache ? t("updating") : ' '}</Text>
             )}
@@ -750,7 +756,7 @@ export default function Home() {
             {([['buy', t("buy"), () => router.push('/buy')], ['receive', t("actionReceive"), () => router.push('/receive')], ['send', t("actionSend"), () => router.push('/send')], ['staking', t("actionEarn"), () => router.navigate('/earn')]] as const).map(([ic, label, go], i) => (
               <KPressable key={ic} onPress={go} haptic="light" pressScale={0.92} accessibilityRole="button" accessibilityLabel={label} style={{ alignItems: 'center', gap: 6, width: 72 }}>
                 <View style={{ width: 56, height: 56, borderRadius: radii.lg, backgroundColor: i === 0 ? colors.primary : colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
-                  <Icon name={ic} size={22} color={i === 0 ? colors.onPrimary : colors.text} />
+                  <Icon name={ic} size={24} color={i === 0 ? colors.onPrimary : colors.text} />
                 </View>
                 <Text variant="small" numberOfLines={1} style={{ fontFamily: fontFamily.semibold }}>{label}</Text>
               </KPressable>
@@ -827,18 +833,17 @@ export default function Home() {
                 <View style={{ backgroundColor: colors.surface1, borderRadius: radii.xl, overflow: 'hidden' }}>
                   {([
                     ['card', t("buyCrypto"), () => router.push('/buy')],
-                    ['wallets', t("actionReceive"), () => router.push('/receive')],
+                    ['receive', t("actionReceive"), () => router.push('/receive')],
                     ['copy', t("copyAddress"), async () => { if (!evmAddress) return; await Clipboard.setStringAsync(evmAddress); haptic.light(); toast.success(t("addressCopied")); }],
                   ] as const).map(([ic, label, go], i) => (
                     <KPressable key={ic} onPress={go} noScale accessibilityRole="button" accessibilityLabel={label} style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 60, paddingHorizontal: space[4], borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
-                      <View style={{ width: 36, height: 36, borderRadius: radii.md, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}><Icon name={ic} size={18} color={colors.text} /></View>
+                      <View style={{ width: 36, height: 36, borderRadius: radii.md, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}><Icon name={ic} size={20} color={colors.text} /></View>
                       <Text variant="body" style={{ flex: 1 }}>{label}</Text>
                       <Icon name="chevron" size={14} tone="muted" />
                     </KPressable>
                   ))}
                 </View>
                 {/* Hors ligne → « réseau injoignable » ; sinon un échec de lecture (RPC, chaîne) : ne pas accuser le réseau. */}
-                {pf.error ? <Text variant="caption" tone="warning" style={{ textAlign: 'center' }}>{t(online ? 'balancesLoadFailed' : 'errNetworkOffline')}</Text> : null}
               </View>
               {testnetSection}
               </>
@@ -918,7 +923,6 @@ export default function Home() {
                 ) : null}
                 {/* Réseaux de test : à part, sans valeur, seulement s'ils sont affichés. */}
                 {testnetSection}
-                {pf.error ? <Text variant="caption" tone="warning" style={{ textAlign: 'center' }}>{t("updateFailed")}{new Date(pf.at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</Text> : null}
                 {/* Répartition : où est l'argent, par actif ou par réseau, aux couleurs de chacun. */}
                 {!hidden ? (
                   <Allocation

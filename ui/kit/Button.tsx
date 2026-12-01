@@ -273,7 +273,7 @@ export function IconButton({ icon, onPress, label, tone = 'surface', disabled }:
      */
     return (
       <Pressable onPress={onPress} disabled={disabled} accessibilityLabel={label} style={{ width: 48, height: 48, marginLeft: -12, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }}>
-        <Icon name={icon} size={26} color={colors.text} />
+        <Icon name={icon} size={24} color={colors.text} />
       </Pressable>
     );
   }
