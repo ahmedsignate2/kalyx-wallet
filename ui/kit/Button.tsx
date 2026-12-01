@@ -227,7 +227,8 @@ export function Button({
     >
       {/* Reflet du haut : la lumière accroche le bouton, il prend du volume. */}
       {/* Pas de reflet sur un bouton désactivé : la demi-bande claire le faisait paraître sale. */}
-      {(variant === 'primary' || variant === 'destructive') && !disabled ? (
+      {/* Style A (2026-12) : boutons plats, plus de reflet (il coupait le bouton en deux tons). */}
+      {false && (variant === 'primary' || variant === 'destructive') && !disabled ? (
         <View pointerEvents="none" style={{ position: 'absolute', left: 1, right: 1, top: 1, height: height / 2, borderTopLeftRadius: r, borderTopRightRadius: r, backgroundColor: mode === 'dark' ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.08)' }} />
       ) : null}
       {sheen && !off ? <Sheen color={fg} radius={r} /> : null}

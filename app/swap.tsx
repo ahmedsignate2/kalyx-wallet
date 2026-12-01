@@ -9,14 +9,13 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
-import { TabHeader, HeadRound } from '../ui/TabHeader';
+import { HeadRound } from '../ui/TabHeader';
 import { swapTokenTint, withAlpha } from '../lib/tokenColors';
-import { SnapSlider } from '../ui/SnapSlider';
 import { availableFrom, freshRaw } from '../lib/swapBalance';
 import { beginSwap, useSwapBalances } from '../lib/useSwapBalances';
 import { CHAIN_LOGO_SVG } from '../src/domain/chains/chainLogos.generated';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { Text, Button, IconButton, Divider, TokenIcon, AmountKeypad, Chip, Sheet, HoldButton, TickerCountdownRing, Skeleton, EmptyState, Pressable as KPressable, Card } from '../ui/kit';
+import { Text, Button, Divider, TokenIcon, AmountKeypad, Chip, Sheet, TickerCountdownRing, Skeleton, EmptyState, Pressable as KPressable, Card } from '../ui/kit';
 import { BridgeProgress } from '../ui/BridgeProgress';
 import { SuccessModal } from '../ui/SuccessModal';
 import { ConfirmUnlock } from '../ui/ConfirmUnlock';
@@ -26,12 +25,12 @@ import { friendlyTxError } from '../lib/txError';
 import { Icon } from '../ui/icon';
 import { useTheme } from '../ui/theme';
 import { toast } from '../lib/toast';
-import { space, SCREEN_MARGIN, springs, radii } from '../ui/tokens';
+import { space, SCREEN_MARGIN, springs, radii, fontFamily } from '../ui/tokens';
 import { useWallet, type Unlock } from '../lib/walletStore';
 import { useT } from '../lib/settingsStore';
 import { fill } from '../lib/i18n';
 import { createTicker, useTicker } from '../lib/ticker';
-import { Rise, ScreenDunes } from '../ui/nova';
+import { Rise } from '../ui/nova';
 import {
   getAdapter,
   withTimeout,
@@ -682,24 +681,25 @@ function SwapInner() {
   const [review, setReview] = useState(false);
 
   const TokenBlock = ({ label, tok, chainId, value, onPick, right, bottom, muted }: { label: string; tok: Tok | undefined; chainId: string; value: string; onPick: () => void; right?: React.ReactNode; bottom?: React.ReactNode; muted?: boolean }) => (
-    <Card gap="sm">
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Text variant="caption" tone="secondary">{label}</Text>
+    // Même carte que celles d'Envoyer : fond léger, contour fin, coins de 28.
+    <View style={{ padding: 18, gap: 10, borderRadius: 28, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+        <Text style={{ fontSize: 15, fontFamily: fontFamily.semibold, color: colors.textSecondary }}>{label}</Text>
         {right}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-        <Text variant="balance" tabular numberOfLines={1} adjustsFontSizeToFit style={{ flex: 1, color: muted ? colors.textTertiary : colors.text }}>{value || '0'}</Text>
-        <KPressable onPress={onPick} accessibilityLabel={`${label} : ${tok?.symbol ?? ''}`} style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], height: 46, paddingLeft: 6, paddingRight: 12, borderRadius: radii.full, backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border }}>
-          {tok ? <TokenIcon symbol={tok.symbol} logo={tok.logo} seed={tok.address} size={32} /> : <Skeleton width={32} height={32} round />}
+        <Text tabular numberOfLines={1} adjustsFontSizeToFit style={{ flex: 1, fontSize: 40, lineHeight: 48, fontFamily: fontFamily.bold, letterSpacing: -1, color: muted ? colors.textTertiary : colors.text }}>{value || '0'}</Text>
+        <KPressable onPress={onPick} accessibilityLabel={`${label} : ${tok?.symbol ?? ''}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 52, paddingLeft: 6, paddingRight: 14, borderRadius: 26, backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border }}>
+          {tok ? <TokenIcon symbol={tok.symbol} logo={tok.logo} seed={tok.address} size={40} /> : <Skeleton width={40} height={40} round />}
           <View>
-            <Text variant="body">{tok?.symbol ?? '…'}</Text>
-            <Text variant="micro" tone="tertiary">{getAdapter(chainId).config.name}</Text>
+            <Text style={{ fontSize: 16, fontFamily: fontFamily.bold, color: colors.text }}>{tok?.symbol ?? '…'}</Text>
+            <Text style={{ fontSize: 12, color: colors.textSecondary }}>{getAdapter(chainId).config.name}</Text>
           </View>
-          <Icon name="caretDown" size={14} tone="muted" />
+          <Icon name="caretDown" size={14} color={colors.text} />
         </KPressable>
       </View>
       {bottom}
-    </Card>
+    </View>
   );
 
   const RouteRow = ({ label, value, tone }: { label: string; value: string; tone?: 'danger' | 'warning' }) => (
@@ -730,17 +730,16 @@ function SwapInner() {
         </Animated.View>
       ) : null}
       <Stack.Screen options={{ headerShown: false }} />
-      <ScreenDunes />
-      {/* En-tête commun (style A) : retour, titre en 30, réglage du slippage dans un rond. */}
-      <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 16, paddingBottom: 6 }}>
-        <TabHeader
-          back
-          title={isBridge ? t('bridgeAction') : t('swapAction')}
-          right={<>
+      {/* En-tête commun (Envoyer, Recevoir, Swap) : retour, titre centré, réglage du slippage à droite. */}
+      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: SCREEN_MARGIN }}>
+        <View style={{ height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <HeadRound icon="back" label={t('back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))} />
+          <Text numberOfLines={1} style={{ position: 'absolute', left: 110, right: 110, textAlign: 'center', fontSize: 21, lineHeight: 28, fontFamily: fontFamily.bold, color: colors.text }}>{isBridge ? t('bridgeAction') : t('swapAction')}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             {quote && countdownActive && !stale ? <TickerCountdownRing ticker={countdown} total={QUOTE_TTL_S} /> : null}
-            {available && account ? <HeadRound icon="gear" label={fill(t('slippageChip'), { pct: slippagePct })} onPress={() => setAdvanced((v) => !v)} /> : null}
-          </>}
-        />
+            {available && account ? <HeadRound icon="gear" label={fill(t('slippageChip'), { pct: slippagePct })} onPress={() => setAdvanced((v) => !v)} /> : <View style={{ width: 48 }} />}
+          </View>
+        </View>
       </View>
 
       {!available || !account ? (
@@ -750,7 +749,7 @@ function SwapInner() {
       ) : !fromTok || !toTok ? (
         <View style={{ padding: SCREEN_MARGIN, gap: space[3] }}><Skeleton height={110} /><Skeleton height={110} /></View>
       ) : (
-        <ScrollView contentContainerStyle={{ padding: SCREEN_MARGIN, paddingBottom: insets.bottom + space[6], gap: space[3] }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, padding: SCREEN_MARGIN, paddingTop: space[3], paddingBottom: insets.bottom + space[4], gap: space[3] }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {advanced ? (
             <Rise style={{ flexDirection: 'row', gap: space[2] }}>
               {['0.001', '0.005', '0.01', '0.03'].map((v) => <Chip key={v} label={`${(Number(v) * 100).toFixed(1).replace('.', decimalSeparator())} %`} selected={slippage === v} onPress={() => { setSlippage(v); reset(); stopCountdown(); }} />)}
@@ -799,8 +798,8 @@ function SwapInner() {
             </Rise>
             <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 5, alignItems: 'center', justifyContent: 'center' }}>
               <Animated.View style={flipStyle}>
-                <KPressable onPress={onFlip} disabled={isBridge} overshoot haptic="light" accessibilityLabel={t('swapFlip')} style={{ width: 54, height: 54, borderRadius: radii.full, backgroundColor: colors.primary, borderWidth: 4, borderColor: colors.bg, alignItems: 'center', justifyContent: 'center', opacity: isBridge ? 0.5 : 1 }}>
-                  <Icon name="convert" size={22} color={colors.onPrimary} />
+                <KPressable onPress={onFlip} disabled={isBridge} overshoot haptic="light" accessibilityLabel={t('swapFlip')} style={{ width: 56, height: 56, borderRadius: radii.full, backgroundColor: colors.surface2, borderWidth: 5, borderColor: colors.bg, alignItems: 'center', justifyContent: 'center', opacity: isBridge ? 0.5 : 1 }}>
+                  <Icon name="swapVertical" size={24} color={colors.text} />
                 </KPressable>
               </Animated.View>
             </View>
@@ -839,15 +838,18 @@ function SwapInner() {
           {error ? <Text variant="caption" tone="danger">{error}</Text> : null}
           {isNativeTokenAddress(fromTok.address) ? <Text variant="micro" tone="tertiary">{t('gasReserve')} : {gasReserve ? `≈ ${formatTokenAmount(gasReserve.raw, chain.nativeDecimals)} ${chain.nativeSymbol}${gasReserve.live ? '' : ' (est.)'}` : '…'}</Text> : null}
 
-          {/* Clavier maison + action */}
-          {/* Curseur à crans : « la moitié », « tout » au pouce ; le clavier pour un montant précis. */}
-          <SnapSlider
-            value={sliderPct}
-            disabled={balanceUnknown}
-            accent={fromTint}
-            maxLabel={t('chipMax')}
-            onChange={(p) => { setSliderPct(p); setPercent(BigInt(p)); reset(); stopCountdown(); }}
-          />
+          <View style={{ flex: 1 }} />
+          {/* Raccourcis de montant (comme 10 € / 25 € / Max d'Envoyer), puis le pavé et l'action. */}
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {[25, 50, 100].map((p) => {
+              const on = sliderPct === p;
+              return (
+                <KPressable key={p} onPress={() => { if (balanceUnknown) return; setSliderPct(p); setPercent(BigInt(p)); reset(); stopCountdown(); }} disabled={balanceUnknown} haptic="light" accessibilityRole="button" accessibilityLabel={p === 100 ? t('chipMax') : `${p} %`} style={{ flex: 1, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.text : colors.surface2, opacity: balanceUnknown ? 0.5 : 1 }}>
+                  <Text style={{ fontSize: 15, fontFamily: fontFamily.bold, color: on ? colors.bg : colors.text }}>{p === 100 ? t('chipMax') : `${p} %`}</Text>
+                </KPressable>
+              );
+            })}
+          </View>
           <AmountKeypad value={amount} onChange={(v) => { setSliderPct(null); setAmount(v); reset(); stopCountdown(); }} maxDecimals={Math.min(fromTok.decimals, 8)} />
           {!quote ? (
             <Button label={t('getQuote')} onPress={() => onQuote()} loading={loading || awaitingTo} disabled={!amount || Number(amount) <= 0 || awaitingTo} />
@@ -885,7 +887,7 @@ function SwapInner() {
             ) : impactLevel === 'danger' ? (
               <>
                 <Text variant="caption" tone="danger">{t("highPriceImpactWarning")}</Text>
-                <HoldButton label={t("holdToConfirm")} danger icon="exchange" onComplete={() => { setReview(false); setConfirming(true); }} />
+                <Button label={isBridge ? t('bridgeConfirmTitle') : t('swapConfirmTitle')} variant="destructive" icon="exchange" onPress={() => { setReview(false); setConfirming(true); }} />
               </>
             ) : (
               /*
@@ -893,7 +895,7 @@ function SwapInner() {
                 (un appui distrait ne lance rien), la vibration monte avec
                 l'anneau. Le code ou la biométrie suivent, comme avant.
               */
-              <HoldButton label={isBridge ? t('holdToBridge') : t('holdToSwap')} icon="exchange" onComplete={() => { setReview(false); setConfirming(true); }} />
+              <Button label={isBridge ? t('bridgeConfirmTitle') : t('swapConfirmTitle')} icon="exchange" onPress={() => { setReview(false); setConfirming(true); }} />
             )}
           </>
         ) : null}
