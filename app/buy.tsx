@@ -25,7 +25,7 @@ import { WebView } from 'react-native-webview';
 import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withSpring, withTiming, cancelAnimation } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 import * as Clipboard from 'expo-clipboard';
-import { Text, Button, Sheet, TokenIcon, AmountKeypad, Pressable as KPressable } from '../ui/kit';
+import { Text, Button, Sheet, TokenIcon, AmountKeypad, Input, Pressable as KPressable } from '../ui/kit';
 import { createStripeSession, isStripeSessionId, stripeOrMoonpayTx, stripeSession, StripeRampError } from '../lib/stripeOnramp';
 import { useBuyHistory, type BuyRecord } from '../lib/buyHistory';
 import { useFallbackLogo, nativeCoinLogo } from '../ui/kit/useFallbackLogo';
@@ -75,6 +75,9 @@ const STRIPE_ASSETS: (BuyAsset & { cg: string })[] = [
   { code: 'btc-bitcoin', symbol: 'BTC', name: 'Bitcoin', chainId: 'bitcoin', contract: null, cg: 'bitcoin' },
 ];
 
+/** Badge « vérifié » (même bleu que le Marché). */
+const VERIFIED = '#3DB6F2';
+
 /** Montants rapides. */
 const QUICK = [50, 100, 250];
 /** Plafond du relais (une seule session). */
@@ -89,8 +92,8 @@ function BuyScreenInner() {
   const account = useWallet((s) => s.accounts.find((a) => a.index === s.activeAccountIndex) ?? s.accounts[0]);
   const chains = useMemo(() => listChains({ includeTestnets: false }), []);
 
-  // Stripe ne prend que l'USD et l'EUR : l'EUR par défaut, l'USD si c'est la devise choisie.
-  const fiatCode = fiatPref === 'usd' ? 'usd' : 'eur';
+  // Stripe ne prend que l'USD et l'EUR : l'EUR par défaut (l'USD si c'est la devise de l'app), changeable ici.
+  const [fiatCode, setFiatCode] = useState<'eur' | 'usd'>(fiatPref === 'usd' ? 'usd' : 'eur');
   const fiatSym = fiatSymbol(fiatCode);
   const money = (v: number) => `${formatFiat(v)} ${fiatSym}`;
 
@@ -106,6 +109,11 @@ function BuyScreenInner() {
   const [step, setStep] = useState<Step>('amount');
   const [asset, setAsset] = useState<(typeof STRIPE_ASSETS)[number] | null>(null);
   const [pickOpen, setPickOpen] = useState(false);
+  const [methodOpen, setMethodOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [netFilter, setNetFilter] = useState<string | null>(null);
+  /** Prix et variation 24 h de chaque crypto proposée (feuille de choix). */
+  const [quotes, setQuotes] = useState<Record<string, { price: number; change24h: number }>>({});
   const [historyOpen, setHistoryOpen] = useState(false);
   const [amountText, setAmountText] = useState('');
   const [price, setPrice] = useState<number | null>(null);
@@ -149,6 +157,17 @@ function BuyScreenInner() {
       alive = false;
     };
   }, [asset, fiatCode]);
+
+  useEffect(() => {
+    if (!pickOpen) return;
+    let alive = true;
+    getPrices([...new Set(STRIPE_ASSETS.map((a) => a.cg))], fiatCode)
+      .then((p) => alive && setQuotes(Object.fromEntries(Object.entries(p).map(([k, v]) => [k, { price: v.price, change24h: v.change24h }]))))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [pickOpen, fiatCode]);
 
   /*
    * MES ACHATS À JOUR : à l'ouverture de la liste, les commandes encore en
@@ -331,46 +350,56 @@ function BuyScreenInner() {
     }
 
     if (step === 'amount') {
-      const big = amountLabel.length > 8 ? 60 : 76;
+      const big = amountText.length > 6 ? 60 : 76;
       return (
         <View style={{ flex: 1, gap: space[4] }}>
-          {/* La crypto et son réseau (comme la carte du token d'Envoyer), avec les montants rapides. */}
+          {/* Le moyen de paiement (comme Coinbase « Debit Card »), avec les montants rapides. */}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 14, borderRadius: 28, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
-            <KPressable noScale onPress={() => setPickOpen(true)} accessibilityRole="button" accessibilityLabel={t('buyPickToken')} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <AssetIcon asset={asset} size={52} />
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{asset.symbol}</Text>
-                  <Icon name="chevron" size={14} color={colors.textSecondary} />
-                </View>
-                <Text numberOfLines={1} style={{ fontSize: 14, color: colors.textSecondary }}>{chainNameOf(asset.chainId) ?? asset.chainId}</Text>
+            <KPressable noScale onPress={() => setMethodOpen(true)} accessibilityRole="button" accessibilityLabel={t('buyWith')} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <StripeLogo size={40} />
+              <View style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 16, fontFamily: fontFamily.bold, color: colors.text }}>{t('buyCardBank')}</Text>
+                <Icon name="chevron" size={14} color={colors.textSecondary} />
               </View>
             </KPressable>
-            {QUICK.map((q) => (
+            {QUICK.slice(0, 2).map((q) => (
               <KPressable key={q} onPress={() => setAmountText(String(q))} haptic="light" accessibilityRole="button" accessibilityLabel={`${q} ${fiatSym}`} style={{ height: 38, paddingHorizontal: 10, borderRadius: 19, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
                 <Text tabular style={{ fontSize: 14, fontFamily: fontFamily.bold, color: colors.text }}>{`${q} ${fiatSym}`}</Text>
               </KPressable>
             ))}
           </View>
 
-          {/* Le montant au centre, et l'estimation avant frais. */}
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: space[3], minHeight: 170 }}>
-            <AmountText label={amountLabel} empty={!amountText} size={big} />
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: estimate != null ? colors.surface2 : 'transparent' }}>
-              <Text tabular style={{ fontSize: 14.5, fontFamily: fontFamily.semibold, color: colors.text }}>{estimate != null ? fill(t('buyEstimate'), { amount: cryptoLabel(estimate) }) : ' '}</Text>
+          {/* Le montant et sa devise (EUR ⇄ USD), puis l'équivalent en crypto. */}
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: space[2], minHeight: 170 }}>
+            <KPressable noScale onPress={() => { setFiatCode((f) => (f === 'eur' ? 'usd' : 'eur')); }} accessibilityRole="button" accessibilityLabel={fiatCode.toUpperCase()} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <AmountText label={amountText || '0'} empty={!amountText} size={big} />
+              <Text style={{ fontFamily: fontFamily.bold, fontSize: big, letterSpacing: -2, color: colors.textSecondary }}>{fiatCode.toUpperCase()}</Text>
+              <Icon name="caretDown" size={22} color={colors.textSecondary} />
+            </KPressable>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Icon name="arrowsDownUp" size={16} color={colors.textSecondary} />
+              <Text tabular style={{ fontSize: 16, color: colors.textSecondary }}>{estimate != null ? cryptoLabel(estimate) : `0 ${asset.symbol}`}</Text>
             </View>
             {amount > MAX_AMOUNT ? <Text style={{ fontSize: 14, color: colors.warning }}>{fill(t('buyMax'), { amount: money(MAX_AMOUNT) })}</Text> : null}
           </View>
 
-          {/* Payé chez Stripe, 0 frais Kalyx. */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 28, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
-            <StripeLogo size={44} />
+          {/* La crypto reçue (et son réseau) ; un appui ouvre le choix. */}
+          <KPressable noScale onPress={() => setPickOpen(true)} accessibilityRole="button" accessibilityLabel={t('buyPickToken')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 28, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
+            <AssetIcon asset={asset} size={52} />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={{ fontSize: 16.5, fontFamily: fontFamily.bold, color: colors.text }}>{fill(t('buyPoweredBy'), { provider: 'Stripe' })}</Text>
-              <Text numberOfLines={1} style={{ fontSize: 13.5, color: colors.textSecondary }}>{t('buyStripeSub')}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{asset.symbol}</Text>
+                <Icon name="verified" size={17} color={VERIFIED} />
+                <Icon name="chevron" size={14} color={colors.textSecondary} />
+              </View>
+              <Text numberOfLines={1} style={{ fontSize: 14, color: colors.textSecondary }}>{`${t('buyReceived')} · ${chainNameOf(asset.chainId) ?? asset.chainId}`}</Text>
             </View>
-          </View>
+          </KPressable>
           <AmountKeypad value={amountText} onChange={setAmountText} maxDecimals={2} />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: 4 }}>
+            <Text style={{ fontSize: 16, color: colors.textSecondary }}>{t('sendTotal')}</Text>
+            <Text tabular style={{ fontSize: 16, fontFamily: fontFamily.bold, color: colors.text }}>{money(validAmount ? amount : 0)}</Text>
+          </View>
           {!address ? <Text style={{ fontSize: 13, color: colors.warning, textAlign: 'center' }}>{t('buyNoAddress')}</Text> : null}
           <Button label={t('continueWord')} disabled={!validAmount || !address} onPress={() => setStep('review')} />
         </View>
@@ -510,38 +539,90 @@ function BuyScreenInner() {
         </Animated.View>
       </ScrollView>
 
-      {/* La crypto et son réseau : ce que Stripe livre, pour ce compte. */}
+      {/* La crypto et son réseau (comme Coinbase) : recherche, filtre réseau, prix et variation. */}
       <Sheet visible={pickOpen} onClose={() => setPickOpen(false)}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-          <Text style={{ flex: 1, fontSize: 24, lineHeight: 30, fontFamily: fontFamily.bold, color: colors.text }}>{t('buyPickToken')}</Text>
+          <Text style={{ flex: 1, fontSize: 24, lineHeight: 30, fontFamily: fontFamily.bold, color: colors.text }}>{t('buy')}</Text>
           <HeadRound icon="close" label={t('close')} onPress={() => setPickOpen(false)} />
         </View>
-        <View>
-          {assets.map((a) => {
-            const on = asset?.code === a.code;
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ flex: 1 }}><Input icon="search" placeholder={t('searchCrypto')} value={search} onChangeText={setSearch} autoCapitalize="none" /></View>
+        </View>
+        {/* Filtre réseau : pastilles avec logo (seulement les réseaux proposés). */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {[null, ...new Set(assets.map((a) => a.chainId))].map((id) => {
+            const on = netFilter === id;
             return (
-              <KPressable
-                key={a.code}
-                noScale
-                onPress={() => {
-                  setAsset(a);
-                  setPickOpen(false);
-                }}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={`${a.symbol} ${chainNameOf(a.chainId) ?? a.chainId}`}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 70 }}
-              >
-                <AssetIcon asset={a} size={48} />
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text numberOfLines={1} style={{ fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{a.symbol}</Text>
-                  <Text numberOfLines={1} style={{ fontSize: 13.5, color: colors.textSecondary }}>{`${isStablecoin(a.symbol) ? t('buyStablecoin') : a.name} · ${chainNameOf(a.chainId) ?? a.chainId}`}</Text>
-                </View>
-                {on ? <Icon name="check" size={22} color={colors.text} /> : null}
+              <KPressable key={id ?? 'all'} onPress={() => setNetFilter(id)} haptic="light" accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={id ? chainNameOf(id) ?? id : t('sendAllNetworks')} style={{ height: 40, paddingLeft: id ? 5 : 14, paddingRight: 14, borderRadius: 20, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: on ? colors.text : colors.surface2 }}>
+                {id ? <TokenIcon symbol="" logo={chainIconUrl(id)} size={30} /> : null}
+                <Text style={{ fontSize: 14.5, fontFamily: fontFamily.bold, color: on ? colors.bg : colors.text }}>{id ? chainNameOf(id) ?? id : t('sendAllNetworks')}</Text>
               </KPressable>
             );
           })}
+        </ScrollView>
+        <View>
+          {assets
+            .filter((a) => (!netFilter || a.chainId === netFilter) && (!search.trim() || `${a.symbol} ${a.name} ${chainNameOf(a.chainId) ?? ''}`.toLowerCase().includes(search.trim().toLowerCase())))
+            .map((a) => {
+              const on = asset?.code === a.code;
+              const q = quotes[a.cg];
+              const up = (q?.change24h ?? 0) >= 0;
+              return (
+                <KPressable
+                  key={a.code}
+                  noScale
+                  onPress={() => {
+                    setAsset(a);
+                    setPickOpen(false);
+                  }}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={`${a.symbol} ${chainNameOf(a.chainId) ?? a.chainId}`}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72, marginHorizontal: -8, paddingHorizontal: 8, borderRadius: 20, backgroundColor: on ? colors.surface2 : 'transparent' }}
+                >
+                  <AssetIcon asset={a} size={50} />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                      <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{isStablecoin(a.symbol) ? a.symbol : a.name}</Text>
+                      <Icon name="verified" size={17} color={VERIFIED} />
+                    </View>
+                    <Text numberOfLines={1} style={{ fontSize: 14, color: colors.textSecondary }}>{`${a.symbol} · ${chainNameOf(a.chainId) ?? a.chainId}`}</Text>
+                  </View>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text tabular style={{ fontSize: 16, fontFamily: fontFamily.semibold, color: colors.text }}>{q ? money(q.price) : '—'}</Text>
+                    {q ? <Text tabular style={{ fontSize: 14, fontFamily: fontFamily.semibold, color: up ? colors.up : colors.down }}>{`${up ? '▲' : '▼'} ${Math.abs(q.change24h).toFixed(2).replace('.', ',')} %`}</Text> : null}
+                  </View>
+                </KPressable>
+              );
+            })}
         </View>
+      </Sheet>
+
+      {/* Acheter avec : Stripe (carte, banque, Link), ou recevoir depuis un autre wallet. */}
+      <Sheet visible={methodOpen} onClose={() => setMethodOpen(false)}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+          <Text style={{ flex: 1, fontSize: 24, lineHeight: 30, fontFamily: fontFamily.bold, color: colors.text }}>{t('buyWith')}</Text>
+          <HeadRound icon="close" label={t('close')} onPress={() => setMethodOpen(false)} />
+        </View>
+        <View>
+          <KPressable noScale onPress={() => setMethodOpen(false)} accessibilityRole="radio" accessibilityState={{ selected: true }} accessibilityLabel={t('buyCardBank')} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72 }}>
+            <View style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}><Icon name="card" size={26} color={colors.text} /></View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{t('buyCardBank')}</Text>
+              <Text numberOfLines={1} style={{ fontSize: 14, color: colors.textSecondary }}>{t('buyByStripe')}</Text>
+            </View>
+            <Icon name="check" size={22} color={colors.text} />
+          </KPressable>
+          <KPressable noScale onPress={() => { setMethodOpen(false); router.push('/receive'); }} accessibilityRole="button" accessibilityLabel={t('buyFromWallet')} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72 }}>
+            <View style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}><Icon name="receive" size={26} color={colors.text} /></View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{t('buyFromWallet')}</Text>
+              <Text numberOfLines={1} style={{ fontSize: 14, color: colors.textSecondary }}>{t('buyFromWalletSub')}</Text>
+            </View>
+            <Icon name="chevron" size={16} color={colors.textSecondary} />
+          </KPressable>
+        </View>
+        <Text style={{ fontSize: 13.5, lineHeight: 19, color: colors.textSecondary, textAlign: 'center' }}>{t('buyStripeNote')}</Text>
       </Sheet>
 
       {/* Mes achats : reprendre le suivi d'une commande */}
