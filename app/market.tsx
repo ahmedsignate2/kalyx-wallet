@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState
 import { Text, RefreshControl, ScrollView, Pressable, View } from 'react-native';
 import { fontFamily } from '../ui/tokens';
 import { Stack, router, usePathname, useFocusEffect } from 'expo-router';
-import { TabHeader } from '../ui/TabHeader';
+import { TabHeader, HeadRound } from '../ui/TabHeader';
 import { EmptyState, ScreenHeader, Avatar, RemoteIcon, Card, CardCell, Input, ListRow, MarketRow, ScreenList, SegmentedControl, SkeletonRow } from '../ui/kit';
 import { spacing, useTheme } from '../ui/theme';
 import { useSettings, useT, fiatSymbol } from '../lib/settingsStore';
@@ -40,7 +40,9 @@ const CoinRow = memo(
     const cap = coin.marketCap ? `${t('marketCapShort')} ${compactMoney(coin.marketCap)} ${fiatSymbol(fiat)}` : coin.name;
     return (
       <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={coin.name} style={{ height: 76, flexDirection: 'row', alignItems: 'center', gap: 14, borderTopWidth: first ? 0 : 1, borderTopColor: colors.border }}>
-        <RemoteIcon uri={coin.image} label={coin.symbol} size={46} />
+        <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+          <RemoteIcon uri={coin.image} label={coin.symbol} size={46} />
+        </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text numberOfLines={1} style={{ fontSize: 17, lineHeight: 22, fontFamily: fontFamily.bold, color: colors.text }}>{coin.symbol}</Text>
           <Text numberOfLines={1} style={{ fontSize: 14, lineHeight: 19, color: colors.textSecondary }}>{cap}</Text>
@@ -122,6 +124,7 @@ export default function Market() {
     };
   }, [tab, fiat]);
   const [query, setQuery] = useState('');
+  const [showSearch, setShowSearch] = useState(false);
   const [results, setResults] = useState<SearchCoin[]>([]);
   const [searching, setSearching] = useState(false);
 
@@ -222,8 +225,9 @@ export default function Market() {
       header={
         <>
           <Stack.Screen options={{ headerShown: false }} />
-          <TabHeader title={t('market')} back={router.canGoBack() && !isTab} />
-          <Input icon="search" value={query} onChangeText={setQuery} placeholder={t('searchCrypto')} />
+          {/* Comme Coinbase : la recherche est un rond dans l'en-tête ; le champ n'apparaît qu'à la demande. */}
+          <TabHeader title={t('market')} back={router.canGoBack() && !isTab} right={<HeadRound icon={showSearch ? 'close' : 'search'} label={t('searchCrypto')} onPress={() => { if (showSearch) setQuery(''); setShowSearch((v) => !v); }} />} />
+          {showSearch ? <Input icon="search" value={query} onChangeText={setQuery} placeholder={t('searchCrypto')} autoFocus /> : null}
           {searchMode ? (
             <Card variant="glass">
               {searching && results.length === 0 ? (
