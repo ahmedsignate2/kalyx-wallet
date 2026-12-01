@@ -141,7 +141,15 @@ function SendInner() {
   const noteLabel = params.note ? String(params.note) : null;
   const memoLabel = params.memo ? String(params.memo) : null;
   // Parcours Coinbase (2026-12) : destinataire → montant (le token s'y choisit) → récapitulatif → suivi.
-  const [step, setStep] = useState<Step>(isPrefilledPayment ? 2 : 1);
+  const [step, setStep] = useState<Step>(2);
+  /*
+   * DESTINATAIRE EN FEUILLE (2026-12). Un écran entier pour un champ et deux
+   * lignes laissait un grand vide. On arrive sur l'écran du montant (plein), et
+   * le choix du destinataire monte en feuille, à la taille de son contenu :
+   * ouverte d'office à l'arrivée, rouverte d'un appui sur la carte du destinataire.
+   */
+  const [recipientOpen, setRecipientOpen] = useState(() => !isPrefilledPayment && !params.to);
+  const openRecipient = () => setRecipientOpen(true);
   const [pickToken, setPickToken] = useState(false);
   const [netMenu, setNetMenu] = useState(false);
   const [netFilter, setNetFilter] = useState<string | null>(null);
@@ -311,6 +319,15 @@ function SendInner() {
       setActiveChain(fam === 'evm' ? 'ethereum' : fam);
     }
   });
+  // Avant tout destinataire : la carte du token montre le plus gros solde (et non un natif à 0).
+  const firstPick = useEffectEvent(() => {
+    if (picked || presetToken || isPrefilledPayment || to.trim()) return;
+    const best = sendable.filter((h) => h.raw > 0n && !getAdapter(h.chainId).config.testnet).sort((x, y) => y.fiat - x.fiat)[0];
+    if (best) setPicked(best);
+  });
+  useEffect(() => {
+    firstPick();
+  }, [sendable]);
   useEffect(() => {
     autoPick(to);
   }, [to, sendable]);
@@ -814,6 +831,7 @@ function SendInner() {
     haptic.light();
     setAmountError(null);
     setStep(2);
+    setRecipientOpen(false);
   };
   const goStep3 = async () => {
     if (checking) return; // double appui pendant le contrôle du destinataire
@@ -822,7 +840,7 @@ function SendInner() {
     setChecking(true);
     const recipientOk2 = await recipientGate().finally(() => setChecking(false));
     if (!recipientOk2) {
-      setStep(1);
+      openRecipient();
       return;
     }
     if (amountRaw <= 0n) return setAmountError(t("errEnterAmount"));
@@ -852,7 +870,7 @@ function SendInner() {
        * montant juste. On le ramène au destinataire avec la vraie raison.
        */
       if (isWalletError(e) && e.code === 'INVALID_ADDRESS') {
-        setStep(1);
+        openRecipient();
         setAddressError(t('errInvalidAddress'));
         return;
       }
@@ -939,7 +957,7 @@ function SendInner() {
    * destinataire et montant saisis étaient perdus. `usePreventRemove` les fait
    * passer par le même chemin que le bouton.
    */
-  const leavesOnBack = step <= 1 || step === 4;
+  const leavesOnBack = step <= 2 || step === 4;
   const stepBack = () => {
     setAddressError(null);
     setAmountError(null);
@@ -987,142 +1005,6 @@ function SendInner() {
           l'enrobage est obligatoire — l'espaceur qui pousse le bouton en bas
           d'écran s'écraserait sinon, et l'animation changerait la mise en page.
         */}
-        {/* ── 1. Destinataire (comme Coinbase : « Vers », Coller, Scanner, Contacts, mes comptes, récents) ── */}
-        {step === 1 ? (
-          <FadeInUp style={{ flex: 1, gap: space[4] }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60, paddingLeft: 18, paddingRight: 8, borderRadius: 30, backgroundColor: colors.surface1, borderWidth: 1, borderColor: recipientOk ? colors.text : colors.border }}>
-              <Text style={{ fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{t("labelTo")}</Text>
-              <TextInput
-                value={to}
-                onChangeText={(v) => { setTo(v); setAddressError(null); }}
-                autoFocus={!to}
-                returnKeyType="next"
-                onSubmitEditing={() => recipientOk && !poisoning && void goStep2()}
-                placeholder={t("placeholderAddress")}
-                placeholderTextColor={colors.textTertiary}
-                autoCapitalize="none"
-                autoCorrect={false}
-                spellCheck={false}
-                accessibilityLabel={t("placeholderAddress")}
-                style={[{ flex: 1, minWidth: 0, fontSize: 16, fontFamily: fontFamily.medium, color: colors.text, paddingVertical: 12 }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null]}
-              />
-              {to ? (
-                <IconButton icon="close" label={t("keypadErase")} tone="ghost" onPress={() => setTo('')} />
-              ) : (
-                <KPressable onPress={paste} haptic="light" accessibilityRole="button" accessibilityLabel={t("a11yPasteAddress")} style={{ height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ fontSize: 14, fontFamily: fontFamily.bold, letterSpacing: 0.6, color: colors.text }}>{t("chipPaste").toUpperCase()}</Text>
-                </KPressable>
-              )}
-            </View>
-
-            {recipientOk ? (
-              /* Ce qu'on reconnaît de l'adresse : contact, ENS, ou « adresse inconnue » et l'adresse groupée. */
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-                <AddressGlyph address={recipient} size={48} />
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text numberOfLines={1} style={{ fontSize: 16.5, fontFamily: fontFamily.bold, color: colors.text }}>{contactName ?? (isEns ? to.trim() : t("unknownAddress"))}</Text>
-                  <Text numberOfLines={2} style={{ fontSize: 13.5, color: colors.textSecondary }}>{groupAddress(recipient)}</Text>
-                </View>
-              </View>
-            ) : (
-              <View style={{ gap: 4 }}>
-                {([['scan', t("chipScan"), t('sendScanSub'), () => router.push('/scan')], ['contacts', t("chipContacts"), t('sendContactsSub'), () => setPickContact(true)]] as const).map(([icon, title, subtitle, onPress]) => (
-                  <KPressable key={icon} noScale onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72 }}>
-                    <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
-                      <Icon name={icon} size={22} color={colors.text} />
-                    </View>
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={{ fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{title}</Text>
-                      <Text numberOfLines={1} style={{ fontSize: 14, color: colors.textSecondary }}>{subtitle}</Text>
-                    </View>
-                  </KPressable>
-                ))}
-              </View>
-            )}
-
-            {isEns && ens.status === 'resolving' ? <Text variant="caption" tone="secondary">{t(tonDomain ? 'resolvingName' : 'resolvingEns')}</Text> : null}
-
-            {poisoning ? (
-              <Card style={{ borderColor: colors.danger, gap: space[2] }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}><Icon name="alert" size={18} color={colors.danger} /><Text variant="body" tone="danger">{t("suspiciousAddressTitle")}</Text></View>
-                <Text variant="bodySecondary" tone="secondary">{t("suspiciousAddressBody")}</Text>
-                <View style={{ flexDirection: 'row', gap: space[2] }}><AddressGlyph address={poisoning.lookalike} size={28} /><Text variant="caption" tone="secondary" style={{ flex: 1 }}>{groupAddress(poisoning.lookalike)}</Text></View>
-                <View style={{ flexDirection: 'row', gap: space[2] }}><AddressGlyph address={recipient} size={28} /><Text variant="caption" tone="danger" style={{ flex: 1 }}>{groupAddress(recipient)}</Text></View>
-              </Card>
-            ) : recipientOk && !isKnown ? (
-              <Card style={{ borderColor: colors.warning, gap: space[1] }}>
-                <Text variant="body" tone="warning">{t("neverSentWarning")}</Text>
-                <Text variant="bodySecondary" tone="secondary">{t("checkEndWarning")}<Text variant="body">…{recipient.slice(-4)}</Text></Text>
-              </Card>
-            ) : null}
-            {isContract ? <Text variant="caption" tone="warning">{t("contractAddressWarning")}</Text> : null}
-            {/*
-              Adresse Solana hors-courbe : c'est une PDA — compte de jeton ou
-              compte de programme — que personne ne peut signer. Y envoyer du
-              SOL, c'est le perdre définitivement, et l'adresse d'un compte de
-              jeton se copie aussi facilement que celle d'un portefeuille.
-            */}
-            {isSolanaPda ? <Text variant="caption" tone="warning">{t('solanaPdaWarning')}</Text> : null}
-            {contactName ? <Text variant="caption" tone="secondary">{fill(t('contactLabel'), { contact: contactName })}</Text> : null}
-
-            {memoCapable && !params.memo ? (
-              <View style={{ gap: space[1] }}>
-                <Text variant="caption" tone="secondary">{t('commentLabel')}</Text>
-                <Input placeholder={t('commentPlaceholder')} value={comment} onChangeText={setComment} autoCapitalize="none" maxLength={120} />
-                {family === 'ton' ? <Text variant="caption" tone="tertiary">{t('commentHint')}</Text> : null}
-              </View>
-            ) : null}
-
-            {/* Mes autres comptes : s'envoyer à soi-même en un appui (adresses de la famille en cours). */}
-            {!recipientOk && ownTargets.length > 0 ? (
-              <View style={{ gap: 2 }}>
-                <Text style={{ fontSize: 15, fontFamily: fontFamily.bold, color: colors.textSecondary, marginBottom: 4 }}>{t("accounts")}</Text>
-                {ownTargets.map((o) => (
-                  <KPressable key={o.address} noScale onPress={() => { haptic.light(); setTo(o.address); }} accessibilityRole="button" accessibilityLabel={o.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72 }}>
-                    <AddressGlyph address={o.address} size={52} />
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text numberOfLines={1} style={{ fontSize: 16.5, fontFamily: fontFamily.bold, color: colors.text }}>{o.label}</Text>
-                      <Text numberOfLines={1} style={{ fontSize: 14, color: colors.textSecondary }}>{shortAddress(o.address)} · {o.chain}</Text>
-                    </View>
-                  </KPressable>
-                ))}
-              </View>
-            ) : null}
-
-            {!recipientOk && allRecents.length === 0 && ownTargets.length === 0 ? (
-              /* Rien à proposer : un état vide qui occupe le bas de l'écran, au lieu d'un trou. */
-              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: space[6] }}>
-                <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}>
-                  <Icon name="send" size={30} color={colors.text} />
-                </View>
-                <Text style={{ fontSize: 18, fontFamily: fontFamily.bold, color: colors.text, textAlign: 'center' }}>{t('sendNoRecents')}</Text>
-                <Text style={{ fontSize: 15, lineHeight: 21, color: colors.textSecondary, textAlign: 'center', maxWidth: 280 }}>{t('placeholderAddress')}</Text>
-              </View>
-            ) : !recipientOk && allRecents.length > 0 ? (
-              <View style={{ gap: 2 }}>
-                <Text style={{ fontSize: 15, fontFamily: fontFamily.bold, color: colors.textSecondary, marginBottom: 4 }}>{t("recents")}</Text>
-                {(
-                  allRecents.slice(0, 6).map((rc) => (
-                    <KPressable key={rc.address} noScale onPress={() => { haptic.light(); setTo(rc.address); }} accessibilityRole="button" accessibilityLabel={rc.address} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72 }}>
-                      <AddressGlyph address={rc.address} size={52} />
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text numberOfLines={1} style={{ fontSize: 16.5, fontFamily: fontFamily.bold, color: colors.text }}>{contacts.find((c) => sameAddress(c.address, rc.address))?.name ?? shortAddress(rc.address)}</Text>
-                        <Text numberOfLines={1} style={{ fontSize: 14, color: colors.textSecondary }}>{groupAddress(rc.address)}</Text>
-                      </View>
-                    </KPressable>
-                  ))
-                )}
-              </View>
-            ) : null}
-            {addressError ? <Text variant="caption" tone="danger">{addressError}</Text> : null}
-            {wlBlocked ? (
-              <Button label={t('wlAddFromSend')} variant="secondary" icon="security" onPress={() => router.push({ pathname: '/whitelist', params: { address: recipient } })} />
-            ) : null}
-            {/* « Continuer » n'apparaît qu'avec une adresse valide, juste sous elle (comme Coinbase : pas de bouton mort en bas d'écran). */}
-            {recipientOk ? <Button label={t("actionContinue")} onPress={() => void goStep2()} disabled={!!poisoning} /> : null}
-          </FadeInUp>
-        ) : null}
-
         {/* ── 2. Montant ── */}
         {step === 2 ? (
           <FadeInUp style={{ flex: 1, gap: space[5] }}>
@@ -1176,11 +1058,15 @@ function SendInner() {
             {amountError && hasEnteredAmount ? <Text variant="caption" tone="danger">{amountError}</Text> : null}
             </View>
             {/* Le destinataire, rappelé ; un appui ramène à son choix. */}
-            <KPressable noScale onPress={() => !isPrefilledPayment && setStep(1)} disabled={isPrefilledPayment} accessibilityRole="button" accessibilityLabel={t("labelTo")} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 28, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
-              <AddressGlyph address={recipient} size={52} />
+            <KPressable noScale onPress={() => !isPrefilledPayment && openRecipient()} disabled={isPrefilledPayment} accessibilityRole="button" accessibilityLabel={t("labelTo")} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 28, backgroundColor: colors.surface1, borderWidth: 1, borderColor: recipientOk ? colors.border : colors.text, borderStyle: recipientOk ? 'solid' : 'dashed' }}>
+              {recipientOk ? <AddressGlyph address={recipient} size={52} /> : (
+                <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name="profile" size={22} color={colors.text} />
+                </View>
+              )}
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text numberOfLines={1} style={{ fontSize: 16.5, fontFamily: fontFamily.bold, color: colors.text }}>{destLabel ?? t("unknownAddress")}</Text>
-                <Text numberOfLines={1} style={{ fontSize: 13.5, color: colors.textSecondary }}>{shortAddress(recipient)}</Text>
+                <Text numberOfLines={1} style={{ fontSize: 16.5, fontFamily: fontFamily.bold, color: colors.text }}>{recipientOk ? destLabel ?? t("unknownAddress") : t("labelTo")}</Text>
+                <Text numberOfLines={1} style={{ fontSize: 13.5, color: colors.textSecondary }}>{recipientOk ? shortAddress(recipient) : t("placeholderAddress")}</Text>
               </View>
               {!isPrefilledPayment ? <Icon name="chevron" size={16} color={colors.textSecondary} /> : null}
             </KPressable>
@@ -1192,7 +1078,7 @@ function SendInner() {
                 <Text tabular style={{ fontSize: 16, fontFamily: fontFamily.bold, color: colors.text }}>≈ {formatFiat(price > 0 && fiatOfAmount > 0 ? fiatOfAmount + feeFiat : feeFiat)} {sym}</Text>
               </View>
             ) : null}
-            <Button label={t("verify")} onPress={() => void goStep3()} loading={checking} disabled={amountRaw <= 0n || checking} />
+            <Button label={t("verify")} onPress={() => void goStep3()} loading={checking} disabled={amountRaw <= 0n || checking || !recipientOk} />
           </FadeInUp>
         ) : null}
 
@@ -1379,6 +1265,143 @@ function SendInner() {
         </View>
       ) : null}
       </KeyboardAvoid>
+
+      {/* Le destinataire, en feuille au-dessus de l'écran du montant (comme Coinbase). */}
+      <Sheet visible={recipientOpen} onClose={() => setRecipientOpen(false)}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Text style={{ flex: 1, fontSize: 24, lineHeight: 30, fontFamily: fontFamily.bold, color: colors.text }}>{t("aiSend")}</Text>
+          <HeadRound icon="close" label={t('close')} onPress={() => setRecipientOpen(false)} />
+        </View>
+        {/* ── 1. Destinataire (comme Coinbase : « Vers », Coller, Scanner, Contacts, mes comptes, récents) ── */}
+          <View style={{ gap: space[4] }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60, paddingLeft: 18, paddingRight: 8, borderRadius: 30, backgroundColor: colors.surface1, borderWidth: 1, borderColor: recipientOk ? colors.text : colors.border }}>
+              <Text style={{ fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{t("labelTo")}</Text>
+              <TextInput
+                value={to}
+                onChangeText={(v) => { setTo(v); setAddressError(null); }}
+                autoFocus={!to}
+                returnKeyType="next"
+                onSubmitEditing={() => recipientOk && !poisoning && void goStep2()}
+                placeholder={t("placeholderAddress")}
+                placeholderTextColor={colors.textTertiary}
+                autoCapitalize="none"
+                autoCorrect={false}
+                spellCheck={false}
+                accessibilityLabel={t("placeholderAddress")}
+                style={[{ flex: 1, minWidth: 0, fontSize: 16, fontFamily: fontFamily.medium, color: colors.text, paddingVertical: 12 }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null]}
+              />
+              {to ? (
+                <IconButton icon="close" label={t("keypadErase")} tone="ghost" onPress={() => setTo('')} />
+              ) : (
+                <KPressable onPress={paste} haptic="light" accessibilityRole="button" accessibilityLabel={t("a11yPasteAddress")} style={{ height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ fontSize: 14, fontFamily: fontFamily.bold, letterSpacing: 0.6, color: colors.text }}>{t("chipPaste").toUpperCase()}</Text>
+                </KPressable>
+              )}
+            </View>
+
+            {recipientOk ? (
+              /* Ce qu'on reconnaît de l'adresse : contact, ENS, ou « adresse inconnue » et l'adresse groupée. */
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                <AddressGlyph address={recipient} size={48} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text numberOfLines={1} style={{ fontSize: 16.5, fontFamily: fontFamily.bold, color: colors.text }}>{contactName ?? (isEns ? to.trim() : t("unknownAddress"))}</Text>
+                  <Text numberOfLines={2} style={{ fontSize: 13.5, color: colors.textSecondary }}>{groupAddress(recipient)}</Text>
+                </View>
+              </View>
+            ) : (
+              <View style={{ gap: 4 }}>
+                {([['scan', t("chipScan"), t('sendScanSub'), () => { setRecipientOpen(false); router.push('/scan'); }], ['contacts', t("chipContacts"), t('sendContactsSub'), () => { setRecipientOpen(false); setPickContact(true); }]] as const).map(([icon, title, subtitle, onPress]) => (
+                  <KPressable key={icon} noScale onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72 }}>
+                    <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                      <Icon name={icon} size={22} color={colors.text} />
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={{ fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{title}</Text>
+                      <Text numberOfLines={1} style={{ fontSize: 14, color: colors.textSecondary }}>{subtitle}</Text>
+                    </View>
+                  </KPressable>
+                ))}
+              </View>
+            )}
+
+            {isEns && ens.status === 'resolving' ? <Text variant="caption" tone="secondary">{t(tonDomain ? 'resolvingName' : 'resolvingEns')}</Text> : null}
+
+            {poisoning ? (
+              <Card style={{ borderColor: colors.danger, gap: space[2] }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}><Icon name="alert" size={18} color={colors.danger} /><Text variant="body" tone="danger">{t("suspiciousAddressTitle")}</Text></View>
+                <Text variant="bodySecondary" tone="secondary">{t("suspiciousAddressBody")}</Text>
+                <View style={{ flexDirection: 'row', gap: space[2] }}><AddressGlyph address={poisoning.lookalike} size={28} /><Text variant="caption" tone="secondary" style={{ flex: 1 }}>{groupAddress(poisoning.lookalike)}</Text></View>
+                <View style={{ flexDirection: 'row', gap: space[2] }}><AddressGlyph address={recipient} size={28} /><Text variant="caption" tone="danger" style={{ flex: 1 }}>{groupAddress(recipient)}</Text></View>
+              </Card>
+            ) : recipientOk && !isKnown ? (
+              <Card style={{ borderColor: colors.warning, gap: space[1] }}>
+                <Text variant="body" tone="warning">{t("neverSentWarning")}</Text>
+                <Text variant="bodySecondary" tone="secondary">{t("checkEndWarning")}<Text variant="body">…{recipient.slice(-4)}</Text></Text>
+              </Card>
+            ) : null}
+            {isContract ? <Text variant="caption" tone="warning">{t("contractAddressWarning")}</Text> : null}
+            {/*
+              Adresse Solana hors-courbe : c'est une PDA — compte de jeton ou
+              compte de programme — que personne ne peut signer. Y envoyer du
+              SOL, c'est le perdre définitivement, et l'adresse d'un compte de
+              jeton se copie aussi facilement que celle d'un portefeuille.
+            */}
+            {isSolanaPda ? <Text variant="caption" tone="warning">{t('solanaPdaWarning')}</Text> : null}
+            {contactName ? <Text variant="caption" tone="secondary">{fill(t('contactLabel'), { contact: contactName })}</Text> : null}
+
+            {memoCapable && !params.memo ? (
+              <View style={{ gap: space[1] }}>
+                <Text variant="caption" tone="secondary">{t('commentLabel')}</Text>
+                <Input placeholder={t('commentPlaceholder')} value={comment} onChangeText={setComment} autoCapitalize="none" maxLength={120} />
+                {family === 'ton' ? <Text variant="caption" tone="tertiary">{t('commentHint')}</Text> : null}
+              </View>
+            ) : null}
+
+            {/* Mes autres comptes : s'envoyer à soi-même en un appui (adresses de la famille en cours). */}
+            {!recipientOk && ownTargets.length > 0 ? (
+              <View style={{ gap: 2 }}>
+                <Text style={{ fontSize: 15, fontFamily: fontFamily.bold, color: colors.textSecondary, marginBottom: 4 }}>{t("accounts")}</Text>
+                {ownTargets.map((o) => (
+                  <KPressable key={o.address} noScale onPress={() => { haptic.light(); setTo(o.address); }} accessibilityRole="button" accessibilityLabel={o.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72 }}>
+                    <AddressGlyph address={o.address} size={52} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text numberOfLines={1} style={{ fontSize: 16.5, fontFamily: fontFamily.bold, color: colors.text }}>{o.label}</Text>
+                      <Text numberOfLines={1} style={{ fontSize: 14, color: colors.textSecondary }}>{shortAddress(o.address)} · {o.chain}</Text>
+                    </View>
+                  </KPressable>
+                ))}
+              </View>
+            ) : null}
+
+            {!recipientOk && allRecents.length === 0 && ownTargets.length === 0 ? (
+              /* Rien à proposer : un état vide qui occupe le bas de l'écran, au lieu d'un trou. */
+              <View style={{ alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: space[3] }}>
+                <Text style={{ fontSize: 15, color: colors.textSecondary, textAlign: 'center' }}>{t('sendNoRecents')}</Text>
+              </View>
+            ) : !recipientOk && allRecents.length > 0 ? (
+              <View style={{ gap: 2 }}>
+                <Text style={{ fontSize: 15, fontFamily: fontFamily.bold, color: colors.textSecondary, marginBottom: 4 }}>{t("recents")}</Text>
+                {(
+                  allRecents.slice(0, 6).map((rc) => (
+                    <KPressable key={rc.address} noScale onPress={() => { haptic.light(); setTo(rc.address); }} accessibilityRole="button" accessibilityLabel={rc.address} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72 }}>
+                      <AddressGlyph address={rc.address} size={52} />
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text numberOfLines={1} style={{ fontSize: 16.5, fontFamily: fontFamily.bold, color: colors.text }}>{contacts.find((c) => sameAddress(c.address, rc.address))?.name ?? shortAddress(rc.address)}</Text>
+                        <Text numberOfLines={1} style={{ fontSize: 14, color: colors.textSecondary }}>{groupAddress(rc.address)}</Text>
+                      </View>
+                    </KPressable>
+                  ))
+                )}
+              </View>
+            ) : null}
+            {addressError ? <Text variant="caption" tone="danger">{addressError}</Text> : null}
+            {wlBlocked ? (
+              <Button label={t('wlAddFromSend')} variant="secondary" icon="security" onPress={() => router.push({ pathname: '/whitelist', params: { address: recipient } })} />
+            ) : null}
+            {/* « Continuer » n'apparaît qu'avec une adresse valide, juste sous elle (comme Coinbase : pas de bouton mort en bas d'écran). */}
+            {recipientOk ? <Button label={t("actionContinue")} onPress={() => void goStep2()} disabled={!!poisoning} /> : null}
+          </View>
+      </Sheet>
 
       {/* Choisir le token à envoyer (ouvert depuis l'écran du montant), comme Coinbase. */}
       <Sheet visible={pickToken} onClose={() => { setPickToken(false); setNetMenu(false); }}>
