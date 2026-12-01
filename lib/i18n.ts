@@ -6008,6 +6008,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     clearWord: "Borrar",
     collapse: "Contraer",
     viewAllWord: "Ver todo",
+    homeShowAll: "Mostrar todo",
     searchGoogleOrUrl: "Buscar en Google o introducir una URL",
     suspiciousDomainBanner:
       "Este dominio se parece a una marca conocida sin ser su sitio oficial. No firmes nada.",
@@ -8517,6 +8518,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     clearWord: "Limpar",
     collapse: "Recolher",
     viewAllWord: "Ver tudo",
+    homeShowAll: "Mostrar tudo",
     searchGoogleOrUrl: "Pesquisar no Google ou introduzir um URL",
     suspiciousDomainBanner:
       "Este domínio parece-se com uma marca conhecida sem ser o site oficial. Não assines nada.",
@@ -11017,6 +11019,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     clearWord: "Löschen",
     collapse: "Einklappen",
     viewAllWord: "Alle anzeigen",
+    homeShowAll: "Alle anzeigen",
     searchGoogleOrUrl: "Google durchsuchen oder URL eingeben",
     suspiciousDomainBanner:
       "Diese Domain ähnelt einer bekannten Marke, ist aber nicht deren offizielle Website. Signiere nichts.",
@@ -13515,6 +13518,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     clearWord: "Cancella",
     collapse: "Riduci",
     viewAllWord: "Vedi tutto",
+    homeShowAll: "Mostra tutto",
     searchGoogleOrUrl: "Cerca su Google o inserisci un URL",
     suspiciousDomainBanner:
       "Questo dominio somiglia a un marchio noto senza esserne il sito ufficiale. Non firmare nulla.",
@@ -16004,6 +16008,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     clearWord: "Wissen",
     collapse: "Inklappen",
     viewAllWord: "Alles bekijken",
+    homeShowAll: "Alles tonen",
     searchGoogleOrUrl: "Zoek op Google of voer een URL in",
     suspiciousDomainBanner:
       "Dit domein lijkt op een bekend merk zonder de officiële site te zijn. Onderteken niets.",
@@ -18516,6 +18521,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     clearWord: "Wyczyść",
     collapse: "Zwiń",
     viewAllWord: "Zobacz wszystko",
+    homeShowAll: "Pokaż wszystko",
     searchGoogleOrUrl: "Szukaj w Google lub wpisz URL",
     suspiciousDomainBanner:
       "Ta domena przypomina znaną markę, ale nie jest jej oficjalną stroną. Nie podpisuj niczego.",
@@ -21018,6 +21024,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     clearWord: "Temizle",
     collapse: "Daralt",
     viewAllWord: "Tümünü gör",
+    homeShowAll: "Tümünü göster",
     searchGoogleOrUrl: "Google’da ara veya bir URL gir",
     suspiciousDomainBanner:
       "Bu alan adı bilinen bir markaya benziyor ama resmi sitesi değil. Hiçbir şey imzalama.",
@@ -23531,6 +23538,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     clearWord: "Очистить",
     collapse: "Свернуть",
     viewAllWord: "Показать всё",
+    homeShowAll: "Показать все",
     searchGoogleOrUrl: "Искать в Google или ввести URL",
     suspiciousDomainBanner:
       "Этот домен похож на известный бренд, но не является его официальным сайтом. Ничего не подписывайте.",
@@ -26053,6 +26061,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     clearWord: "مسح",
     collapse: "طيّ",
     viewAllWord: "عرض الكل",
+    homeShowAll: "عرض الكل",
     searchGoogleOrUrl: "ابحث في Google أو أدخل عنوان URL",
     suspiciousDomainBanner:
       "يشبه هذا النطاق علامة تجارية معروفة دون أن يكون موقعها الرسمي. لا توقّع أي شيء.",
@@ -28564,6 +28573,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     clearWord: "साफ़ करें",
     collapse: "संक्षिप्त करें",
     viewAllWord: "सब देखें",
+    homeShowAll: "सभी दिखाएँ",
     searchGoogleOrUrl: "Google पर खोजें या URL दर्ज करें",
     suspiciousDomainBanner:
       "यह डोमेन किसी जानी-मानी ब्रांड जैसा दिखता है पर उसकी आधिकारिक साइट नहीं है। कुछ भी हस्ताक्षर न करें।",
@@ -31061,6 +31071,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     clearWord: "清除",
     collapse: "收起",
     viewAllWord: "查看全部",
+    homeShowAll: "显示全部",
     searchGoogleOrUrl: "在 Google 搜索或输入网址",
     suspiciousDomainBanner:
       "此域名与知名品牌相似但并非其官方网站。请勿签名。",
@@ -33538,6 +33549,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     clearWord: "消去",
     collapse: "折りたたむ",
     viewAllWord: "すべて表示",
+    homeShowAll: "すべて表示",
     searchGoogleOrUrl: "Googleで検索またはURLを入力",
     suspiciousDomainBanner:
       "このドメインは有名ブランドに似ていますが公式サイトではありません。何も署名しないでください。",
@@ -36040,6 +36052,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     clearWord: "지우기",
     collapse: "접기",
     viewAllWord: "모두 보기",
+    homeShowAll: "모두 보기",
     searchGoogleOrUrl: "Google 검색 또는 URL 입력",
     suspiciousDomainBanner:
       "이 도메인은 유명 브랜드와 비슷하지만 공식 사이트가 아닙니다. 아무것도 서명하지 마세요.",
