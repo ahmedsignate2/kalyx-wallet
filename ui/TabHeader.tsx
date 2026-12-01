@@ -18,8 +18,8 @@ import { useProfileDrawer } from './ProfileDrawer';
 export function HeadRound({ icon, label, onPress, dot, disabled }: { icon: IconName; label: string; onPress: () => void; dot?: string; disabled?: boolean }) {
   const { colors } = useTheme();
   return (
-    <KPressable onPress={onPress} disabled={disabled} haptic="light" accessibilityRole="button" accessibilityLabel={label} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }}>
-      <Icon name={icon} size={20} color={colors.text} />
+    <KPressable onPress={onPress} disabled={disabled} haptic="light" accessibilityRole="button" accessibilityLabel={label} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }}>
+      <Icon name={icon} size={24} color={colors.text} />
       {dot ? <View pointerEvents="none" style={{ position: 'absolute', top: 3, right: 3, width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: colors.bg, backgroundColor: dot }} /> : null}
     </KPressable>
   );
@@ -30,12 +30,12 @@ export function TabHeader({ title, right, back, subtitle }: { title: string; rig
   const { colors } = useTheme();
   const open = useProfileDrawer((s) => s.setOpen);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 }}>
       {back ? (
         <HeadRound icon="back" label={t('back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))} />
       ) : (
-        <KPressable onPress={() => { haptic.light(); open(true); }} accessibilityLabel={t('settings')} style={{ width: 42, height: 42, alignItems: 'center', justifyContent: 'center' }}>
-          <WalletAvatar size={42} />
+        <KPressable onPress={() => { haptic.light(); open(true); }} accessibilityLabel={t('settings')} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
+          <WalletAvatar size={48} />
         </KPressable>
       )}
       <View style={{ flex: 1, minWidth: 0 }}>

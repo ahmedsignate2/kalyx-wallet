@@ -114,8 +114,8 @@ const GAP = 14;
 function HeadButton({ icon, label, onPress, dot }: { icon: IconName; label: string; onPress: () => void; dot?: string }) {
   const { colors } = useTheme();
   return (
-    <KPressable onPress={onPress} haptic="light" accessibilityRole="button" accessibilityLabel={label} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name={icon} size={20} color={colors.text} />
+    <KPressable onPress={onPress} haptic="light" accessibilityRole="button" accessibilityLabel={label} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name={icon} size={24} color={colors.text} />
       {dot ? <View pointerEvents="none" style={{ position: 'absolute', top: 3, right: 3, width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: colors.bg, backgroundColor: dot }} /> : null}
     </KPressable>
   );
@@ -728,7 +728,7 @@ export default function Home() {
         <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(0)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           {/* L'avatar de l'utilisateur (celui de l'app) ouvre les réglages ; à côté, le wallet et le compte. */}
           <KPressable onPress={() => { haptic.light(); useProfileDrawer.getState().setOpen(true); }} accessibilityLabel={t("settings")} style={{ width: 42, height: 42, alignItems: 'center', justifyContent: 'center' }}>
-            <WalletAvatar size={42} />
+            <WalletAvatar size={48} />
           </KPressable>
           <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, fontSize: 30, lineHeight: 36, fontFamily: fontFamily.bold, letterSpacing: -0.6, color: colors.text }}>{t("navHome")}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

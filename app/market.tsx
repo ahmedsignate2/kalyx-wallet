@@ -21,6 +21,9 @@ const keyOf = (m: MarketCoin) => m.id;
  * comparaison d'identité suffit à savoir si son prix, sa variation ou sa
  * courbe ont bougé.
  */
+/** Badge « vérifié » bleu, comme Coinbase : seule couleur hors vert/rouge de l'écran. */
+const VERIFIED = '#3DB6F2';
+
 const CoinRow = memo(
   function CoinRow({ coin, fiat, first, last }: { coin: MarketCoin; fiat: string; first: boolean; last: boolean }) {
     // Ligne façon Coinbase Wallet (2026-12) : gros logo, symbole en gras, capitalisation, prix et ▲/▼.
@@ -41,20 +44,20 @@ const CoinRow = memo(
     const cap = coin.marketCap ? `${t('marketCapShort')} ${compactMoney(coin.marketCap)} ${fiatSymbol(fiat)}` : coin.name;
     return (
       <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={coin.name} style={{ height: 76, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-        <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-          <RemoteIcon uri={coin.image} label={coin.symbol} size={48} />
+        <View style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+          <RemoteIcon uri={coin.image} label={coin.symbol} size={54} />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-            <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 17, lineHeight: 22, fontFamily: fontFamily.bold, color: colors.text }}>{coin.symbol}</Text>
+            <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 18.5, lineHeight: 24, fontFamily: fontFamily.bold, color: colors.text }}>{coin.symbol}</Text>
             {/* Top 50 par capitalisation (CoinGecko) : badge de token référencé, comme Coinbase. */}
-            <Icon name="verified" size={16} color={colors.textSecondary} />
+            <Icon name="verified" size={20} color={VERIFIED} />
           </View>
-          <Text numberOfLines={1} style={{ fontSize: 14, lineHeight: 19, color: colors.textSecondary }}>{cap}</Text>
+          <Text numberOfLines={1} style={{ fontSize: 16.5, lineHeight: 22, color: colors.textSecondary }}>{cap}</Text>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
-          <Text numberOfLines={1} style={{ fontSize: 17, lineHeight: 22, fontFamily: fontFamily.bold, fontVariant: ['tabular-nums'], color: flash === 'up' ? colors.up : flash === 'down' ? colors.down : colors.text }}>{`${money(coin.price, coin.price >= 0.1 ? 2 : coin.price >= 0.001 ? 4 : 6)} ${fiatSymbol(fiat)}`}</Text>
-          <Text style={{ fontSize: 14, lineHeight: 19, fontFamily: fontFamily.bold, fontVariant: ['tabular-nums'], color: up ? colors.up : colors.down }}>{up ? '▲' : '▼'} {Math.abs(coin.change24h).toFixed(2).replace('.', decimalSeparator())} %</Text>
+          <Text numberOfLines={1} style={{ fontSize: 18.5, lineHeight: 24, fontFamily: fontFamily.bold, fontVariant: ['tabular-nums'], color: flash === 'up' ? colors.up : flash === 'down' ? colors.down : colors.text }}>{`${money(coin.price, coin.price >= 0.1 ? 2 : coin.price >= 0.001 ? 4 : 6)} ${fiatSymbol(fiat)}`}</Text>
+          <Text style={{ fontSize: 16.5, lineHeight: 22, fontFamily: fontFamily.bold, fontVariant: ['tabular-nums'], color: up ? colors.up : colors.down }}>{up ? '▲' : '▼'} {Math.abs(coin.change24h).toFixed(2).replace('.', decimalSeparator())} %</Text>
         </View>
       </Pressable>
     );
@@ -264,18 +267,19 @@ export default function Market() {
           ) : (
             <>
               {/* Onglets soulignés qui défilent (style A) : plus de libellés tronqués. */}
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 22 }} style={{ flexGrow: 0, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 24 }} style={{ flexGrow: 0, borderBottomWidth: 1, borderBottomColor: colors.border }}>
                 {tabs.map((it) => (
                   <Pressable key={it.key} onPress={() => setTab(it.key as typeof tab)} accessibilityRole="tab" accessibilityState={{ selected: tab === it.key }} style={{ paddingBottom: 10, borderBottomWidth: 2, borderBottomColor: tab === it.key ? colors.text : 'transparent', marginBottom: -1 }}>
-                    <Text style={{ fontSize: 18, fontFamily: fontFamily.bold, color: tab === it.key ? colors.text : colors.textSecondary }}>{it.label}</Text>
+                    <Text style={{ fontSize: 20, fontFamily: fontFamily.bold, color: tab === it.key ? colors.text : colors.textSecondary }}>{it.label}</Text>
                   </Pressable>
                 ))}
               </ScrollView>
               {/* Pastille de devise : la seule vraie option de filtre (pas de faux filtre réseau). */}
               <View style={{ flexDirection: 'row' }}>
-                <Pressable onPress={() => router.push('/settings')} accessibilityRole="button" accessibilityLabel={t('currency')} style={{ height: 34, borderRadius: 17, paddingHorizontal: 14, backgroundColor: colors.surface2, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Text style={{ fontSize: 14, fontFamily: fontFamily.bold, color: colors.text }}>{`${fiat.toUpperCase()} ${fiatSymbol(fiat)}`}</Text>
-                  <Icon name="caretDown" size={14} color={colors.text} />
+                <Pressable onPress={() => router.push('/settings')} accessibilityRole="button" accessibilityLabel={t('currency')} style={{ height: 44, borderRadius: 22, paddingHorizontal: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Icon name="currency" size={20} color={colors.textSecondary} />
+                  <Text style={{ fontSize: 16.5, fontFamily: fontFamily.bold, color: colors.text }}>{`${fiat.toUpperCase()} ${fiatSymbol(fiat)}`}</Text>
+                  <Icon name="caretUpDown" size={16} color={colors.text} />
                 </Pressable>
               </View>
               {tab === 'trending' ? <Text style={[typography.muted, { fontSize: 12 }]}>{t('marketTrendingNote')}</Text> : null}

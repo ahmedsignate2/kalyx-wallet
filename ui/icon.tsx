@@ -82,6 +82,7 @@ import { CreditCardIcon } from 'phosphor-react-native/src/icons/CreditCard';
 import { FlashlightIcon } from 'phosphor-react-native/src/icons/Flashlight';
 import { PenNibIcon } from 'phosphor-react-native/src/icons/PenNib';
 import { ArrowLeftIcon } from 'phosphor-react-native/src/icons/ArrowLeft';
+import { CaretUpDownIcon } from 'phosphor-react-native/src/icons/CaretUpDown';
 import { SealCheckIcon } from 'phosphor-react-native/src/icons/SealCheck';
 import { CaretDownIcon } from 'phosphor-react-native/src/icons/CaretDown';
 import { CheckIcon } from 'phosphor-react-native/src/icons/Check';
@@ -115,7 +116,7 @@ export type IconName =
   | 'language' | 'currency' | 'appearance' | 'notifications' | 'security'
   | 'pin' | 'phrase' | 'developer' | 'extensions' | 'support' | 'faq' | 'about'
   | 'reset' | 'walletconnect' | 'ledger' | 'trezor' | 'import' | 'create'
-  | 'yield' | 'swapVertical' | 'verified' | 'eye' | 'eyeOff' | 'chevron' | 'add' | 'history' | 'nft' | 'defi' | 'staking'
+  | 'yield' | 'swapVertical' | 'verified' | 'caretUpDown' | 'eye' | 'eyeOff' | 'chevron' | 'add' | 'history' | 'nft' | 'defi' | 'staking'
   | 'warning' | 'refresh' | 'gift' | 'copy' | 'star' | 'starFilled'
   | 'check' | 'info' | 'close' | 'more' | 'forward' | 'share' | 'scan' | 'flash' | 'flashOff' | 'sparkles'
   // Nouveaux (bible)
@@ -201,6 +202,7 @@ const MAP: Record<IconName, { icon: PhosphorIcon; weight?: IconWeight }> = {
   back: { icon: ArrowLeftIcon },
   caretDown: { icon: CaretDownIcon },
   verified: { icon: SealCheckIcon, weight: 'fill' },
+  caretUpDown: { icon: CaretUpDownIcon, weight: 'bold' },
   checkmark: { icon: CheckIcon },
   lock: { icon: LockIcon },
   alert: { icon: WarningCircleIcon },
