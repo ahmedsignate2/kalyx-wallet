@@ -59,7 +59,7 @@ const BAR_GAP = 4;
 /** Rebord de la matière de la barre autour du bouton central : la « bosse ». */
 const ORB_RING = 0;
 /** Disque de l'onglet actif. */
-const DOT = 38;
+const DOT = 46;
 
 const TABS: { key: MainTab; icon: IconName; label: (t: (k: Key) => string) => string }[] = [
   { key: 'home', icon: 'tabHome', label: (t) => t('navHome') },
@@ -92,14 +92,12 @@ function NavItem({ icon, label, on }: { icon: IconName; label: string; on: boole
     p.value = reduce ? (on ? 1 : 0) : withSpring(on ? 1 : 0, springs.snappy);
   }, [on, reduce, p]);
   const iconStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.08 * p.value }] }));
+  void label;
+  // Icônes seules (2026-12) : l'onglet actif se lit par son rond, comme les néobanques.
   return (
-    <View style={{ alignItems: 'center', gap: 2 }}>
-      <Reanimated.View style={[{ width: DOT, height: DOT, alignItems: 'center', justifyContent: 'center' }, iconStyle]}>
-        <Icon name={icon} size={22} color={on ? onInk : colors.textTertiary} />
-      </Reanimated.View>
-      {/* Barre de hauteur FIXE (NAV_H) : libellé plafonné à 1,2× sous Dynamic Type. */}
-      <Text variant="micro" numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ fontFamily: on ? fontFamily.bold : fontFamily.medium, letterSpacing: 0.1, color: on ? colors.text : colors.textTertiary }}>{label}</Text>
-    </View>
+    <Reanimated.View style={[{ width: DOT, height: DOT, alignItems: 'center', justifyContent: 'center' }, iconStyle]}>
+      <Icon name={icon} size={24} color={on ? onInk : colors.textSecondary} />
+    </Reanimated.View>
   );
 }
 
@@ -264,7 +262,7 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
             }}
           >
             {slot ? (
-              <Reanimated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: (NAV_H - DOT - 16) / 2 + 1, height: DOT, width: DOT, borderRadius: radii.full, backgroundColor: colors.surface3 }, pillStyle]} />
+              <Reanimated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: (NAV_H - DOT) / 2 - 1, height: DOT, width: DOT, borderRadius: radii.full, backgroundColor: colors.surface3 }, pillStyle]} />
             ) : null}
             {TABS.slice(0, 2).map((it) => (
               <TabButton key={it.key} it={it} active={active} t={t} onPress={() => navigation.navigate(it.key)} />

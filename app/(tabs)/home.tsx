@@ -712,19 +712,7 @@ export default function Home() {
 
         {/* ── LA CARTE DU SOLDE : libellé + œil, montant aligné à gauche, vague discrète en fond, courbe repliable ── */}
         <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(70)} style={[{ backgroundColor: colors.surface1, borderRadius: radii.xl, borderWidth: mode === 'dark' ? 1 : 0, borderColor: colors.border, overflow: 'hidden' }, { padding: space[5], gap: space[3] }]}>
-          <Svg pointerEvents="none" width="70%" height={120} viewBox="0 0 200 120" preserveAspectRatio="none" style={{ position: 'absolute', right: 0, bottom: 0 }}>
-            <Path d="M0 120 C60 118 90 80 130 60 S190 20 200 10 L200 120 Z" fill={colors.text} fillOpacity={mode === 'dark' ? 0.05 : 0.04} />
-          </Svg>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-            <KPressable onPress={toggleHidden} hitSlop={10} accessibilityRole="button" accessibilityLabel={hidden ? t("a11yHiddenBalance") : t("a11yVisibleBalance")}>
-              <Icon name={hidden ? 'eye' : 'eyeOff'} size={18} tone="muted" />
-            </KPressable>
-            <View style={{ flex: 1 }} />
-            <KPressable onPress={() => { haptic.selection(); setShowChart((v) => !v); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("noHistoryYet")} style={{ width: 32, height: 32, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center', backgroundColor: showChart ? colors.surface3 : 'transparent' }}>
-              <Icon name="trendUp" size={18} tone={showChart ? 'text' : 'muted'} />
-            </KPressable>
-          </View>
-        <Animated.View style={[{ gap: space[1], alignItems: 'center', marginTop: -space[3] }, bigBalanceStyle]}>
+        <Animated.View style={[{ gap: space[1], alignItems: 'center', paddingTop: space[2] }, bigBalanceStyle]}>
                     <KPressable onLongPress={toggleHidden} delayLongPress={350} accessibilityLabel={hidden ? t("a11yHiddenBalance") : t("a11yVisibleBalance")} style={{ alignSelf: 'stretch', alignItems: 'center' }}>
             {initialLoading ? (
               <Skeleton width={220} height={52} />
@@ -826,16 +814,11 @@ export default function Home() {
 
         {/* ── Tokens · NFT · Activité ── */}
         <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(260)} style={{ gap: space[3] }}>
-          {/* Titres de section en gros et gras (variante A) : l'actif en noir, les autres en gris ; « Tout afficher » à droite. */}
-          <View accessibilityRole="tablist" style={{ flexDirection: 'row', alignItems: 'baseline', gap: space[4] }}>
-            {([['tokens', t("tabTokens")], ['nft', t("tabNft")], ['activity', t("tabActivity")]] as const).map(([k, label]) => (
-              <KPressable key={k} onPress={() => { haptic.selection(); setTab(k); }} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} hitSlop={8}>
-                <Text variant="title2" style={{ fontFamily: fontFamily.bold, color: tab === k ? colors.text : colors.textTertiary }}>{label}</Text>
-              </KPressable>
-            ))}
-            <View style={{ flex: 1 }} />
-            <KPressable onPress={() => router.navigate('/activity')} hitSlop={8}>
-              <Text variant="caption" tone="secondary" style={{ fontFamily: fontFamily.semibold }}>{t("fullHistory")}</Text>
+          {/* Un seul titre de section, gros et gras ; à droite, l'autre vue (NFT ou Tokens). L'activité a son onglet. */}
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
+            <Text variant="title2" style={{ fontFamily: fontFamily.bold }}>{tab === 'nft' ? t("tabNft") : t("tabTokens")}</Text>
+            <KPressable onPress={() => { haptic.selection(); setTab(tab === 'nft' ? 'tokens' : 'nft'); }} hitSlop={8}>
+              <Text variant="caption" tone="secondary" style={{ fontFamily: fontFamily.semibold }}>{tab === 'nft' ? t("tabTokens") : t("tabNft")}</Text>
             </KPressable>
           </View>
 
@@ -876,7 +859,7 @@ export default function Home() {
               </>
             ) : (
               <>
-                <Card padded={false}>
+                <Card padded={false} style={{ shadowOpacity: 0, elevation: 0, borderTopColor: colors.border }}>
                   {/*
                     CASCADE À L'ARRIVÉE. `cascadeDelay` était défini dans
                     `ui/motion` et utilisé NULLE PART : les listes apparaissaient

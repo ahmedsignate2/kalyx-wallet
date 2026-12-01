@@ -44,7 +44,7 @@ export function ListRow({ left, title, subtitle, right, onPress, chevron, divide
         </View>
       ) : left}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text variant="body" numberOfLines={lines}>{title}</Text>
+        <Text variant="bodyStrong" numberOfLines={lines}>{title}</Text>
         {subtitle ? <Text variant="caption" tone="secondary" numberOfLines={lines}>{subtitle}</Text> : null}
       </View>
       {right ? <View style={{ flexShrink: 0, marginLeft: 4 }}>{right}</View> : null}
@@ -85,7 +85,7 @@ export function TokenRow({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
         {spark && spark.length > 1 && !hidden ? <Sparkline data={spark} color={spark[spark.length - 1] >= spark[0] ? colors.up : colors.down} width={56} height={26} /> : null}
         <View style={{ alignItems: 'flex-end' }}>
-          <Text variant="body" tabular numberOfLines={1}>{hidden ? '••••' : fiat ?? '—'}</Text>
+          <Text variant="bodyStrong" tabular numberOfLines={1}>{hidden ? '••••' : fiat ?? '—'}</Text>
           {showChange && !hidden ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <Icon name={up ? 'trendUp' : 'trendDown'} size={14} color={up ? colors.up : colors.down} />
