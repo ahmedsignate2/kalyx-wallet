@@ -48,7 +48,7 @@ import { useWallet } from '../../lib/walletStore';
 import { addressForChain } from '../../lib/accountAddress';
 import { accountDisplayName, walletDisplayName, walletPosition } from '../../lib/walletNames';
 import { WalletAvatar } from '../../ui/avatarArt';
-import { ProfileDrawer } from '../../ui/ProfileDrawer';
+import { useProfileDrawer } from '../../ui/ProfileDrawer';
 import Svg, { Path } from 'react-native-svg';
 import { useSettings, useT, useActivityT, fiatSymbol } from '../../lib/settingsStore';
 import { TestnetSection } from '../../ui/TestnetSection';
@@ -491,7 +491,6 @@ export default function Home() {
   /** Hauteur du paysage : jusqu'au milieu des tuiles d'action (mesuré). */
   const [heroH, setHeroH] = useState(0);
   const [showChart, setShowChart] = useState(false);
-  const [drawer, setDrawer] = useState(false);
   const wallets = useWallet((s) => s.wallets);
   const activeWalletId = useWallet((s) => s.activeWalletId);
   const activeWallet = wallets.find((w) => w.id === activeWalletId);
@@ -626,7 +625,6 @@ export default function Home() {
   return (
     <View style={{ flex: 1, alignSelf: 'stretch', backgroundColor: colors.bg }} onLayout={(e) => setLayoutW(e.nativeEvent.layout.width)}>
       <Stack.Screen options={{ headerShown: false }} />
-      <ProfileDrawer visible={drawer} onClose={() => setDrawer(false)} />
       {/*
         LE PAYSAGE, hors du ScrollView : il reste derrière, ses plans glissent
         chacun à sa vitesse (parallaxe), et la feuille de contenu monte dessus.
@@ -729,7 +727,7 @@ export default function Home() {
         {/* 2026-12, inspiré des néobanques : avatar à gauche, compte au centre, deux icônes à droite. */}
         <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(0)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           {/* L'avatar de l'utilisateur (celui de l'app) ouvre les réglages ; à côté, le wallet et le compte. */}
-          <KPressable onPress={() => { haptic.light(); setDrawer(true); }} accessibilityLabel={t("settings")} style={{ width: 42, height: 42, alignItems: 'center', justifyContent: 'center' }}>
+          <KPressable onPress={() => { haptic.light(); useProfileDrawer.getState().setOpen(true); }} accessibilityLabel={t("settings")} style={{ width: 42, height: 42, alignItems: 'center', justifyContent: 'center' }}>
             <WalletAvatar size={42} />
           </KPressable>
           <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, fontSize: 30, lineHeight: 36, fontFamily: fontFamily.bold, letterSpacing: -0.6, color: colors.text }}>{t("navHome")}</Text>

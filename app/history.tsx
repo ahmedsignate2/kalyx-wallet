@@ -24,6 +24,7 @@ import { Icon } from '../ui/icon';
 import { useTheme } from '../ui/theme';
 import { space, radius, SCREEN_MARGIN } from '../ui/tokens';
 import { useWallet } from '../lib/walletStore';
+import { TabHeader, HeadRound } from '../ui/TabHeader';
 import { useHistoryStore, useHistoryCache, useAnyHistoryFetched, cacheKey, type HistoryChain } from '../lib/historyStore';
 import { addressForChain } from '../lib/accountAddress';
 import { useContacts } from '../lib/contactsStore';
@@ -332,14 +333,8 @@ export default function History({ inTab = false }: { inTab?: boolean } = {}) {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Stack.Screen options={{ headerShown: false }} />
-      <ScreenOrbit top={insets.top + 56} />
-      <View style={{ paddingTop: insets.top, paddingHorizontal: SCREEN_MARGIN, height: insets.top + 56, flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-        {inTab ? null : <IconButton icon="back" label={t('back')} tone="glass" onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))} />}
-        <View style={{ flex: 1 }}>
-          <Text variant="title2">{t('activity')}</Text>
-          <Text variant="micro" tone="tertiary">{onlyChain ? (chainNameOf(onlyChain) ?? onlyChain) : t('filterAllNetworks')}</Text>
-        </View>
-        <IconButton icon="share" label={t('exportCsv')} tone="ghost" onPress={exportCsv} disabled={cached.length === 0} />
+      <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 16, paddingBottom: 6 }}>
+        <TabHeader title={t('activity')} back={!inTab} subtitle={onlyChain ? (chainNameOf(onlyChain) ?? onlyChain) : undefined} right={<HeadRound icon="share" label={t('exportCsv')} onPress={exportCsv} disabled={cached.length === 0} />} />
       </View>
 
       <SectionList

@@ -9,6 +9,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
+import { TabHeader, HeadRound } from '../ui/TabHeader';
 import { swapTokenTint, withAlpha } from '../lib/tokenColors';
 import { SnapSlider } from '../ui/SnapSlider';
 import { availableFrom, freshRaw } from '../lib/swapBalance';
@@ -718,7 +719,8 @@ function SwapInner() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      {fromTint || toTint ? (
+      {/* Style A (2026-12) : plus de dégradé aux couleurs des jetons derrière le swap. */}
+      {false && (fromTint || toTint) ? (
         <Animated.View key={`${fromTint}-${toTint}`} entering={FadeIn.duration(450)} pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
           <LinearGradient
             colors={[withAlpha(fromTint ?? colors.bg, mode === 'dark' ? 0.24 : 0.1), withAlpha(fromTint ?? colors.bg, 0), withAlpha(toTint ?? colors.bg, 0), withAlpha(toTint ?? colors.bg, mode === 'dark' ? 0.2 : 0.08)]}
@@ -729,15 +731,16 @@ function SwapInner() {
       ) : null}
       <Stack.Screen options={{ headerShown: false }} />
       <ScreenDunes />
-      <View style={{ paddingTop: insets.top, paddingHorizontal: SCREEN_MARGIN, height: insets.top + 48, flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-        <IconButton icon="back" label={t("back")} tone="glass" onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))} />
-        <Text variant="title2" style={{ flex: 1 }}>{isBridge ? t('bridgeAction') : t('swapAction')}</Text>
-        {quote && countdownActive && !stale ? <TickerCountdownRing ticker={countdown} total={QUOTE_TTL_S} /> : null}
-        {available && account ? (
-          <KPressable onPress={() => setAdvanced((v) => !v)} accessibilityLabel={fill(t('slippageChip'), { pct: slippagePct })} style={{ paddingHorizontal: 12, height: 34, justifyContent: 'center', borderRadius: radii.full, backgroundColor: advanced ? colors.surface2 : colors.surface1, borderWidth: 1, borderColor: colors.border }}>
-            <Text variant="caption" tone="secondary">{fill(t('slippageChip'), { pct: slippagePct })}</Text>
-          </KPressable>
-        ) : null}
+      {/* En-tête commun (style A) : retour, titre en 30, réglage du slippage dans un rond. */}
+      <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 16, paddingBottom: 6 }}>
+        <TabHeader
+          back
+          title={isBridge ? t('bridgeAction') : t('swapAction')}
+          right={<>
+            {quote && countdownActive && !stale ? <TickerCountdownRing ticker={countdown} total={QUOTE_TTL_S} /> : null}
+            {available && account ? <HeadRound icon="gear" label={fill(t('slippageChip'), { pct: slippagePct })} onPress={() => setAdvanced((v) => !v)} /> : null}
+          </>}
+        />
       </View>
 
       {!available || !account ? (

@@ -1,6 +1,8 @@
 import { memo, useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react';
-import { Text, RefreshControl } from 'react-native';
-import { Stack, router } from 'expo-router';
+import { Text, RefreshControl, ScrollView, Pressable } from 'react-native';
+import { fontFamily } from '../ui/tokens';
+import { Stack, router, usePathname } from 'expo-router';
+import { TabHeader } from '../ui/TabHeader';
 import { EmptyState, ScreenHeader, Avatar, RemoteIcon, Card, CardCell, Input, ListRow, MarketRow, ScreenList, SegmentedControl, SkeletonRow } from '../ui/kit';
 import { spacing, useTheme } from '../ui/theme';
 import { useSettings, useT, fiatSymbol } from '../lib/settingsStore';
@@ -43,6 +45,8 @@ const CoinRow = memo(
 );
 
 export default function Market() {
+  // Onglet Marchés (barre) : l'avatar ; écran poussé (/market) : la flèche de retour.
+  const isTab = usePathname() === '/markets';
   const { colors, typography } = useTheme();
   const t = useT();
   const { fiat } = useSettings(useShallow((s) => ({ fiat: s.fiat })));
@@ -187,7 +191,7 @@ export default function Market() {
       header={
         <>
           <Stack.Screen options={{ headerShown: false }} />
-          <ScreenHeader title={t('market')} fallback="/home" />
+          <TabHeader title={t('market')} back={router.canGoBack() && !isTab} />
           <Input icon="search" value={query} onChangeText={setQuery} placeholder={t('searchCrypto')} />
           {searchMode ? (
             <Card variant="glass">
@@ -219,7 +223,14 @@ export default function Market() {
             </Card>
           ) : (
             <>
-              <SegmentedControl items={tabs} value={tab} onChange={setTab} />
+              {/* Onglets soulignés qui défilent (style A) : plus de libellés tronqués. */}
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 22 }} style={{ flexGrow: 0, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+                {tabs.map((it) => (
+                  <Pressable key={it.key} onPress={() => setTab(it.key as typeof tab)} accessibilityRole="tab" accessibilityState={{ selected: tab === it.key }} style={{ paddingBottom: 10, borderBottomWidth: 2, borderBottomColor: tab === it.key ? colors.text : 'transparent', marginBottom: -1 }}>
+                    <Text style={{ fontSize: 15, fontFamily: fontFamily.bold, color: tab === it.key ? colors.text : colors.textSecondary }}>{it.label}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
               {tab === 'trending' ? <Text style={[typography.muted, { fontSize: 12 }]}>{t('marketTrendingNote')}</Text> : null}
               {favEmpty ? (
                 <Card variant="glass">

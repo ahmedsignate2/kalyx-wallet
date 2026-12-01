@@ -1,4 +1,5 @@
 import { Pressable as KPressable, Card, Screen, ListRow, SegmentedControl } from '../../ui/kit';
+import { TabHeader } from '../../ui/TabHeader';
 import { ConfirmUnlock } from '../../ui/ConfirmUnlock';
 import { useState } from 'react';
 import { View, Text, Alert, Platform } from 'react-native';
@@ -39,7 +40,7 @@ export default function Menu() {
   return (
     <Screen tabBarSpace>
       <Stack.Screen options={{ headerShown: false }} />
-      <Text style={typography.title}>{t('settings')}</Text>
+      <TabHeader title={t('settings')} back />
 
       {/* Profil : l'avatar dans son orbite, comme le halo de l'accueil. */}
       <Rise>

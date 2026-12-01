@@ -44,6 +44,7 @@ import { useTabBar } from '../../ui/tabs';
 import { Comet } from '../../ui/browser/Comet';
 import { createTicker, useTicker } from '../../lib/ticker';
 import { DappTile, DappLogo, siteName } from '../../ui/browser/DappTile';
+import { TabHeader } from '../../ui/TabHeader';
 import { useTheme } from '../../ui/theme';
 import { space, SCREEN_MARGIN, radius, radii, springs, fontSize } from '../../ui/tokens';
 import { Rise, TextTabs, ScreenDunes } from '../../ui/nova';
@@ -1087,11 +1088,7 @@ export default function Browser() {
     return (
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, padding: SCREEN_MARGIN, paddingTop: space[3], paddingBottom: space[10], gap: space[5] }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {/* En-tête : le titre, et la même orbite que l'accueil, en petit, en haut à droite. */}
-        <View style={{ height: 76, justifyContent: 'center' }}>
-          <View pointerEvents="none" style={{ position: 'absolute', right: 34, top: 38 }}>
-          </View>
-          <Rise><Text variant="title1">{t('navExplore')}</Text></Rise>
-        </View>
+        <TabHeader title={t('navExplore')} />
         {activeTab.incognito ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
             <Icon name="incognito" size={18} tone="muted" />

@@ -191,7 +191,10 @@ export const Landscape = memo(function Landscape({ width, height, phase, scrollY
  * le fond de l'écran. `bottom` : posées au pied de l'écran, sous l'action
  * principale. Immobiles : un décor, pas une animation.
  */
+const SCENE_OFF = true;
 export const SceneDunes = memo(function SceneDunes({ width, height, position = 'top', mode }: { width: number; height: number; position?: 'top' | 'bottom'; mode: 'light' | 'dark' }) {
+  // Style A (2026-12) : fond uni sur tous les écrans, plus de dunes de scène.
+  if (SCENE_OFF) return null;
   const p = SCENE_DUNES[mode];
   const bg = mode === 'dark' ? darkPalette.bg : lightPalette.bg;
   const top = position === 'top';

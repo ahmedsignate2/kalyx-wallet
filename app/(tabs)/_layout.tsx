@@ -15,6 +15,7 @@
 import { Tabs } from 'expo-router/tabs';
 import { Easing } from 'react-native';
 import { AppTabBar } from '../../ui/tabs';
+import { ProfileDrawerHost } from '../../ui/ProfileDrawer';
 import { useTheme } from '../../ui/theme';
 import { useReduceMotion } from '../../lib/reduceMotion';
 
@@ -22,6 +23,7 @@ export default function TabsLayout() {
   const { colors } = useTheme();
   const reduce = useReduceMotion();
   return (
+    <>
     <Tabs
       backBehavior="history"
       tabBar={(props) => <AppTabBar {...props} />}
@@ -43,5 +45,7 @@ export default function TabsLayout() {
       {/* Gagner : onglet du navigateur (gardé monté, les tuiles de l'accueil y mènent), hors de la barre. */}
       <Tabs.Screen name="earn" options={{ href: null }} />
     </Tabs>
+    <ProfileDrawerHost />
+    </>
   );
 }

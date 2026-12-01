@@ -20,6 +20,16 @@ import { SafeModal } from './kit/SafeModal';
 import { WalletAvatar } from './avatarArt';
 import { fontFamily } from './tokens';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { create } from 'zustand';
+
+/** Le tiroir est global : n'importe quel onglet l'ouvre depuis son avatar. */
+export const useProfileDrawer = create<{ open: boolean; setOpen: (o: boolean) => void }>((set) => ({ open: false, setOpen: (open) => set({ open }) }));
+
+export function ProfileDrawerHost() {
+  const open = useProfileDrawer((s) => s.open);
+  const setOpen = useProfileDrawer((s) => s.setOpen);
+  return <ProfileDrawer visible={open} onClose={() => setOpen(false)} />;
+}
 
 const short = (a?: string) => (a && a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a ?? '');
 
