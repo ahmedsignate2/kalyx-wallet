@@ -371,7 +371,7 @@ function ToolButton({ icon, label, active, onPress }: { icon: IconName; label: s
   return (
     <KPressable onPress={onPress} style={styles.tool}>
       <View style={[styles.toolCircle, { backgroundColor: active ? colors.primary : 'rgba(255,255,255,0.12)' }]}>
-        <Icon name={icon} size={22} color="#fff" />
+        <Icon name={icon} size={22} color={active ? colors.onPrimary : '#fff'} />
       </View>
       <Text style={{ color: '#fff', fontSize: fontSize.xs, marginTop: 4, opacity: 0.85 }}>{label}</Text>
     </KPressable>
@@ -405,7 +405,7 @@ function ResultSheet({ result, onAct, onRescan }: { result: QrResult; onAct: (r:
           </KPressable>
           {d.cta ? (
             <KPressable onPress={() => onAct(result)} style={[styles.btnPrimary, { backgroundColor: colors.primary }]}>
-              <Text style={{ color: '#fff', fontFamily: fonts.bold }}>{d.cta}</Text>
+              <Text style={{ color: colors.onPrimary, fontFamily: fonts.bold }}>{d.cta}</Text>
             </KPressable>
           ) : null}
         </View>

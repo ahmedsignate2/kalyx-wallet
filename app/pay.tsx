@@ -893,7 +893,8 @@ function PayScreenInner() {
 
         {/* ── Autres échecs : expirée, déjà réglée, service indisponible… ── */}
         {phase === 'error' && !noFunds ? (
-          <Card>
+          // Centré dans la page, sans carte (comme les états vides des autres écrans).
+          <View style={{ flex: 1, justifyContent: 'center', gap: space[3] }}>
             {/*
               LA RELANCE PLUTÔT QUE LE RETOUR. Quand la vérification est en cours
               d'examen, « Retour » oblige à rescanner le QR pour savoir où elle
@@ -910,7 +911,7 @@ function PayScreenInner() {
               <Text variant="micro" tone="tertiary" selectable numberOfLines={3} style={{ textAlign: 'center' }}>{detail}</Text>
             ) : null}
             <Button label={t('payCopyDiagnostic')} variant="ghost" size="md" dense onPress={copyDiagnostic} />
-          </Card>
+          </View>
         ) : null}
       </ScrollView>
 
