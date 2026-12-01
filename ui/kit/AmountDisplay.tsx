@@ -105,8 +105,10 @@ function Digit({
  * séparateurs (espace, virgule, point) sont rendus tels quels.
  */
 export function AmountDisplay({
-  value, variant = 'balance', suffix, prefix, direction = 'none', reveal,
+  value, variant = 'balance', suffix, prefix, direction = 'none', reveal, align = 'left',
 }: {
+  /** Alignement du montant dans la largeur disponible. */
+  align?: 'left' | 'center';
   value: string;
   variant?: TextVariant;
   /** « € », « ETH » */
@@ -148,7 +150,7 @@ export function AmountDisplay({
   let seen = 0;
   return (
     <View onLayout={(e) => setAvail(e.nativeEvent.layout.width)} style={{ alignSelf: 'stretch' }}>
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end' }} accessibilityLabel={`${prefix ?? ''}${value}${suffix ? ' ' + suffix : ''}`}>
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: align === 'center' ? 'center' : 'flex-start' }} accessibilityLabel={`${prefix ?? ''}${value}${suffix ? ' ' + suffix : ''}`}>
       {prefix ? <Text variant={variant}>{prefix}</Text> : null}
       {chars.map((c, i) => {
         if (/\d/.test(c)) {

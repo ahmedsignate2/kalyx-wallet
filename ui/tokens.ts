@@ -233,7 +233,8 @@ export const textSize = (k: FontSizeToken) => ({ fontSize: fontSize[k], lineHeig
  * l'échelle ci-dessus. Ce sont les variantes du `<Text>` du kit.
  */
 export const type = {
-  balance: { ...textSize('display'), fontFamily: fontWeight.semibold, letterSpacing: -1.5, fontVariant: tabularNums },
+  // Le solde : gros et dense, comme les néobanques (2026-12).
+  balance: { fontSize: 60, lineHeight: 66, fontFamily: fontWeight.semibold, letterSpacing: -2, fontVariant: tabularNums },
   display: { ...textSize('h1'), fontFamily: fontWeight.semibold, letterSpacing: -0.8, fontVariant: tabularNums },
   title1: { ...textSize('h2'), fontFamily: fontWeight.semibold, letterSpacing: -0.6 },
   heading: { ...textSize('h3'), fontFamily: fontWeight.semibold, letterSpacing: -0.6 },
