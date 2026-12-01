@@ -411,6 +411,7 @@ export {
 export { getAdapter, listChains, hasChain, nativeOfChain, chainNameOf, chainMetaOf, registerChain, unregisterChain } from './domain/chains/registry';
 export { chainIconUrl, embeddedChainLogo, embeddedTokenLogo, CHAIN_LOGO_PREFIX, TOKEN_LOGO_PREFIX } from './domain/chains/icons';
 export { PAY_LOGO_PATH } from './domain/ramp/buyLogos.generated';
+export { BRAND_PATH, BRAND_COLOR } from './domain/ramp/brandLogos';
 export { EvmChainAdapter, type RawTxRequest } from './domain/chains/EvmChainAdapter';
 export { computeFeeTiers, type FeeOptions, type FeeTier, type FeeSpeed } from './domain/chains/gas';
 export {

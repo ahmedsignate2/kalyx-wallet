@@ -12,7 +12,7 @@ import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from './theme';
 import { Icon, type IconName } from './icon';
-import { Text, Pressable as KPressable } from './kit';
+import { Text, LogoImage, Pressable as KPressable } from './kit';
 import { SafeModal } from './kit/SafeModal';
 import { fontFamily } from './tokens';
 import { haptic } from '../lib/haptics';
@@ -63,7 +63,7 @@ export function GlassPill({ icon, label, onPress, active }: { icon: IconName; la
   );
 }
 
-export type GlassOption<K extends string> = { key: K; label: string; icon?: IconName; hint?: string };
+export type GlassOption<K extends string> = { key: K; label: string; icon?: IconName; /** Logo distant ou embarqué (réseau, marque). */ logo?: string; hint?: string };
 
 export function GlassMenu<K extends string>({ visible, title, options, value, onSelect, onClose, footer }: { visible: boolean; title: string; options: GlassOption<K>[]; value: K; onSelect: (k: K) => void; onClose: () => void; footer?: ReactNode }) {
   const { colors, mode } = useTheme();
@@ -93,7 +93,7 @@ export function GlassMenu<K extends string>({ visible, title, options, value, on
                 accessibilityLabel={o.label}
                 style={{ height: 52, borderRadius: 22, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: on ? (mode === 'dark' ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.05)') : 'transparent' }}
               >
-                {o.icon ? <Icon name={o.icon} size={20} color={colors.text} /> : null}
+                {o.logo ? <LogoImage uri={o.logo} size={30} /> : o.icon ? <Icon name={o.icon} size={20} color={colors.text} /> : null}
                 <Text numberOfLines={1} style={{ flex: 1, fontSize: 16.5, fontFamily: on ? fontFamily.bold : fontFamily.medium, color: colors.text }}>{o.label}</Text>
                 {o.hint ? <Text style={{ fontSize: 14, color: colors.textSecondary }}>{o.hint}</Text> : null}
                 {on ? <Icon name="check" size={20} color={colors.text} /> : null}

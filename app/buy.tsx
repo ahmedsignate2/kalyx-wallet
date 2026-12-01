@@ -18,12 +18,12 @@
  */
 import { withWatchOnlyGate } from '../ui/WatchOnlyGate';
 import { useEffect, useMemo, useState } from 'react';
-import { View, ScrollView, Linking, ActivityIndicator } from 'react-native';
+import { View, Linking, ActivityIndicator, Platform, ScrollView } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withSpring, withTiming, cancelAnimation } from 'react-native-reanimated';
-import Svg, { Circle } from 'react-native-svg';
+import Svg, { Circle, SvgXml } from 'react-native-svg';
 import * as Clipboard from 'expo-clipboard';
 import { Text, Button, Sheet, TokenIcon, AmountKeypad, Input, Pressable as KPressable } from '../ui/kit';
 import { createStripeSession, isStripeSessionId, stripeOrMoonpayTx, stripeSession, StripeRampError } from '../lib/stripeOnramp';
@@ -32,6 +32,7 @@ import { useFallbackLogo, nativeCoinLogo } from '../ui/kit/useFallbackLogo';
 import { useTheme } from '../ui/theme';
 import { Icon, type IconName } from '../ui/icon';
 import { HeadRound } from '../ui/TabHeader';
+import { GlassMenu, GlassSkin, useGlass } from '../ui/Glass';
 import { space, SCREEN_MARGIN, fontFamily } from '../ui/tokens';
 import { useT, useSettings, fiatSymbol } from '../lib/settingsStore';
 import { fill } from '../lib/i18n';
@@ -54,6 +55,9 @@ import {
   isStablecoin,
   buyProgress,
   getPrices,
+  PAY_LOGO_PATH,
+  BRAND_PATH,
+  BRAND_COLOR,
   type BuyAsset,
   type BuyStepState,
 } from '../src';
@@ -80,6 +84,13 @@ const VERIFIED = '#3DB6F2';
 
 /** Montants rapides. */
 const QUICK = [50, 100, 250];
+/**
+ * Moyens de paiement acceptés par la page Stripe. Le choix ici sert à
+ * l'annoncer ; il se confirme sur la page Stripe (la session ne le fixe pas).
+ */
+type PayMethod = 'card' | 'applepay' | 'googlepay' | 'bank';
+const PAY_METHODS: PayMethod[] = Platform.OS === 'ios' ? ['applepay', 'card', 'bank'] : Platform.OS === 'android' ? ['googlepay', 'card', 'bank'] : ['card', 'bank'];
+
 /** Plafond du relais (une seule session). */
 const MAX_AMOUNT = 100_000;
 
@@ -96,6 +107,8 @@ function BuyScreenInner() {
   const [fiatCode, setFiatCode] = useState<'eur' | 'usd'>(fiatPref === 'usd' ? 'usd' : 'eur');
   const fiatSym = fiatSymbol(fiatCode);
   const money = (v: number) => `${formatFiat(v)} ${fiatSym}`;
+  const methodName = (m: PayMethod) => (m === 'card' ? t('pmCard') : m === 'applepay' ? t('pmApplePay') : m === 'googlepay' ? t('pmGooglePay') : fiatCode === 'eur' ? t('pmSepa') : t('pmBankTransfer'));
+  const methodSub = (m: PayMethod) => (m === 'card' ? t('pmCardSub') : m === 'bank' ? t('pmTransferSub') : t('buyInstant'));
 
   /** Seulement les couples pour lesquels CE compte a une adresse. */
   const assets = useMemo(
@@ -110,6 +123,8 @@ function BuyScreenInner() {
   const [asset, setAsset] = useState<(typeof STRIPE_ASSETS)[number] | null>(null);
   const [pickOpen, setPickOpen] = useState(false);
   const [methodOpen, setMethodOpen] = useState(false);
+  const [method, setMethod] = useState<PayMethod>(PAY_METHODS[0]);
+  const [netMenu, setNetMenu] = useState(false);
   const [search, setSearch] = useState('');
   const [netFilter, setNetFilter] = useState<string | null>(null);
   /** Prix et variation 24 h de chaque crypto proposée (feuille de choix). */
@@ -356,9 +371,9 @@ function BuyScreenInner() {
           {/* Le moyen de paiement (comme Coinbase « Debit Card »), avec les montants rapides. */}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 14, borderRadius: 28, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
             <KPressable noScale onPress={() => setMethodOpen(true)} accessibilityRole="button" accessibilityLabel={t('buyWith')} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <StripeLogo size={40} />
+              <MethodLogo method={method} fiat={fiatCode} />
               <View style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 16, fontFamily: fontFamily.bold, color: colors.text }}>{t('buyCardBank')}</Text>
+                <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 16, fontFamily: fontFamily.bold, color: colors.text }}>{methodName(method)}</Text>
                 <Icon name="chevron" size={14} color={colors.textSecondary} />
               </View>
             </KPressable>
@@ -545,21 +560,10 @@ function BuyScreenInner() {
           <Text style={{ flex: 1, fontSize: 24, lineHeight: 30, fontFamily: fontFamily.bold, color: colors.text }}>{t('buy')}</Text>
           <HeadRound icon="close" label={t('close')} onPress={() => setPickOpen(false)} />
         </View>
-        <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
           <View style={{ flex: 1 }}><Input icon="search" placeholder={t('searchCrypto')} value={search} onChangeText={setSearch} autoCapitalize="none" /></View>
+          <NetworkDropdown chainIds={[...new Set(assets.map((a) => a.chainId))]} selected={netFilter} onPress={() => setNetMenu(true)} label={netFilter ? chainNameOf(netFilter) ?? netFilter : t('sendAllNetworks')} />
         </View>
-        {/* Filtre réseau : pastilles avec logo (seulement les réseaux proposés). */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {[null, ...new Set(assets.map((a) => a.chainId))].map((id) => {
-            const on = netFilter === id;
-            return (
-              <KPressable key={id ?? 'all'} onPress={() => setNetFilter(id)} haptic="light" accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={id ? chainNameOf(id) ?? id : t('sendAllNetworks')} style={{ height: 40, paddingLeft: id ? 5 : 14, paddingRight: 14, borderRadius: 20, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: on ? colors.text : colors.surface2 }}>
-                {id ? <TokenIcon symbol="" logo={chainIconUrl(id)} size={30} /> : null}
-                <Text style={{ fontSize: 14.5, fontFamily: fontFamily.bold, color: on ? colors.bg : colors.text }}>{id ? chainNameOf(id) ?? id : t('sendAllNetworks')}</Text>
-              </KPressable>
-            );
-          })}
-        </ScrollView>
         <View>
           {assets
             .filter((a) => (!netFilter || a.chainId === netFilter) && (!search.trim() || `${a.symbol} ${a.name} ${chainNameOf(a.chainId) ?? ''}`.toLowerCase().includes(search.trim().toLowerCase())))
@@ -598,6 +602,16 @@ function BuyScreenInner() {
         </View>
       </Sheet>
 
+      {/* Menu déroulant des réseaux (liquid glass). */}
+      <GlassMenu
+        visible={netMenu}
+        title={t('network')}
+        options={[{ key: 'all', label: t('sendAllNetworks'), icon: 'networks' as const }, ...[...new Set(assets.map((a) => a.chainId))].map((id) => ({ key: id, label: chainNameOf(id) ?? id, logo: chainIconUrl(id) ?? undefined }))]}
+        value={netFilter ?? 'all'}
+        onSelect={(k) => setNetFilter(k === 'all' ? null : k)}
+        onClose={() => setNetMenu(false)}
+      />
+
       {/* Acheter avec : Stripe (carte, banque, Link), ou recevoir depuis un autre wallet. */}
       <Sheet visible={methodOpen} onClose={() => setMethodOpen(false)}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.border }}>
@@ -605,22 +619,28 @@ function BuyScreenInner() {
           <HeadRound icon="close" label={t('close')} onPress={() => setMethodOpen(false)} />
         </View>
         <View>
-          <KPressable noScale onPress={() => setMethodOpen(false)} accessibilityRole="radio" accessibilityState={{ selected: true }} accessibilityLabel={t('buyCardBank')} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72 }}>
-            <View style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}><Icon name="card" size={26} color={colors.text} /></View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={{ fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{t('buyCardBank')}</Text>
-              <Text numberOfLines={1} style={{ fontSize: 14, color: colors.textSecondary }}>{t('buyByStripe')}</Text>
-            </View>
-            <Icon name="check" size={22} color={colors.text} />
-          </KPressable>
+          {PAY_METHODS.map((m) => (
+            <KPressable key={m} noScale onPress={() => { setMethod(m); setMethodOpen(false); }} accessibilityRole="radio" accessibilityState={{ selected: method === m }} accessibilityLabel={methodName(m)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72 }}>
+              <MethodLogo method={m} fiat={fiatCode} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{methodName(m)}</Text>
+                <Text numberOfLines={1} style={{ fontSize: 14, color: colors.textSecondary }}>{`${methodSub(m)} · ${t('buyByStripe')}`}</Text>
+              </View>
+              {method === m ? <Icon name="check" size={22} color={colors.text} /> : null}
+            </KPressable>
+          ))}
           <KPressable noScale onPress={() => { setMethodOpen(false); router.push('/receive'); }} accessibilityRole="button" accessibilityLabel={t('buyFromWallet')} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72 }}>
-            <View style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}><Icon name="receive" size={26} color={colors.text} /></View>
+            <View style={{ width: 48, height: 34, borderRadius: 8, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}><Icon name="receive" size={20} color={colors.text} /></View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={{ fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{t('buyFromWallet')}</Text>
               <Text numberOfLines={1} style={{ fontSize: 14, color: colors.textSecondary }}>{t('buyFromWalletSub')}</Text>
             </View>
             <Icon name="chevron" size={16} color={colors.textSecondary} />
           </KPressable>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+          <StripeLogo size={22} />
+          <Text style={{ fontSize: 13.5, color: colors.textSecondary }}>{t('buyMethodNote')}</Text>
         </View>
         <Text style={{ fontSize: 13.5, lineHeight: 19, color: colors.textSecondary, textAlign: 'center' }}>{t('buyStripeNote')}</Text>
       </Sheet>
@@ -666,12 +686,54 @@ function AssetIcon({ asset, size = 40, badge = true }: { asset: BuyAsset; size?:
   return <TokenIcon symbol={asset.symbol} logo={logo} seed={asset.contract ?? asset.code} size={size} badge={badge && !home ? chainIconUrl(asset.chainId) : null} />;
 }
 
-/** Logo Stripe : le « S » blanc sur le violet de la marque (dessiné ici, aucune image distante). */
+/** Logo Stripe officiel (tracé Simple Icons) : le « S » blanc sur le violet de la marque. */
 function StripeLogo({ size = 36 }: { size?: number }) {
   return (
-    <View style={{ width: size, height: size, borderRadius: size * 0.28, backgroundColor: '#635BFF', alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ color: '#FFFFFF', fontFamily: fontFamily.bold, fontSize: size * 0.55, lineHeight: size * 0.7 }}>S</Text>
+    <View style={{ width: size, height: size, borderRadius: size * 0.26, backgroundColor: BRAND_COLOR.stripe, alignItems: 'center', justifyContent: 'center' }}>
+      <SvgXml xml={`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#FFFFFF" d="${BRAND_PATH.stripe}"/></svg>`} width={size * 0.58} height={size * 0.58} />
     </View>
+  );
+}
+
+/** Logos officiels des moyens de paiement, dans un cadre de carte (comme sur les terminaux). */
+function MethodLogo({ method, fiat }: { method: PayMethod; fiat: 'eur' | 'usd' }) {
+  const { colors, mode } = useTheme();
+  const ink = mode === 'dark' ? '#FFFFFF' : '#000000';
+  const glyph = (d: string, fill: string, w: number) => <SvgXml xml={`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="${fill}" d="${d}"/></svg>`} width={w} height={w} />;
+  const frame = (child: React.ReactNode) => (
+    <View style={{ width: 48, height: 34, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: mode === 'dark' ? colors.surface2 : '#FFFFFF', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 2 }}>
+      {child}
+    </View>
+  );
+  if (method === 'applepay') return frame(glyph(PAY_LOGO_PATH.applepay, ink, 34));
+  if (method === 'googlepay') return frame(glyph(PAY_LOGO_PATH.googlepay, ink, 34));
+  if (method === 'bank') return frame(fiat === 'eur' ? glyph(PAY_LOGO_PATH.sepa, mode === 'dark' ? '#8EA6FF' : '#2350A9', 32) : <Icon name="bank" size={20} color={colors.text} />);
+  return frame(
+    <>
+      {glyph(PAY_LOGO_PATH.visa, mode === 'dark' ? '#FFFFFF' : BRAND_COLOR.visa, 20)}
+      {/* Mastercard : ses deux disques et leur intersection, aux couleurs officielles. */}
+      <SvgXml xml={'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 20"><circle cx="11" cy="10" r="8" fill="#EB001B"/><circle cx="21" cy="10" r="8" fill="#F79E1B"/><path fill="#FF5F00" d="M16 3.75a8 8 0 0 1 0 12.5 8 8 0 0 1 0-12.5"/></svg>'} width={19} height={12} />
+    </>,
+  );
+}
+
+/** Bouton du filtre réseau, en verre : les logos des réseaux empilés (2 × 2), puis la flèche. */
+function NetworkDropdown({ chainIds, selected, onPress, label }: { chainIds: string[]; selected: string | null; onPress: () => void; label: string }) {
+  const { colors } = useTheme();
+  const g = useGlass();
+  const shown = selected ? [selected] : chainIds.slice(0, 4);
+  return (
+    <KPressable onPress={onPress} haptic="light" accessibilityRole="button" accessibilityLabel={label} style={{ height: 52, paddingLeft: 10, paddingRight: 12, borderRadius: 26, backgroundColor: g.fill, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <GlassSkin r={26} />
+      {shown.length === 1 ? (
+        <TokenIcon symbol="" logo={chainIconUrl(shown[0])} size={30} />
+      ) : (
+        <View style={{ width: 32, height: 32, flexDirection: 'row', flexWrap: 'wrap', gap: 2 }}>
+          {shown.map((id) => <TokenIcon key={id} symbol="" logo={chainIconUrl(id)} size={15} />)}
+        </View>
+      )}
+      <Icon name="caretDown" size={16} color={colors.text} />
+    </KPressable>
   );
 }
 
