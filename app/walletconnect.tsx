@@ -1,8 +1,11 @@
-import { ScreenHeader, Pressable as KPressable, Button, Card, Screen, Text as KText } from '../ui/kit';
-import { ActionDisc, NovaHero, Pulse, Rise, SectionLabel } from '../ui/nova';
+import { ScreenHeader, Pressable as KPressable, Button, Screen, Text as KText } from '../ui/kit';
+import { Pulse, Rise } from '../ui/nova';
+import { HeadRound } from '../ui/TabHeader';
+import { Icon } from '../ui/icon';
+import { fontFamily } from '../ui/tokens';
 import { DappLogo } from '../ui/browser/DappTile';
 import { useEffect, useState } from 'react';
-import { View, Text, TextInput } from 'react-native';
+import { View, Text, TextInput, Platform } from 'react-native';
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { fonts, spacing, useTheme, fontSize, radii } from '../ui/theme';
@@ -15,7 +18,7 @@ import { toast } from '../lib/toast';
 import { useT } from '../lib/settingsStore';
 
 export default function WalletConnectScreen() {
-  const { colors, typography } = useTheme();
+  const { colors } = useTheme();
   const t = useT();
   const SIG_LABEL: Record<SigKind, string> = { sign: t('sigMessage'), typedData: t('sigTypedData'), tx: t('sigTx') };
   const ago = (ts: number): string => {
@@ -95,118 +98,161 @@ export default function WalletConnectScreen() {
 
   const onPaste = async () => setUri(await Clipboard.getStringAsync());
 
-  return (
-    <Screen layout="form" scroll>
-      <ScreenHeader />
-      <NovaHero icon="walletconnect" title="WalletConnect" subtitle={t('wcIntro')} />
+  const nothing = sessions.length === 0 && tonSessions.length === 0 && connections.length === 0 && signatures.length === 0;
+  /** Titre de section (comme « Récents » d'Envoyer), avec ses actions à droite. */
+  const SectionHead = ({ title, right }: { title: string; right?: React.ReactNode }) => (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing(1) }}>
+      <Text style={{ fontSize: 15, fontFamily: fontFamily.bold, color: colors.textSecondary }}>{title}</Text>
+      {right ? <View style={{ flexDirection: 'row', gap: spacing(2) }}>{right}</View> : null}
+    </View>
+  );
+  const Empty = ({ label }: { label: string }) => <Text style={{ fontSize: 14.5, color: colors.textSecondary }}>{label}</Text>;
+  /** Groupe arrondi (comme les Réglages) : les lignes d'une même section. */
+  const Group = ({ children }: { children: React.ReactNode }) => (
+    <View style={{ borderRadius: 24, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14 }}>{children}</View>
+  );
 
-      {/* Les deux façons de se connecter, en disques : scanner d'abord, coller ensuite. */}
-      <View style={{ flexDirection: 'row', gap: spacing(1), marginVertical: spacing(1) }}>
-        <ActionDisc index={0} tone="primary" icon="scan" label={t('scanQr')} onPress={() => router.push('/scan')} />
-        <ActionDisc index={1} icon="copy" label={t('paste')} onPress={onPaste} />
-        <View style={{ flex: 2 }} />
+  return (
+    <Screen layout="form" scroll scene="none">
+      {/* En-tête commun (Envoyer, Recevoir, Swap, Acheter) : retour, titre centré, scanner à droite. */}
+      <View style={{ height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <HeadRound icon="back" label={t('back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))} />
+        <Text numberOfLines={1} style={{ position: 'absolute', left: 60, right: 60, textAlign: 'center', fontSize: 21, lineHeight: 28, fontFamily: fontFamily.bold, color: colors.text }}>WalletConnect</Text>
+        <HeadRound icon="scan" label={t('scanQr')} onPress={() => router.push('/scan')} />
       </View>
 
-      <Card padding="xl" gap="md">
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text style={typography.muted}>{t('wcLink')}</Text>
-        </View>
-        <TextInput value={uri} onChangeText={setUri} placeholder="wc:…" placeholderTextColor={colors.textSecondary} autoCapitalize="none" autoCorrect={false} style={{ color: colors.text, fontSize: fontSize.md, paddingVertical: spacing(1) }} />
-      </Card>
-      <Button label={busy ? t('connecting') : t('connect')} loading={busy || !ready} onPress={onConnect} />
-
-
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing(1) }}>
-          <SectionLabel>{t('wcSessions')}</SectionLabel>
-          <View style={{ flexDirection: 'row', gap: spacing(2) }}>
-            {sessions.length > 0 ? (
-              <Text onPress={() => void checkPresence()} accessibilityRole="button" style={{ color: colors.textSecondary, fontFamily: fonts.semibold, fontSize: fontSize.sm }}>{t('wcCheck')}</Text>
-            ) : null}
-            {sessions.length > 1 ? (
-              <Text onPress={() => disconnectAll()} accessibilityRole="button" style={{ color: colors.danger, fontFamily: fonts.semibold, fontSize: fontSize.sm }}>{t('disconnectAll')}</Text>
-            ) : null}
-          </View>
-        </View>
-        {sessions.length === 0 ? (
-          <KText variant="label">{t('noWcSessions')}</KText>
+      {/* Le lien, comme le champ « À » d'Envoyer : saisie libre et COLLER. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60, paddingLeft: 18, paddingRight: 8, borderRadius: 30, backgroundColor: colors.surface1, borderWidth: 1, borderColor: uri ? colors.text : colors.border }}>
+        <Icon name="walletconnect" size={22} color={colors.text} />
+        <TextInput value={uri} onChangeText={setUri} placeholder="wc:…" placeholderTextColor={colors.textTertiary} autoCapitalize="none" autoCorrect={false} accessibilityLabel={t('wcLink')} style={[{ flex: 1, minWidth: 0, color: colors.text, fontSize: 16, fontFamily: fontFamily.medium, paddingVertical: 12 }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null]} />
+        {uri ? (
+          <KPressable onPress={() => setUri('')} haptic="light" accessibilityRole="button" accessibilityLabel={t('close')} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="close" size={18} color={colors.text} />
+          </KPressable>
         ) : (
-          <>
-            {sessions.map((s) => (
+          <KPressable onPress={onPaste} haptic="light" accessibilityRole="button" accessibilityLabel={t('paste')} style={{ height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontSize: 14, fontFamily: fontFamily.bold, letterSpacing: 0.6, color: colors.text }}>{t('chipPaste').toUpperCase()}</Text>
+          </KPressable>
+        )}
+      </View>
+      {uri ? (
+        <Button label={busy ? t('connecting') : t('connect')} loading={busy || !ready} onPress={onConnect} />
+      ) : (
+        <>
+          {/* Scanner, en ligne avec son icône (comme Envoyer). */}
+          <KPressable noScale onPress={() => router.push('/scan')} accessibilityRole="button" accessibilityLabel={t('scanQr')} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64 }}>
+            <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="scan" size={22} color={colors.text} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{t('scanQr')}</Text>
+              <Text numberOfLines={2} style={{ fontSize: 14, color: colors.textSecondary }}>{t('wcIntro')}</Text>
+            </View>
+          </KPressable>
+        </>
+      )}
+
+      {nothing ? (
+        /* Rien de connecté : un seul état vide, centré dans l'espace libre (au lieu de trois sections vides). */
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingVertical: spacing(4) }}>
+          <View style={{ width: 88, height: 88, borderRadius: 44, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="walletconnect" size={38} color={colors.text} />
+          </View>
+          <Text style={{ fontSize: 20, fontFamily: fontFamily.bold, color: colors.text, textAlign: 'center' }}>{t('wcNothingTitle')}</Text>
+          <Text style={{ fontSize: 15, lineHeight: 22, color: colors.textSecondary, textAlign: 'center', maxWidth: 320 }}>{t('wcNothingBody')}</Text>
+        </View>
+      ) : (<>
+      <SectionHead
+        title={t('wcSessions')}
+        right={<>
+          {sessions.length > 0 ? <Text onPress={() => void checkPresence()} accessibilityRole="button" style={{ color: colors.text, fontFamily: fontFamily.semibold, fontSize: 14 }}>{t('wcCheck')}</Text> : null}
+          {sessions.length > 1 ? <Text onPress={() => disconnectAll()} accessibilityRole="button" style={{ color: colors.danger, fontFamily: fontFamily.semibold, fontSize: 14 }}>{t('disconnectAll')}</Text> : null}
+        </>}
+      />
+      {sessions.length === 0 ? (
+        <Empty label={t('noWcSessions')} />
+      ) : (
+        <>
+          <Group>
+            {sessions.map((s, i) => (
               <Rise key={s.topic}>
-                <WcSessionCard s={s} lastSeen={presence[s.topic]} checking={checking.includes(s.topic)} ago={ago} onDisconnect={() => void disconnect(s.topic)} />
+                <WcSessionRow s={s} first={i === 0} lastSeen={presence[s.topic]} checking={checking.includes(s.topic)} ago={ago} onDisconnect={() => void disconnect(s.topic)} />
               </Rise>
             ))}
-            <KText variant="label">{t('wcPresHow')}</KText>
-          </>
-        )}
+          </Group>
+          <Text style={{ fontSize: 13, lineHeight: 18, color: colors.textSecondary }}>{t('wcPresHow')}</Text>
+        </>
+      )}
 
-        {/* Apps TON connectées par TON Connect */}
-        <View style={{ marginTop: spacing(2) }}><SectionLabel>{t('tcConnectedApps')}</SectionLabel></View>
-        {tonSessions.length === 0 ? (
-          <KText variant="label">{t('tcNoApps')}</KText>
-        ) : (
-          tonSessions.map((s) => (
-            <Rise key={s.clientId}>
-            <Card padding="xl" gap="md" style={{ flexDirection: 'row', alignItems: 'center', gap: spacing(1.5) }}>
-              <SessionLogo url={s.manifest.url} />
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={typography.body} numberOfLines={1}>{s.manifest.name}</Text>
-                <KText variant="label">{s.manifest.url.replace(/^https:\/\//, '')}</KText>
-              </View>
-              <DangerPill label={t('tcDisconnect')} onPress={() => void disconnectTon(s.clientId)} />
-            </Card>
-            </Rise>
-          ))
-        )}
+      {/* Apps TON connectées par TON Connect */}
+      <SectionHead title={t('tcConnectedApps')} />
+      {tonSessions.length === 0 ? (
+        <Empty label={t('tcNoApps')} />
+      ) : (
+        <Group>
+          {tonSessions.map((s, i) => (
+            <Row key={s.clientId} first={i === 0} logo={<SessionLogo url={s.manifest.url} />} title={s.manifest.name} sub={s.manifest.url.replace(/^https:\/\//, '')} action={<DangerPill label={t('tcDisconnect')} onPress={() => void disconnectTon(s.clientId)} />} />
+          ))}
+        </Group>
+      )}
 
-        {/* dApps connectées via le navigateur intégré */}
-        <View style={{ marginTop: spacing(2) }}><SectionLabel>{t('browserDapps')}</SectionLabel></View>
-        {connections.length === 0 ? (
-          <KText variant="label">{t('noBrowserDapps')}</KText>
-        ) : (
-          connections.map((c) => (
-            <Rise key={c.host}>
-            <Card padding="xl" gap="md" style={{ flexDirection: 'row', alignItems: 'center', gap: spacing(1.5) }}>
-              <SessionLogo url={`https://${c.host}`} />
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={typography.body} numberOfLines={1}>{c.title || c.host}</Text>
-                <KText variant="label">{c.host} · {ago(c.at)}</KText>
-              </View>
-              <DangerPill label={t('forget')} onPress={() => removeConnection(c.host)} />
-            </Card>
-            </Rise>
-          ))
-        )}
+      {/* dApps connectées via le navigateur intégré */}
+      <SectionHead title={t('browserDapps')} />
+      {connections.length === 0 ? (
+        <Empty label={t('noBrowserDapps')} />
+      ) : (
+        <Group>
+          {connections.map((c, i) => (
+            <Row key={c.host} first={i === 0} logo={<SessionLogo url={`https://${c.host}`} />} title={c.title || c.host} sub={`${c.host} · ${ago(c.at)}`} action={<DangerPill label={t('forget')} onPress={() => removeConnection(c.host)} />} />
+          ))}
+        </Group>
+      )}
 
-        {/* Journal des signatures/transactions (navigateur) */}
-        {signatures.length > 0 ? (
-          <>
-            <View style={{ marginTop: spacing(2) }}><SectionLabel>{t('recentSignatures')}</SectionLabel></View>
-            <Card padding="xl" gap="md" style={{ gap: 0 }}>
-              {signatures.slice(0, 20).map((s, i) => (
-                <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: spacing(1), borderTopWidth: i > 0 ? 1 : 0, borderTopColor: colors.border }}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={typography.body} numberOfLines={1}>{SIG_LABEL[s.kind]}</Text>
-                    <KText variant="label">{s.host}</KText>
-                  </View>
-                  <Text style={{ color: colors.textSecondary, fontSize: fontSize.xs }}>{ago(s.at)}</Text>
+      {/* Journal des signatures/transactions (navigateur) */}
+      {signatures.length > 0 ? (
+        <>
+          <SectionHead title={t('recentSignatures')} />
+          <Group>
+            {signatures.slice(0, 20).map((s, i) => (
+              <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 60, borderTopWidth: i > 0 ? 1 : 0, borderTopColor: colors.border }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 15.5, fontFamily: fontFamily.semibold, color: colors.text }} numberOfLines={1}>{SIG_LABEL[s.kind]}</Text>
+                  <Text style={{ fontSize: 13.5, color: colors.textSecondary }} numberOfLines={1}>{s.host}</Text>
                 </View>
-              ))}
-            </Card>
-          </>
-        ) : null}
+                <Text style={{ color: colors.textSecondary, fontSize: 13 }}>{ago(s.at)}</Text>
+              </View>
+            ))}
+          </Group>
+        </>
+      ) : null}
+      </>)}
     </Screen>
   );
 }
 
+/** Ligne d'une connexion : logo, nom, détail, action à droite. */
+function Row({ logo, title, sub, action, first, status, statusColor }: { logo: React.ReactNode; title: string; sub: string; action: React.ReactNode; first?: boolean; status?: string; statusColor?: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 76, paddingVertical: 10, borderTopWidth: first ? 0 : 1, borderTopColor: colors.border }}>
+      {logo}
+      <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+        <Text style={{ fontSize: 16.5, fontFamily: fontFamily.bold, color: colors.text }} numberOfLines={1}>{title}</Text>
+        {status ? <Text numberOfLines={1} style={{ color: statusColor ?? colors.textSecondary, fontFamily: fontFamily.semibold, fontSize: 13.5 }}>{status}</Text> : null}
+        <Text style={{ fontSize: 13.5, color: colors.textSecondary }} numberOfLines={1}>{sub}</Text>
+      </View>
+      {action}
+    </View>
+  );
+}
 
 /**
  * Une connexion WalletConnect, avec son état RÉEL : le point vert ne s'allume
  * que si l'autre côté a répondu il y a peu ; sinon, la date de son dernier
  * signe de vie, et pour l'extension Kalyx silencieuse, ce que ça veut dire.
  */
-function WcSessionCard({ s, lastSeen, checking, ago, onDisconnect }: { s: WcSession; lastSeen?: number; checking: boolean; ago: (ts: number) => string; onDisconnect: () => void }) {
-  const { colors, typography } = useTheme();
+function WcSessionRow({ s, first, lastSeen, checking, ago, onDisconnect }: { s: WcSession; first?: boolean; lastSeen?: number; checking: boolean; ago: (ts: number) => string; onDisconnect: () => void }) {
+  const { colors } = useTheme();
   const t = useT();
   const ext = isKalyxExtensionSession(s);
   const webDash = isKalyxWebSession(s);
@@ -226,18 +272,10 @@ function WcSessionCard({ s, lastSeen, checking, ago, onDisconnect }: { s: WcSess
   const host = s.url.replace(/^https?:\/\//, '').replace(/\/$/, '');
   const tone = state === 'online' ? colors.up : state === 'recent' ? colors.warning : colors.textSecondary;
   return (
-    <Card padding="xl" gap="md" style={{ gap: spacing(1.25) }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing(1.5) }}>
-        <SessionLogo url={s.url} presence={state} />
-        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Text style={typography.body} numberOfLines={1}>{ext ? t('wcExtBadge') : webDash ? t('wcWebBadge') : s.name}</Text>
-          <Text numberOfLines={1} style={{ color: tone, fontFamily: fonts.semibold, fontSize: fontSize.sm }}>{status}</Text>
-          <KText variant="label" numberOfLines={1}>{[host, expires].filter(Boolean).join(' · ')}</KText>
-        </View>
-        <DangerPill label={t('disconnect')} onPress={onDisconnect} />
-      </View>
-      {ext && (state === 'silent' || state === 'unknown') && !checking ? <KText variant="label">{t('wcExtSilentHint')}</KText> : null}
-    </Card>
+    <View>
+      <Row first={first} logo={<SessionLogo url={s.url} presence={state} />} title={ext ? t('wcExtBadge') : webDash ? t('wcWebBadge') : s.name} status={status} statusColor={tone} sub={[host, expires].filter(Boolean).join(' · ')} action={<DangerPill label={t('disconnect')} onPress={onDisconnect} />} />
+      {ext && (state === 'silent' || state === 'unknown') && !checking ? <Text style={{ fontSize: 13, lineHeight: 18, color: colors.textSecondary, paddingBottom: 12 }}>{t('wcExtSilentHint')}</Text> : null}
+    </View>
   );
 }
 
@@ -247,8 +285,8 @@ function SessionLogo({ url, presence }: { url: string; presence?: Presence }) {
   let host = '';
   try { host = new URL(url).host; } catch { host = url.replace(/^https?:\/\//, '').split('/')[0]; }
   return (
-    <View style={{ width: 44, height: 44, borderRadius: radii.full, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
-      <DappLogo host={host} size={30} />
+    <View style={{ width: 52, height: 52, borderRadius: radii.full, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+      <DappLogo host={host} size={34} />
       <View style={{ position: 'absolute', right: -1, bottom: -1, padding: 2, borderRadius: radii.sm, backgroundColor: colors.surface1 }}>
         {!presence || presence === 'online' ? (
           <Pulse size={8} color={colors.up} />
