@@ -787,7 +787,7 @@ export default function Home() {
         <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(140)}>
           {/* Une seule rangée d'actions, compacte : carré arrondi + libellé dessous. Le swap reste au bouton central. */}
           <View style={{ flexDirection: 'row', gap: space[2] }}>
-            {([['buy', t("buy"), () => router.push('/buy')], ['receive', t("actionReceive"), () => router.push('/receive')], ['send', t("actionSend"), () => router.push('/send')], ['trendUp', t("actionEarn"), () => router.navigate('/earn')]] as const).map(([ic, label, go], i) => (
+            {([['buy', t("buy"), () => router.push('/buy')], ['receive', t("actionReceive"), () => router.push('/receive')], ['send', t("actionSend"), () => router.push('/send')], ['yield', t("actionEarn"), () => router.navigate('/earn')]] as const).map(([ic, label, go], i) => (
               <KPressable key={ic} onPress={go} haptic="light" pressScale={0.94} accessibilityRole="button" accessibilityLabel={label} style={{ flex: 1, height: 92, borderRadius: radii.xl, backgroundColor: i === 0 ? colors.primary : colors.surface1, borderWidth: mode === 'dark' && i !== 0 ? 1 : 0, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', gap: 8 }}>
                 <Icon name={ic} size={26} color={i === 0 ? colors.onPrimary : colors.text} weight="bold" />
                 <Text variant="caption" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontFamily: fontFamily.semibold, color: i === 0 ? colors.onPrimary : colors.text }}>{label}</Text>
