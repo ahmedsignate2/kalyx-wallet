@@ -37,7 +37,7 @@ import { FadeInUp } from '../../ui/FadeInUp';
 import { cascadeDelay } from '../../ui/motion';
 import { holdingLabel } from '../../lib/holdingLabel';
 import { holdingIcon } from '../../ui/kit/useFallbackLogo';
-import { LogoImage, Monogram, Text, IconButton, Divider, TokenRow, TokenIcon, AmountDisplay, Skeleton, EmptyState, ActivityRow, Pressable as KPressable, Card } from '../../ui/kit';
+import { LogoImage, Monogram, Button, Text, IconButton, Divider, TokenRow, TokenIcon, AmountDisplay, Skeleton, EmptyState, ActivityRow, Pressable as KPressable, Card } from '../../ui/kit';
 import { KalyxLogo } from '../../ui/KalyxLogo';
 import { ActionTile, Pills, TextTabs } from '../../ui/nova';
 import { TonNftSendSheet } from '../../ui/TonNftSendSheet';
@@ -449,6 +449,7 @@ export default function Home() {
   const statusBgStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [MORPH.from, MORPH.to], [0, 1], Extrapolation.CLAMP) }));
   /** Hauteur du paysage : jusqu'au milieu des tuiles d'action (mesuré). */
   const [heroH, setHeroH] = useState(0);
+  const [showChart, setShowChart] = useState(false);
   /** Le ciel suit le vrai soleil du jour, et change en direct (ui/sky). */
   const phase = useSkyPhase();
   const [focused, setFocused] = useState(true);
@@ -679,46 +680,31 @@ export default function Home() {
         <>
         <View style={{ gap: space[5], marginBottom: -space[2] }}>
         {/* ── En-tête, comme la maquette : la marque à gauche ; réseau, notifications, scanner et avatar à droite ── */}
+        {/* 2026-12, inspiré des néobanques : avatar à gauche, compte au centre, deux icônes à droite. */}
         <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(0)} style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-          {/* Refonte 2026-11 : le soleil, puis le compte en pastille (avatar + nom), comme le prototype. */}
-          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[2], minWidth: 0 }}>
-            <KalyxLogo size={24} />
-            <KPressable onPress={() => router.push('/accounts')} accessibilityLabel={`${greeting} · ${t("a11ySwitchAccount")}`} style={{ flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingLeft: 4, paddingRight: 10, borderRadius: radius.round, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
-              {/* Monogramme du compte (plus d'avatar emoji). */}
-              <Monogram size={26} label={accountDisplayName(stored, t).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('')} bg={colors.text} fg={colors.bg} />
-              <Text variant="caption" numberOfLines={1} style={{ flexShrink: 1, minWidth: 0, fontFamily: fontFamily.semibold }}>{accountDisplayName(stored, t)}</Text>
+          <KPressable onPress={() => router.navigate('/menu')} accessibilityLabel={t("settings")} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+            <Monogram size={40} label={accountDisplayName(stored, t).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('')} bg={colors.text} fg={colors.bg} />
+          </KPressable>
+          <View style={{ flex: 1, alignItems: 'center', minWidth: 0 }}>
+            <KPressable onPress={() => router.push('/accounts')} accessibilityLabel={`${greeting} · ${t("a11ySwitchAccount")}`} style={{ maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: space[4], borderRadius: radius.round, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
+              <Text variant="label" numberOfLines={1} style={{ flexShrink: 1, minWidth: 0, fontFamily: fontFamily.semibold }}>{accountDisplayName(stored, t)}</Text>
               <Icon name="caretDown" size={12} tone="muted" />
             </KPressable>
           </View>
-          {/* Réseau actif (Envoyer / Swap / dApps) : un tap ouvre le sélecteur. */}
-          <KPressable
-            onPress={() => router.push('/networks')}
-            accessibilityLabel={`${t('network')} : ${getAdapter(activeChain).config.name}`}
-            /*
-              LOGO SEUL, comme Phantom : le nom du réseau prenait 104 px et
-              réduisait le nom du compte à « Co… ». Le nom reste dans le libellé
-              (lecteur d'écran) et sur l'écran Réseaux.
-            */
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 34, paddingLeft: 7, paddingRight: 8, borderRadius: radius.round, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, flexShrink: 0 }}
-          >
-            {chainIconUrl(activeChain) ? <LogoImage uri={chainIconUrl(activeChain)!} size={20} /> : <Text variant="caption" numberOfLines={1}>{getAdapter(activeChain).config.name}</Text>}
-            <Icon name="caretDown" size={12} tone="muted" />
-          </KPressable>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: -space[2] }}>
             <View>
               <IconButton icon="bell" label={t("labelNotifications")} tone="ghost" onPress={() => router.push('/notifications')} />
-              {unread > 0 ? <View style={{ position: 'absolute', top: 11, right: 11, width: 8, height: 8, borderRadius: radii.full, borderWidth: 1.5, borderColor: 'rgba(30,28,42,0.6)', backgroundColor: colors.text }} /> : null}
+              {unread > 0 ? <View style={{ position: 'absolute', top: 11, right: 11, width: 8, height: 8, borderRadius: radii.full, backgroundColor: colors.text }} /> : null}
             </View>
-            {/* Scanner : seule porte d'entrée pour connecter une dApp ou la webapp par QR. */}
             <IconButton icon="scan" label={t("scanQr")} tone="ghost" onPress={() => router.push('/scan')} />
           </View>
         </Animated.View>
 
 
-        {/* ── Solde, posé sur le ciel ── */}
-        <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(70)} style={[{ gap: space[1] }, bigBalanceStyle]}>
-          <Text variant="small" tone="secondary">{t("homeTotalBalance")}</Text>
-          <KPressable onLongPress={toggleHidden} delayLongPress={350} accessibilityLabel={hidden ? t("a11yHiddenBalance") : t("a11yVisibleBalance")}>
+        {/* ── LA CARTE DU SOLDE : montant centré, réseau, deux grands boutons, courbe repliable ── */}
+        <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(70)} style={[{ backgroundColor: colors.surface1, borderRadius: radii.xl, borderWidth: mode === 'dark' ? 1 : 0, borderColor: colors.border, ...(mode === 'light' ? { shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 16, shadowOffset: { width: 0, height: 4 }, elevation: 2 } : {}) }, { padding: space[5], gap: space[4] }]}>
+        <Animated.View style={[{ gap: space[1], alignItems: 'center' }, bigBalanceStyle]}>
+                    <KPressable onLongPress={toggleHidden} delayLongPress={350} accessibilityLabel={hidden ? t("a11yHiddenBalance") : t("a11yVisibleBalance")}>
             {initialLoading ? (
               <Skeleton width={220} height={52} />
             ) : hidden ? (
@@ -729,12 +715,12 @@ export default function Home() {
             ) : scrub ? (
               <Text variant="balance" tabular numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.35}>{formatFiat(shownValue)} <Text variant="title2" tone="secondary">{sym}</Text></Text>
             ) : (
-              <Animated.View style={[{ transformOrigin: 'left center' }, balEnterStyle]}>
+              <Animated.View style={[{ transformOrigin: 'center' }, balEnterStyle]}>
                 <AmountDisplay value={formatFiat(pf.total)} suffix={sym} direction={rollDir} reveal={reveal} />
               </Animated.View>
             )}
           </KPressable>
-          <View style={{ height: 28, justifyContent: 'center', alignItems: 'flex-start', marginTop: space[1] }}>
+          <View style={{ height: 28, justifyContent: 'center', alignItems: 'center', marginTop: space[1] }}>
             {scrub ? (
               <Text variant="caption" tone="secondary">{fmtDate(scrub.t, period, locale)}</Text>
             ) : hidden || initialLoading ? null : pf.pnl24h != null ? (
@@ -751,8 +737,19 @@ export default function Home() {
           </View>
         </Animated.View>
 
-        {/* ── Graphique + périodes ── */}
-        <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(140)} style={{ gap: space[3] }}>
+          {/* Réseau actif, sous le montant (un tap ouvre le sélecteur). */}
+          <KPressable onPress={() => router.push('/networks')} accessibilityLabel={`${t('network')} : ${getAdapter(activeChain).config.name}`} style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, height: 28, paddingHorizontal: space[3], borderRadius: radius.round, backgroundColor: colors.surface2, marginTop: -space[2] }}>
+            {chainIconUrl(activeChain) ? <LogoImage uri={chainIconUrl(activeChain)!} size={16} /> : null}
+            <Text variant="small" tone="secondary" numberOfLines={1}>{getAdapter(activeChain).config.name}</Text>
+            <Icon name="caretDown" size={10} tone="muted" />
+          </KPressable>
+          <View style={{ flexDirection: 'row', gap: space[2] }}>
+            <Button label={t("actionReceive")} icon="receive" onPress={() => router.push('/receive')} style={{ flex: 1 }} />
+            <Button label={t("actionSend")} icon="send" variant="secondary" onPress={() => router.push('/send')} style={{ flex: 1 }} />
+          </View>
+          {/* La courbe se déplie au besoin : l'écran reste calme par défaut. */}
+          {showChart ? (
+            <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(200)} style={{ gap: space[3] }}>
           {points.length > 1 && !hidden ? (
             <InteractiveChart points={points} color={colors.text} width={chartWidth} height={72} onScrub={(p) => { if (p && scrub?.t !== p.t) haptic.selection(); setScrub(p); }} />
           ) : (
@@ -761,6 +758,11 @@ export default function Home() {
             </View>
           )}
           <Pills items={PERIODS.map((p) => ({ key: p, label: periodLabels[p] || p }))} value={period} onChange={setPeriod} />
+            </Animated.View>
+          ) : null}
+          <KPressable onPress={() => { haptic.selection(); setShowChart((v) => !v); }} accessibilityLabel={t("homeTotalBalance")} style={{ alignSelf: 'center', paddingHorizontal: space[4], marginVertical: -space[2] }}>
+            <View style={{ transform: [{ rotate: showChart ? '180deg' : '0deg' }] }}><Icon name="caretDown" size={18} tone="muted" /></View>
+          </KPressable>
         </Animated.View>
 
         </View>
@@ -772,15 +774,16 @@ export default function Home() {
         */}
         <View style={{ marginHorizontal: -SCREEN_MARGIN, minHeight: windowH }} onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.y + 46); setHeroH((cur) => (cur === h ? cur : h)); }}>
           {/* Refonte 2026-11 : plus de « feuille » à coins ronds ; le ciel se FOND dans le fond de l'app, sans ligne nette. */}
-          <View pointerEvents="none" style={{ position: 'absolute', top: 46, left: 0, right: 0, bottom: -(insets.bottom + 120), backgroundColor: colors.bg }} />
-          <View style={{ flexDirection: 'row', gap: space[2], paddingHorizontal: SCREEN_MARGIN }}>
-            <ActionTile index={0} tint="buy" icon="buy" label={t("buy")} onPress={() => router.push('/buy')} />
-            <ActionTile index={1} tint="send" icon="send" label={t("actionSend")} onPress={() => router.push('/send')} />
-            <ActionTile index={2} tint="receive" icon="receive" label={t("actionReceive")} onPress={() => router.push('/receive')} />
-            {/* Swap : porté par le bouton central de la barre (plus de doublon). */}
-            <ActionTile index={3} tint="earn" icon="staking" label={t("actionEarn")} onPress={() => router.navigate('/earn')} />
-          </View>
-          <View style={{ paddingHorizontal: SCREEN_MARGIN, paddingTop: space[6], gap: space[6] }}>
+          <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(150)} style={{ flexDirection: 'row', gap: space[2], paddingHorizontal: SCREEN_MARGIN }}>
+            {([['buy', t("buy"), () => router.push('/buy')], ['staking', t("actionEarn"), () => router.navigate('/earn')]] as const).map(([ic, label, go]) => (
+              <KPressable key={ic} onPress={go} haptic="light" accessibilityRole="button" accessibilityLabel={label} style={[{ backgroundColor: colors.surface1, borderRadius: radii.xl, borderWidth: mode === 'dark' ? 1 : 0, borderColor: colors.border, ...(mode === 'light' ? { shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 16, shadowOffset: { width: 0, height: 4 }, elevation: 2 } : {}) }, { flex: 1, height: 64, flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[4] }]}>
+                <View style={{ width: 36, height: 36, borderRadius: radii.md, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}><Icon name={ic} size={18} color={colors.text} /></View>
+                <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>{label}</Text>
+                <Icon name="chevron" size={14} tone="muted" />
+              </KPressable>
+            ))}
+          </Animated.View>
+          <View style={{ paddingHorizontal: SCREEN_MARGIN, paddingTop: space[5], gap: space[5] }}>
         {/* Sauvegarde sautée : bandeau permanent (§4.9) */}
         {!backupVerified && !watchOnly ? (
           <KPressable onPress={() => router.push('/reveal-phrase')} style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: 48, paddingHorizontal: space[3], paddingVertical: space[2], borderRadius: radii.lg, backgroundColor: mode === 'dark' ? 'rgba(255,181,71,0.11)' : 'rgba(143,90,8,0.08)' }}>

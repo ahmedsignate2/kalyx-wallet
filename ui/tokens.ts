@@ -26,8 +26,8 @@ import { Platform, type TextStyle } from 'react-native';
 export const dark = {
   // Refonte 2026-12 : NOIR ET BLANC. Aucune teinte décorative ; seules les couleurs de sens restent (gain, perte, alerte, danger).
   bg: '#000000',
-  surface1: '#0E0E0E',
-  surface2: '#171717',
+  surface1: '#131313',
+  surface2: '#1C1C1C',
   surface3: '#242424',
   border: 'rgba(255,255,255,0.10)',
   rim: 'rgba(255,255,255,0.14)',
@@ -52,8 +52,8 @@ export type Palette = { [K in keyof typeof dark]: string };
  * la lumière, une encre presque noire (bleu nuit) pour l'action principale.
  */
 export const light: Palette = {
-  bg: '#FFFFFF',
-  surface1: '#F5F5F5',
+  bg: '#F2F2F2',
+  surface1: '#FFFFFF',
   surface2: '#EDEDED',
   surface3: '#E0E0E0',
   border: 'rgba(0,0,0,0.09)',
