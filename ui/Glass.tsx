@@ -17,7 +17,7 @@ import { SafeModal } from './kit/SafeModal';
 import { fontFamily } from './tokens';
 import { haptic } from '../lib/haptics';
 
-function useGlass() {
+export function useGlass() {
   const { mode } = useTheme();
   const dark = mode === 'dark';
   return {
@@ -32,7 +32,7 @@ function useGlass() {
 }
 
 /** Matière verre : dégradé, liseré et reflet, derrière le contenu. */
-function GlassSkin({ r }: { r: number }) {
+export function GlassSkin({ r }: { r: number }) {
   const g = useGlass();
   return (
     <>

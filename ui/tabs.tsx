@@ -19,7 +19,7 @@
  * tuiles de l'accueil y mènent) mais n'a plus de place dans la barre.
  */
 import { useEffect, useEffectEvent, useState } from 'react';
-import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Platform, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -35,6 +35,7 @@ import { Icon, type IconName } from './icon';
 import { Pressable as KPressable, Text } from './kit';
 import Svg, { Circle } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
+import { GlassSkin, useGlass } from './Glass';
 
 const AnimatedCircle = Reanimated.createAnimatedComponent(Circle);
 /** Délai de l'appui long du bouton central : l'anneau de progression le remplit exactement. */
@@ -50,16 +51,19 @@ export const useTabBar = create<{ hidden: boolean; setHidden: (h: boolean) => vo
 
 /** Or de la marque (logo) : exporté pour les écrans qui le citent encore. */
 export const GOLD = BRAND_GOLD.light;
-const NAV_H = 60;
+/** 2026-12 : barre plus épaisse et moins large (« maigre et longue » avant), en verre. */
+const NAV_H = 72;
+/** Largeur maximale de la barre, centrée : elle ne court plus d'un bord à l'autre. */
+const BAR_MAX_W = 360;
 /** Diamètre du bouton central, et de combien il dépasse au-dessus de la barre. */
-const ORB = 50;
+const ORB = 58;
 /** Refonte 2026-11 : barre flottante en pilule, le bouton central est DANS la barre (plus de bosse). */
 const ORB_LIFT = 0;
-const BAR_GAP = 8;
+const BAR_GAP = 10;
 /** Rebord de la matière de la barre autour du bouton central : la « bosse ». */
 const ORB_RING = 0;
 /** Disque de l'onglet actif. */
-const DOT = 44;
+const DOT = 54;
 
 const TABS: { key: MainTab; icon: IconName; label: (t: (k: Key) => string) => string }[] = [
   { key: 'home', icon: 'tabHome', label: (t) => t('navHome') },
@@ -96,7 +100,7 @@ function NavItem({ icon, label, on }: { icon: IconName; label: string; on: boole
   // Icônes seules (2026-12) : l'onglet actif se lit par son rond, comme les néobanques.
   return (
     <Reanimated.View style={[{ width: DOT, height: DOT, alignItems: 'center', justifyContent: 'center' }, iconStyle]}>
-      <Icon name={icon} size={22} color={on ? onInk : colors.textSecondary} />
+      <Icon name={icon} size={26} color={on ? onInk : colors.textSecondary} />
     </Reanimated.View>
   );
 }
@@ -154,6 +158,9 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
   const dark = mode === 'dark';
   const padB = Math.max(insets.bottom, 8);
   const pillW = DOT;
+  const glass = useGlass();
+  const { width: screenW } = useWindowDimensions();
+  const sideM = Math.max(24, (screenW - BAR_MAX_W) / 2);
 
   const y = useSharedValue(hidden ? 1 : 0);
   useEffect(() => {
@@ -230,7 +237,7 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
 
       {/* Fondu sous la barre flottante : plus aucun texte ne dépasse dessous (refonte 2026-11). */}
       <Reanimated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, height: NAV_H + padB + BAR_GAP + 28 }, dockStyle]}>
-        <LinearGradient colors={[dark ? 'rgba(11,11,16,0)' : 'rgba(244,238,229,0)', colors.bg]} locations={[0, 0.55]} style={{ flex: 1 }} />
+        <LinearGradient colors={[dark ? 'rgba(0,0,0,0)' : 'rgba(255,255,255,0)', colors.bg]} locations={[0, 0.8]} style={{ flex: 1 }} />
       </Reanimated.View>
 
       {/*
@@ -238,7 +245,7 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
         s'arrêtait à la barre laissait le haut du bouton hors limites, donc mort
         au toucher sur Android.
       */}
-      <Reanimated.View pointerEvents={hidden ? 'none' : 'box-none'} style={[{ position: 'absolute', left: 12, right: 12, bottom: padB + BAR_GAP }, dockStyle]}>
+      <Reanimated.View pointerEvents={hidden ? 'none' : 'box-none'} style={[{ position: 'absolute', left: sideM, right: sideM, bottom: padB + BAR_GAP }, dockStyle]}>
         {/*
           Ombre et rognage sur DEUX vues : sur iOS, `overflow: 'hidden'` rogne
           aussi l'ombre de la vue qui le porte. L'externe porte l'ombre (iOS),
@@ -252,17 +259,17 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
             style={{
               height: NAV_H,
               borderRadius: radii.full,
-              backgroundColor: dark ? colors.surface1 : '#FFFFFF',
-              borderWidth: 1,
-              borderColor: dark ? colors.rim : colors.border,
+              // Verre : fond translucide (le contenu se devine dessous), reflet et liseré par GlassSkin.
+              backgroundColor: dark ? 'rgba(34,34,36,0.80)' : 'rgba(255,255,255,0.80)',
               flexDirection: 'row',
               alignItems: 'center',
               overflow: 'hidden',
               elevation: 14,
             }}
           >
+            <GlassSkin r={NAV_H / 2} />
             {slot ? (
-              <Reanimated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: (NAV_H - DOT) / 2 - 1, height: DOT, width: DOT, borderRadius: radii.full, backgroundColor: colors.surface3 }, pillStyle]} />
+              <Reanimated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: (NAV_H - DOT) / 2, height: DOT, width: DOT, borderRadius: radii.full, backgroundColor: dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)', borderWidth: 1, borderColor: glass.rim }, pillStyle]} />
             ) : null}
             {TABS.slice(0, 2).map((it) => (
               <TabButton key={it.key} it={it} active={active} t={t} onPress={() => navigation.navigate(it.key)} />
@@ -315,11 +322,11 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
                 </Svg>
                 <Reanimated.View style={orbIconStyle}>
                   <Reanimated.View style={swapIconStyle}>
-                    <Icon name="swapVertical" size={22} color={colors.onPrimary} />
+                    <Icon name="swapVertical" size={26} color={colors.onPrimary} />
                   </Reanimated.View>
                 </Reanimated.View>
                 <Reanimated.View pointerEvents="none" style={[{ position: 'absolute' }, closeStyle]}>
-                  <Icon name="close" size={24} color={colors.onPrimary} />
+                  <Icon name="close" size={26} color={colors.onPrimary} />
                 </Reanimated.View>
               </KPressable>
             </View>
