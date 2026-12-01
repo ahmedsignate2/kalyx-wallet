@@ -1,4 +1,4 @@
-import { Pressable as KPressable, Card, Screen, ListRow, SegmentedControl } from '../../ui/kit';
+import { Pressable as KPressable, Screen, SegmentedControl } from '../../ui/kit';
 import { TabHeader } from '../../ui/TabHeader';
 import { ConfirmUnlock } from '../../ui/ConfirmUnlock';
 import { useState } from 'react';
@@ -6,18 +6,38 @@ import { View, Text, Alert, Platform } from 'react-native';
 import { router, Stack } from 'expo-router';
 import Constants from 'expo-constants';
 import { WalletAvatar, AvatarPicker } from '../../ui/avatarArt';
-import { Icon, type IconName } from '../../ui/icon';
+import { Icon } from '../../ui/icon';
 import { useAiStore } from '../../lib/aiStore';
 import { spacing, useTheme } from '../../ui/theme';
 import { useSettings, useT } from '../../lib/settingsStore';
 import { useWallet } from '../../lib/walletStore';
-import { ActionDisc, IconDisc, Rise, SectionLabel } from '../../ui/nova';
+import { fontFamily } from '../../ui/tokens';
+import { walletDisplayName, walletPosition } from '../../lib/walletNames';
+import type React from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
-function Ico({ n, tone }: { n: IconName; tone?: 'gold' | 'danger' }) {
-  return <IconDisc name={n} tone={tone} />;
+/** Une carte de réglages : fond surface, bord fin, coins de 24. */
+function Group({ children, padded }: { children: React.ReactNode; padded?: boolean }) {
+  const { colors } = useTheme();
+  return <View style={{ backgroundColor: colors.surface1, borderRadius: 24, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 16, paddingVertical: padded ? 14 : 0 }}>{children}</View>;
 }
-const chev = <Icon name="chevron" size={18} tone="faint" />;
+
+/** Une ligne : titre en gras, sous-titre gris sur une ligne, valeur ou flèche à droite. Pas d'icône. */
+function Row({ title, subtitle, value, onPress, onLeftPress, left, divider, danger }: { title: string; subtitle?: string; value?: string; onPress?: () => void; onLeftPress?: () => void; left?: React.ReactNode; divider?: boolean; danger?: boolean }) {
+  const { colors } = useTheme();
+  const body = (
+    <View style={{ minHeight: 64, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: divider ? 1 : 0, borderTopColor: colors.border }}>
+      {left ? (onLeftPress ? <KPressable onPress={onLeftPress} hitSlop={6}>{left}</KPressable> : left) : null}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={{ fontSize: 16.5, lineHeight: 22, fontFamily: fontFamily.bold, color: danger ? colors.danger : colors.text }}>{title}</Text>
+        {subtitle ? <Text numberOfLines={1} style={{ fontSize: 14, lineHeight: 19, color: colors.textSecondary }}>{subtitle}</Text> : null}
+      </View>
+      {value ? <Text style={{ fontSize: 15.5, color: colors.textSecondary }}>{value}</Text> : null}
+      {onPress ? <Icon name="chevron" size={18} color={colors.textSecondary} /> : null}
+    </View>
+  );
+  return onPress ? <KPressable noScale onPress={onPress} accessibilityRole="button" accessibilityLabel={title}>{body}</KPressable> : body;
+}
 
 export default function Menu() {
   const { colors, typography } = useTheme();
@@ -26,6 +46,8 @@ export default function Menu() {
   const { profileName, uiMode, setUiMode } = useSettings(useShallow((s) => ({ profileName: s.profileName, uiMode: s.uiMode, setUiMode: s.setUiMode })));
   const reset = useWallet((s) => s.reset);
   const activeWalletId = useWallet((s) => s.activeWalletId);
+  const wallets = useWallet((s) => s.wallets);
+  const activeWallet = wallets.find((w) => w.id === activeWalletId);
   const [pickAvatar, setPickAvatar] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const expert = uiMode === 'expert';
@@ -42,48 +64,20 @@ export default function Menu() {
       <Stack.Screen options={{ headerShown: false }} />
       <TabHeader title={t('settings')} back />
 
-      {/* Profil : l'avatar dans son orbite, comme le halo de l'accueil. */}
-      <Rise>
-        <Card variant="glass">
-          {/*
-            Deux gestes CÔTE À CÔTE, jamais imbriqués : un bouton dans un bouton
-            n'est pas atteignable par un lecteur d'écran (et le web le refuse).
-            L'avatar change l'avatar ; le reste de la carte mène aux réglages.
-          */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing(2) }}>
-            <KPressable onPress={() => setPickAvatar(true)} hitSlop={6} accessibilityLabel={t('a11yChangeAvatar')} style={{ width: 60, height: 60, alignItems: 'center', justifyContent: 'center' }}>
-              <WalletAvatar size={56} />
-            </KPressable>
-            <KPressable onPress={() => router.push('/settings')} accessibilityRole="button" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing(2) }}>
-              <View style={{ flex: 1 }}>
-                <Text style={typography.bodyStrong}>{profileName || t('yourProfile')}</Text>
-                <Text style={typography.muted}>{t('profile')} · {t('settings')}</Text>
-              </View>
-              {chev}
-            </KPressable>
-          </View>
-        </Card>
-      </Rise>
-
-      {/* Raccourcis : les quatre destinations les plus fréquentes, en disques. */}
-      <View style={{ flexDirection: 'row', gap: spacing(1) }}>
-        <ActionDisc index={0} icon="wallets" label={t('menuSecWallets')} onPress={() => router.push('/wallets')} />
-        <ActionDisc index={1} icon="accounts" label={t('accounts')} onPress={() => router.push('/accounts')} />
-        <ActionDisc index={2} icon="networks" label={t('networks')} onPress={() => router.push('/networks')} />
-        <ActionDisc index={3} icon="walletconnect" label="WalletConnect" onPress={() => router.push('/walletconnect')} />
-      </View>
-
-      {/* Wallets */}
-      <SectionLabel>{t('menuSecWallets')}</SectionLabel>
-      <Card variant="glass" padded={false}>
-        <ListRow wrap left={<Ico n="wallets" />} title={t('myWallets')} subtitle={t('myWalletsSub')} right={chev} onPress={() => router.push('/wallets')} />
-        <ListRow wrap divider left={<Ico n="import" />} title={t('importWalletT')} right={chev} onPress={() => router.push('/import-wallet')} />
-        <ListRow wrap divider left={<Ico n="create" />} title={t('createWalletT')} right={chev} onPress={() => router.push('/create-wallet')} />
-      </Card>
+      {/*
+        Style Coinbase / A (2026-12) : pas d'icônes dans les listes, des groupes
+        courts dans des cartes, titre en gras + sous-titre gris + flèche.
+      */}
+      <Group>
+        <Row left={<WalletAvatar size={40} />} title={activeWallet ? walletDisplayName(activeWallet, walletPosition(wallets, activeWallet.id), t) : (profileName || t('yourProfile'))} subtitle={`${t('profile')} · ${t('settings')}`} onPress={() => router.push('/settings')} onLeftPress={() => setPickAvatar(true)} />
+        <Row divider title={t('myWallets')} subtitle={t('myWalletsSub')} onPress={() => router.push('/wallets')} />
+        <Row divider title={t('importWalletT')} onPress={() => router.push('/import-wallet')} />
+        <Row divider title={t('createWalletT')} onPress={() => router.push('/create-wallet')} />
+      </Group>
 
       {/* Mode d'interface (différenciateur Kalyx) */}
-      <Card variant="glass">
-        <Text style={typography.muted}>{t('uiMode')}</Text>
+      <Group padded>
+        <Text style={[typography.muted, { fontSize: 13 }]}>{t('uiMode')}</Text>
         <View style={{ marginTop: spacing(1) }}>
           <SegmentedControl
             value={uiMode}
@@ -94,75 +88,60 @@ export default function Menu() {
             ]}
           />
         </View>
-        <Text style={[typography.muted, { marginTop: spacing(1) }]}>
-          {expert ? t('expertModeHint') : t('beginnerModeHint')}
-        </Text>
-      </Card>
+        <Text style={[typography.muted, { marginTop: spacing(1), fontSize: 13 }]}>{expert ? t('expertModeHint') : t('beginnerModeHint')}</Text>
+      </Group>
 
-      {/* Compte & réseaux */}
-      <SectionLabel>{t('menuSecConnections')}</SectionLabel>
-      <Card variant="glass" padded={false}>
-        <ListRow wrap left={<Ico n="accounts" />} title={t('accounts')} right={chev} onPress={() => router.push('/accounts')} />
-        <ListRow wrap divider left={<Ico n="networks" />} title={t('networks')} right={chev} onPress={() => router.push('/networks')} />
-        <ListRow wrap divider left={<Ico n="buy" />} title={t('buyCrypto')} subtitle={t('buyMenuSub')} right={chev} onPress={() => router.push('/buy')} />
-        <ListRow wrap divider left={<Ico n="dapps" />} title={t('dappBrowser')} subtitle={t('dappBrowserSub')} right={chev} onPress={() => router.navigate('/browser')} />
-        <ListRow wrap divider left={<Ico n="security" />} title={t('connectedSitesTitle')} subtitle={t('connectedSitesSub')} right={chev} onPress={() => router.push('/connected-sites')} />
-        <ListRow wrap divider left={<Ico n="walletconnect" />} title="WalletConnect" subtitle={t('connectedApps')} right={chev} onPress={() => router.push('/walletconnect')} />
-        <ListRow wrap divider left={<Ico n="security" />} title={t('approvals')} subtitle={t('approvalsSub')} right={chev} onPress={() => router.push('/approvals')} />
-        <ListRow wrap divider left={<Ico n="contacts" />} title={t('contacts')} right={chev} onPress={() => router.push('/contacts')} />
-        <ListRow wrap divider left={<Ico n="history" />} title={t("activity")} subtitle={t("allTransactions")} right={chev} onPress={() => router.navigate('/activity')} />
-        <ListRow wrap divider left={<Ico n="profile" />} title={t('profileTitle')} subtitle={t('profileMenuSub')} right={chev} onPress={() => router.push('/profile')} />
-        {aiEnabled ? <ListRow wrap divider left={<Ico n="sparkles" />} title={t("assistant")} subtitle={t("assistantSubtitle")} right={chev} onPress={() => useAiStore.getState().openChat()} /> : null}
-      </Card>
+      <Group>
+        <Row title={t('accounts')} onPress={() => router.push('/accounts')} />
+        <Row divider title={t('networks')} onPress={() => router.push('/networks')} />
+        <Row divider title={t('contacts')} onPress={() => router.push('/contacts')} />
+        <Row divider title="WalletConnect" subtitle={t('connectedApps')} onPress={() => router.push('/walletconnect')} />
+        <Row divider title={t('connectedSitesTitle')} subtitle={t('connectedSitesSub')} onPress={() => router.push('/connected-sites')} />
+        <Row divider title={t('approvals')} subtitle={t('approvalsSub')} onPress={() => router.push('/approvals')} />
+        <Row divider title={t('profileTitle')} subtitle={t('profileMenuSub')} onPress={() => router.push('/profile')} />
+        {aiEnabled ? <Row divider title={t('assistant')} subtitle={t('assistantSubtitle')} onPress={() => useAiStore.getState().openChat()} /> : null}
+      </Group>
 
-      {/* Préférences */}
-      <SectionLabel>{t('menuSecPreferences')}</SectionLabel>
-      <Card variant="glass" padded={false}>
-        <ListRow wrap left={<Ico n="language" />} title={t('language')} right={chev} onPress={() => router.push('/language')} />
-        <ListRow wrap divider left={<Ico n="currency" />} title={t('currency')} right={chev} onPress={() => router.push('/settings')} />
-        <ListRow wrap divider left={<Ico n="appearance" />} title={t('appearance')} right={chev} onPress={() => router.push('/settings')} />
-        <ListRow wrap divider left={<Ico n="notifications" />} title={t('notifications')} right={chev} onPress={() => router.push('/notifications')} />
-      </Card>
+      <Group>
+        <Row title={t('language')} onPress={() => router.push('/language')} />
+        <Row divider title={t('currency')} onPress={() => router.push('/settings')} />
+        <Row divider title={t('appearance')} onPress={() => router.push('/settings')} />
+        <Row divider title={t('notifications')} onPress={() => router.push('/notifications')} />
+        <Row divider title={t('priceAlerts')} subtitle={t('priceAlertsSub')} onPress={() => router.push('/price-alerts')} />
+      </Group>
 
-      {/* Sécurité */}
-      <SectionLabel>{t('security')}</SectionLabel>
-      <Card variant="glass" padded={false}>
-        <ListRow wrap left={<Ico n="security" />} title={t('security')} subtitle={t("securityCenter")} right={chev} onPress={() => router.push('/security')} />
-        <ListRow wrap divider left={<Ico n="bell" />} title={t('priceAlerts')} subtitle={t('priceAlertsSub')} right={chev} onPress={() => router.push('/price-alerts')} />
-        <ListRow wrap divider left={<Ico n="pin" />} title={t('changePin')} right={chev} onPress={() => router.push('/change-pin')} />
-        <ListRow wrap divider left={<Ico n="phrase" />} title={t('revealPhrase')} right={chev} onPress={() => router.push('/reveal-phrase')} />
-        <ListRow wrap divider left={<Ico n="copy" />} title={t('revealPrivateKey')} right={chev} onPress={() => router.push('/reveal-private-key')} />
-        <ListRow wrap divider left={<Ico n="share" />} title={t('encBackup')} subtitle={t('encBackupSub')} right={chev} onPress={() => router.push('/cloud-backup')} />
-      </Card>
+      <Group>
+        <Row title={t('security')} subtitle={t('securityCenter')} onPress={() => router.push('/security')} />
+        <Row divider title={t('changePin')} onPress={() => router.push('/change-pin')} />
+        <Row divider title={t('revealPhrase')} onPress={() => router.push('/reveal-phrase')} />
+        <Row divider title={t('revealPrivateKey')} onPress={() => router.push('/reveal-private-key')} />
+        <Row divider title={t('encBackup')} subtitle={t('encBackupSub')} onPress={() => router.push('/cloud-backup')} />
+      </Group>
 
-      {/* Avancé (mode expert) */}
       {expert ? (
-        <Card variant="glass" padded={false}>
-          <ListRow wrap left={<Ico n="developer" />} title={t('developer')} subtitle={t('developerSub')} right={chev} onPress={() => router.push('/developer')} />
-          <ListRow wrap divider left={<Ico n="extensions" />} title={t('extensions')} subtitle={t('extensionsSub')} right={chev} onPress={() => router.push('/extensions')} />
-        </Card>
+        <Group>
+          <Row title={t('developer')} subtitle={t('developerSub')} onPress={() => router.push('/developer')} />
+          <Row divider title={t('extensions')} subtitle={t('extensionsSub')} onPress={() => router.push('/extensions')} />
+        </Group>
       ) : null}
 
-      {/* Inviter des amis + soutenir + suggestions */}
-      <SectionLabel>{t('menuSecCommunity')}</SectionLabel>
-      <Card variant="glass" padded={false}>
-        <ListRow wrap left={<Ico n="gift" tone="gold" />} title={t('inviteFriends')} subtitle={t('inviteFriendsSub')} right={chev} onPress={() => router.push('/invite')} />
+      <Group>
+        <Row title={t('inviteFriends')} subtitle={t('inviteFriendsSub')} onPress={() => router.push('/invite')} />
         {/* Dons : absents sur iOS (App Store 3.1.1, pourboires hors achat intégré refusés) — cf. app/support.tsx. */}
-        {Platform.OS !== 'ios' ? (
-          <ListRow wrap divider left={<Ico n="star" />} title={t('supportUs')} subtitle={t('supportUsSub')} right={chev} onPress={() => router.push('/support')} />
-        ) : null}
-        <ListRow wrap divider left={<Ico n="bulb" />} title={t('suggestFeature')} subtitle={t('suggestFeatureSub')} right={chev} onPress={() => router.push('/feature-request')} />
-      </Card>
+        {Platform.OS !== 'ios' ? <Row divider title={t('supportUs')} subtitle={t('supportUsSub')} onPress={() => router.push('/support')} /> : null}
+        <Row divider title={t('suggestFeature')} subtitle={t('suggestFeatureSub')} onPress={() => router.push('/feature-request')} />
+      </Group>
 
-      {/* Aide */}
-      <SectionLabel>{t('menuSecHelp')}</SectionLabel>
-      <Card variant="glass" padded={false}>
-        <ListRow wrap left={<Ico n="faq" />} title={t('faq')} right={chev} onPress={() => router.push('/faq')} />
-        <ListRow wrap divider left={<Ico n="support" />} title={t('supportHistoryTitle')} subtitle={t('supportDiagnosticSubtitle')} right={chev} onPress={() => router.push('/support-history')} />
-        <ListRow wrap divider left={<Ico n="about" />} title={t('legalTitle')} subtitle={`Kalyx · v${Constants.expoConfig?.version ?? '0.0.1'}`} right={chev} onPress={() => router.push('/about')} />
-      </Card>
+      <Group>
+        <Row title={t('faq')} onPress={() => router.push('/faq')} />
+        <Row divider title={t('supportHistoryTitle')} subtitle={t('supportDiagnosticSubtitle')} onPress={() => router.push('/support-history')} />
+        <Row divider title={t('legalTitle')} onPress={() => router.push('/about')} />
+        <Row divider title="Version" value={`v${Constants.expoConfig?.version ?? '0.0.1'}`} />
+      </Group>
 
-      <ListRow wrap style={{ paddingHorizontal: 0 }} left={<Ico n="reset" tone="danger" />} title={t('resetWallet')} right={<Icon name="chevron" size={18} color={colors.danger} />} onPress={onReset} />
+      <Group>
+        <Row title={t('resetWallet')} danger onPress={onReset} />
+      </Group>
       <AvatarPicker walletId={activeWalletId} visible={pickAvatar} onClose={() => setPickAvatar(false)} />
       <ConfirmUnlock
         visible={confirmReset}
