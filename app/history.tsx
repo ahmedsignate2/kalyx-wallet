@@ -13,18 +13,18 @@
  *   - une ligne = un verbe, une contrepartie, un montant — lisible d'un coup d'œil ;
  *   - la liste est virtualisée (SectionList) : fluide même avec des centaines de lignes.
  */
-import { OptionPill, ScreenOrbit } from '../ui/nova';
 import { journal } from '../lib/debugJournal';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, SectionList, RefreshControl, ScrollView } from 'react-native';
 import { router, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Text, IconButton, Divider, Chip, Skeleton, EmptyState, ActivityRow, Pressable, Input, Card } from '../ui/kit';
+import { Text, IconButton, Skeleton, EmptyState, ActivityRow, Pressable, Input, Card } from '../ui/kit';
 import { Icon } from '../ui/icon';
 import { useTheme } from '../ui/theme';
-import { space, radius, SCREEN_MARGIN } from '../ui/tokens';
+import { space, radius, SCREEN_MARGIN, fontFamily } from '../ui/tokens';
 import { useWallet } from '../lib/walletStore';
 import { TabHeader, HeadRound } from '../ui/TabHeader';
+import { GlassPill, GlassMenu, type GlassOption } from '../ui/Glass';
 import { useHistoryStore, useHistoryCache, useAnyHistoryFetched, cacheKey, type HistoryChain } from '../lib/historyStore';
 import { addressForChain } from '../lib/accountAddress';
 import { useContacts } from '../lib/contactsStore';
@@ -76,6 +76,7 @@ export default function History({ inTab = false }: { inTab?: boolean } = {}) {
   const holdings = usePortfolioStore((s) => s.holdings);
   const fetchHistory = useHistoryStore((s) => s.fetchHistory);
   const [filter, setFilter] = useState<Filter>('all');
+  const [menu, setMenu] = useState<'type' | 'net' | null>(null);
   const [onlyChain, setOnlyChain] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [showSpam, setShowSpam] = useState(false);
@@ -228,8 +229,8 @@ export default function History({ inTab = false }: { inTab?: boolean } = {}) {
 
   const open = (tx: TxSummary) => router.push({ pathname: '/tracking', params: { hash: tx.hash, chainId: tx.chain } });
   const time = (tx: TxSummary) => new Date(tx.timestamp * 1000).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
-  const renderRow = (r: Row, last: boolean) => (
-    <View style={{ backgroundColor: colors.surface1 }}>
+  const renderRow = (r: Row, _last: boolean) => (
+    <View>
       <ActivityRow
         h={r.h}
         time={time(r.tx)}
@@ -242,10 +243,15 @@ export default function History({ inTab = false }: { inTab?: boolean } = {}) {
         spamText={r.h.spamReason ? t(SPAM_TEXT[r.h.spamReason]) : undefined}
         onPress={() => open(r.tx)}
       />
-      {!last ? <Divider inset={68} /> : null}
     </View>
   );
 
+  const typeOptions: GlassOption<Filter>[] = [
+    { key: 'all', label: t('filterAll') },
+    { key: 'in', label: t('filterReceived'), icon: 'receive' },
+    { key: 'out', label: t('filterSent'), icon: 'send' },
+    { key: 'swap', label: t('filterSwaps'), icon: 'swapVertical' },
+  ];
   const header = (
     <View style={{ gap: space[3], paddingBottom: space[2] }}>
       <BtcAccelerate />
@@ -258,30 +264,23 @@ export default function History({ inTab = false }: { inTab?: boolean } = {}) {
           <Text variant="caption" tone="secondary">{t('histPoisonBody')}</Text>
         </Card>
       ) : null}
-      <Input value={query} onChangeText={setQuery} placeholder={t('histSearch')} autoCapitalize="none" autoCorrect={false} right={query ? <IconButton icon="close" label={t('actionCancel')} tone="ghost" onPress={() => setQuery('')} /> : <Icon name="search" size={18} tone="muted" />} />
-      {/* Filtres en pilules, comme la maquette : le choisi passe à l'encre. */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space[2] }} style={{ marginHorizontal: -SCREEN_MARGIN }} accessibilityRole="radiogroup">
-        <View style={{ width: SCREEN_MARGIN - space[2] }} />
-        {([
-          { key: 'all', label: t('filterAll') },
-          { key: 'in', label: t('filterReceived') },
-          { key: 'out', label: t('filterSent') },
-          { key: 'swap', label: t('filterSwaps') },
-        ] as { key: Filter; label: string }[]).map((it) => (
-          <OptionPill key={it.key} label={it.label} selected={filter === it.key} onPress={() => { haptic.selection(); setFilter(it.key); }} />
-        ))}
-        <View style={{ width: SCREEN_MARGIN - space[2] }} />
+      <Input icon="search" value={query} onChangeText={setQuery} placeholder={t('histSearch')} autoCapitalize="none" autoCorrect={false} right={query ? <IconButton icon="close" label={t('actionCancel')} tone="ghost" onPress={() => setQuery('')} /> : undefined} />
+      {/* Filtres en pastilles liquid glass, comme au Marché : type d'opération, puis réseau. */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginHorizontal: -SCREEN_MARGIN }} contentContainerStyle={{ gap: 10, paddingHorizontal: SCREEN_MARGIN, paddingVertical: 4 }}>
+        <GlassPill icon="history" active={filter !== 'all'} label={typeOptions.find((o) => o.key === filter)?.label ?? ''} onPress={() => setMenu('type')} />
+        {presentChains.length > 1 ? (
+          <GlassPill icon="networks" active={onlyChain !== null} label={onlyChain ? chainNameOf(onlyChain) ?? onlyChain : t('filterAllNetworks')} onPress={() => setMenu('net')} />
+        ) : null}
       </ScrollView>
-      {presentChains.length > 1 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space[2] }} style={{ marginHorizontal: -SCREEN_MARGIN }}>
-          <View style={{ width: SCREEN_MARGIN - space[2] }} />
-          <Chip label={t('filterAllNetworks')} selected={onlyChain === null} onPress={() => setOnlyChain(null)} />
-          {presentChains.map((c) => (
-            <Chip key={c.id} label={c.name} selected={onlyChain === c.id} onPress={() => setOnlyChain(onlyChain === c.id ? null : c.id)} />
-          ))}
-          <View style={{ width: SCREEN_MARGIN - space[2] }} />
-        </ScrollView>
-      ) : null}
+      <GlassMenu visible={menu === 'type'} title={t('activity')} options={typeOptions} value={filter} onSelect={(k) => { haptic.selection(); setFilter(k); }} onClose={() => setMenu(null)} />
+      <GlassMenu
+        visible={menu === 'net'}
+        title={t('network')}
+        options={[{ key: 'all', label: t('filterAllNetworks'), icon: 'networks' as const }, ...presentChains.map((c) => ({ key: c.id, label: c.name, logo: chainIconUrl(c.id) ?? undefined }))]}
+        value={onlyChain ?? 'all'}
+        onSelect={(k) => setOnlyChain(k === 'all' ? null : k)}
+        onClose={() => setMenu(null)}
+      />
     </View>
   );
 
@@ -298,11 +297,11 @@ export default function History({ inTab = false }: { inTab?: boolean } = {}) {
       </Card>
     ) : unfiltered && cached.length === 0 && !anyFetched && attempted && hasAnyAddress ? (
       // Aucun réseau n'a répondu : on ne prétend pas « aucune activité » (même règle que l'accueil).
-      <Card>
+      <View style={{ flex: 1, justifyContent: 'center' }}>
         <EmptyState icon="warning" title={t('activityUnavailableTitle')} body={t('activityUnavailableBody')} actionLabel={t('retry')} onAction={() => void load(true)} />
-      </Card>
+      </View>
     ) : (
-      <Card>
+      <View style={{ flex: 1, justifyContent: 'center' }}>
         <EmptyState
           icon="history"
           title={unfiltered ? t('noActivityYet') : t('nothingForFilter')}
@@ -310,7 +309,7 @@ export default function History({ inTab = false }: { inTab?: boolean } = {}) {
           actionLabel={unfiltered ? t('receive') : undefined}
           onAction={unfiltered ? () => router.push('/receive') : undefined}
         />
-      </Card>
+      </View>
     );
 
   const footer = (
@@ -344,14 +343,14 @@ export default function History({ inTab = false }: { inTab?: boolean } = {}) {
           const first = index === 0;
           const last = index === section.data.length - 1;
           return (
-            <View style={{ borderTopLeftRadius: first ? radius.container : 0, borderTopRightRadius: first ? radius.container : 0, borderBottomLeftRadius: last ? radius.container : 0, borderBottomRightRadius: last ? radius.container : 0, overflow: 'hidden', borderColor: colors.border, borderLeftWidth: 1, borderRightWidth: 1, borderTopWidth: first ? 1 : 0, borderBottomWidth: last ? 1 : 0 }}>
+            <View style={{ paddingHorizontal: 6, paddingTop: first ? 6 : 0, paddingBottom: last ? 6 : 0, backgroundColor: colors.surface1, borderTopLeftRadius: first ? 24 : 0, borderTopRightRadius: first ? 24 : 0, borderBottomLeftRadius: last ? 24 : 0, borderBottomRightRadius: last ? 24 : 0, overflow: 'hidden', borderColor: colors.border, borderLeftWidth: 1, borderRightWidth: 1, borderTopWidth: first ? 1 : 0, borderBottomWidth: last ? 1 : 0 }}>
               {renderRow(item, last)}
             </View>
           );
         }}
         renderSectionHeader={({ section }) => (
           <View style={{ paddingTop: space[4], paddingBottom: space[2] }}>
-            <Text variant="bodyStrong">{section.title}</Text>
+            <Text style={{ fontSize: 15, fontFamily: fontFamily.bold, color: colors.textSecondary }}>{section.title}</Text>
           </View>
         )}
         // Titres de jour non collants : un titre collant exige un fond plein, qui coupait les dunes.
@@ -359,7 +358,7 @@ export default function History({ inTab = false }: { inTab?: boolean } = {}) {
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
         ListFooterComponent={footer}
-        contentContainerStyle={{ paddingHorizontal: SCREEN_MARGIN, paddingBottom: insets.bottom + (inTab ? 120 : space[6]) }}
+        contentContainerStyle={{ flexGrow: 1, paddingHorizontal: SCREEN_MARGIN, paddingBottom: insets.bottom + (inTab ? 120 : space[6]) }}
         initialNumToRender={14}
         /*
          * STABILITÉ EN BAS DE LISTE (Android). Le retrait des lignes hors écran
