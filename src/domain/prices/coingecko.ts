@@ -33,6 +33,15 @@ export interface MarketCoin {
   sparkline: number[];
   /** Capitalisation dans la devise demandée (absente si la source ne la donne pas). */
   marketCap?: number;
+  /** Variations en % sur 1 h, 24 h, 7 j et 30 j (absentes si la source ne les donne pas). */
+  changes?: Partial<Record<MarketPeriod, number>>;
+}
+
+export type MarketPeriod = 'h1' | 'h24' | 'd7' | 'd30';
+
+/** Variation affichée pour la période choisie ; à défaut, celle de 24 h. */
+export function changeFor(c: MarketCoin, period: MarketPeriod): number {
+  return c.changes?.[period] ?? c.change24h;
 }
 
 export type MarketOrder = 'top' | 'gainers' | 'losers';
@@ -92,7 +101,18 @@ export function parseMarkets(json: unknown): MarketCoin[] {
         ? c.sparkline_in_7d.price.map((n: unknown) => Number(n) || 0)
         : [],
       marketCap: Number(c.market_cap) > 0 ? Number(c.market_cap) : undefined,
+      changes: pickChanges(c),
     }));
+}
+
+function pickChanges(c: Record<string, unknown>): MarketCoin['changes'] {
+  const out: Partial<Record<MarketPeriod, number>> = {};
+  const map: [MarketPeriod, string][] = [['h1', '1h'], ['h24', '24h'], ['d7', '7d'], ['d30', '30d']];
+  for (const [k, api] of map) {
+    const v = c[`price_change_percentage_${api}_in_currency`];
+    if (typeof v === 'number' && Number.isFinite(v)) out[k] = v;
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 export interface SearchCoin {
@@ -484,8 +504,15 @@ export async function getTokenPrices(
   }
 }
 
-export async function getMarkets(vs = 'eur', perPage = 20): Promise<MarketCoin[]> {
-  const key = `markets:${vs}:${perPage}`;
+/**
+ * Catégories CoinGecko proposées comme filtre du Marché (identifiants de l'API
+ * `/coins/markets?category=`). `undefined` = toutes.
+ */
+export const MARKET_CATEGORIES = ['layer-1', 'decentralized-finance-defi', 'stablecoins', 'meme-token', 'artificial-intelligence', 'gaming', 'real-world-assets-rwa'] as const;
+export type MarketCategory = (typeof MARKET_CATEGORIES)[number];
+
+export async function getMarkets(vs = 'eur', perPage = 20, category?: MarketCategory): Promise<MarketCoin[]> {
+  const key = category ? `markets:${vs}:${perPage}:${category}` : `markets:${vs}:${perPage}`;
   const cached = cacheGet<MarketCoin[]>(key);
   if (cached) return cached;
   return once(key, async () => {
@@ -493,7 +520,7 @@ export async function getMarkets(vs = 'eur', perPage = 20): Promise<MarketCoin[]
       const res = await withTimeout(
         cgFetch(
           url(
-            `/coins/markets?vs_currency=${vs}&order=market_cap_desc&per_page=${perPage}&page=1&sparkline=true&price_change_percentage=24h`,
+            `/coins/markets?vs_currency=${vs}${category ? `&category=${category}` : ''}&order=market_cap_desc&per_page=${perPage}&page=1&sparkline=true&price_change_percentage=1h,24h,7d,30d`,
           ),
           { headers: headers() },
         ),
@@ -519,8 +546,8 @@ export async function getMarkets(vs = 'eur', perPage = 20): Promise<MarketCoin[]
  * connue, quel que soit son âge, sans réseau ; l'appel normal suit et la
  * remplace. Des données réelles, seulement datées — jamais inventées.
  */
-export function peekMarkets(vs = 'eur', perPage = 20): MarketCoin[] | undefined {
-  return cacheGetStale<MarketCoin[]>(`markets:${vs}:${perPage}`);
+export function peekMarkets(vs = 'eur', perPage = 20, category?: MarketCategory): MarketCoin[] | undefined {
+  return cacheGetStale<MarketCoin[]>(category ? `markets:${vs}:${perPage}:${category}` : `markets:${vs}:${perPage}`);
 }
 export function peekMarketsByIds(vs: string, ids: string[]): MarketCoin[] | undefined {
   const list = [...new Set(ids.filter(Boolean))].slice(0, 100);
@@ -543,7 +570,7 @@ export async function getMarketsByIds(vs: string, ids: string[]): Promise<Market
       const res = await withTimeout(
         cgFetch(
           url(
-            `/coins/markets?vs_currency=${vs}&ids=${encodeURIComponent(list.join(','))}&order=market_cap_desc&per_page=${list.length}&page=1&sparkline=true&price_change_percentage=24h`,
+            `/coins/markets?vs_currency=${vs}&ids=${encodeURIComponent(list.join(','))}&order=market_cap_desc&per_page=${list.length}&page=1&sparkline=true&price_change_percentage=1h,24h,7d,30d`,
           ),
           { headers: headers() },
         ),

@@ -4,10 +4,11 @@ import { fontFamily } from '../ui/tokens';
 import { Stack, router, usePathname, useFocusEffect } from 'expo-router';
 import { TabHeader, HeadRound } from '../ui/TabHeader';
 import { Icon } from '../ui/icon';
+import { GlassPill, GlassMenu, type GlassOption } from '../ui/Glass';
 import { EmptyState, ScreenHeader, Avatar, RemoteIcon, Card, CardCell, Input, ListRow, MarketRow, ScreenList, SegmentedControl, SkeletonRow } from '../ui/kit';
 import { spacing, useTheme } from '../ui/theme';
-import { useSettings, useT, fiatSymbol } from '../lib/settingsStore';
-import { getMarkets, getMarketsByIds, peekMarkets, peekMarketsByIds, sortMarkets, searchCoins, getTrendingIds, peekTrendingIds, inTrendingOrder, type MarketCoin, type SearchCoin, formatFiat, decimalSeparator } from '../src';
+import { useSettings, useT, fiatSymbol, FIATS } from '../lib/settingsStore';
+import { getMarkets, getMarketsByIds, peekMarkets, peekMarketsByIds, sortMarkets, searchCoins, getTrendingIds, peekTrendingIds, inTrendingOrder, changeFor, type MarketCategory, type MarketPeriod, type MarketCoin, type SearchCoin, formatFiat, decimalSeparator } from '../src';
 import { useShallow } from 'zustand/react/shallow';
 
 const money = formatFiat;
@@ -84,6 +85,17 @@ export default function Market() {
   const { fiat } = useSettings(useShallow((s) => ({ fiat: s.fiat })));
   const favorites = useSettings((s) => s.favorites);
   // Dernières valeurs connues tout de suite (cache), puis le réseau.
+  /*
+   * FILTRES (2026-12, pastilles liquid glass) : catégorie CoinGecko, période de
+   * variation et devise. Tous réels : la catégorie et les variations viennent
+   * de l'API, rien n'est calculé ni inventé ici.
+   */
+  const [category, setCategory] = useState<MarketCategory | 'all'>('all');
+  const cat = category === 'all' ? undefined : category;
+  const [period, setPeriod] = useState<MarketPeriod>('h24');
+  const [menu, setMenu] = useState<'category' | 'period' | 'fiat' | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
   const [coins, setCoins] = useState<MarketCoin[]>(() => peekMarkets(useSettings.getState().fiat, 50) ?? []);
   // Onglet Favoris par défaut SEULEMENT s'il y en a : sinon on ouvrirait sur un vide.
   const [tab, setTab] = useState(() => (useSettings.getState().favorites.length ? 'favorites' : 'top'));
@@ -138,16 +150,24 @@ export default function Market() {
 
   useEffect(() => {
     // En échec, on GARDE ce qui est affiché (valeurs réelles, datées) plutôt qu'un écran vide.
-    getMarkets(fiat, 50).then((l) => l.length && setCoins(l)).catch(() => {});
-  }, [fiat]);
+    // Autre catégorie : ses derniers chiffres connus tout de suite (ou le squelette), puis le réseau.
+    setCoins(peekMarkets(fiat, 50, cat) ?? []);
+    setLoadFailed(false);
+    let alive = true;
+    // Rien reçu et rien en cache : on le dit (avec Réessayer) au lieu d'un squelette sans fin.
+    getMarkets(fiat, 50, cat)
+      .then((l) => { if (!alive) return; if (l.length) setCoins(l); else setLoadFailed(true); })
+      .catch(() => alive && setLoadFailed(true));
+    return () => { alive = false; };
+  }, [fiat, cat, reloadTick]);
 
   // EN DIRECT : tant que l'écran est affiché, les prix se relisent toutes les 30 s
   // (rythme sûr pour CoinGecko). En échec, on garde les derniers prix connus.
   useFocusEffect(
     useCallback(() => {
-      const id = setInterval(() => { getMarkets(fiat, 50).then((l) => l.length && setCoins(l)).catch(() => {}); }, 30_000);
+      const id = setInterval(() => { getMarkets(fiat, 50, cat).then((l) => l.length && setCoins(l)).catch(() => {}); }, 30_000);
       return () => clearInterval(id);
-    }, [fiat]),
+    }, [fiat, cat]),
   );
 
   // Balayer vers le bas pour rafraîchir le marché.
@@ -155,13 +175,13 @@ export default function Market() {
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      setCoins(await getMarkets(fiat, 50));
+      setCoins(await getMarkets(fiat, 50, cat));
     } catch {
       /* ignore */
     } finally {
       setRefreshing(false);
     }
-  }, [fiat]);
+  }, [fiat, cat]);
 
   // Recherche globale (toutes les cryptos) via CoinGecko, avec debounce.
   useEffect(() => {
@@ -187,19 +207,12 @@ export default function Market() {
   }, [query]);
 
   const searchMode = query.trim().length > 0;
-  const base = useMemo(
-    () =>
-      tab === 'top'
-        ? coins
-        : tab === 'trending'
-          ? trending ?? []
-        : tab === 'gainers'
-          ? sortMarkets(coins, 'gainers')
-          : tab === 'losers'
-            ? sortMarkets(coins, 'losers')
-            : favCoins ?? [],
-    [tab, coins, favCoins, trending],
-  );
+  // La variation affichée (et le tri Gagnants/Perdants) suit la période choisie.
+  const base = useMemo(() => {
+    const withPeriod = (l: MarketCoin[]) => (period === 'h24' ? l : l.map((c) => ({ ...c, change24h: changeFor(c, period) })));
+    const list = withPeriod(tab === 'trending' ? trending ?? [] : tab === 'favorites' ? favCoins ?? [] : coins);
+    return tab === 'gainers' ? sortMarkets(list, 'gainers') : tab === 'losers' ? sortMarkets(list, 'losers') : list;
+  }, [tab, coins, favCoins, trending, period]);
   const lastIndex = base.length - 1;
   const renderCoin = useCallback(
     ({ item, index }: { item: MarketCoin; index: number }) => (
@@ -218,6 +231,26 @@ export default function Market() {
   ];
 
   const showList = !searchMode && !favEmpty && base.length > 0;
+
+  const categoryOptions: GlassOption<MarketCategory | 'all'>[] = [
+    { key: 'all', label: t('mfAllCategories'), icon: 'tabs' },
+    { key: 'layer-1', label: 'Layer 1' },
+    { key: 'decentralized-finance-defi', label: 'DeFi' },
+    { key: 'stablecoins', label: 'Stablecoins' },
+    { key: 'meme-token', label: 'Memes' },
+    { key: 'artificial-intelligence', label: t('mfAi') },
+    { key: 'gaming', label: 'Gaming' },
+    { key: 'real-world-assets-rwa', label: 'RWA' },
+  ];
+  const periodOptions: GlassOption<MarketPeriod>[] = [
+    { key: 'h1', label: t('mfH1') },
+    { key: 'h24', label: t('mfH24') },
+    { key: 'd7', label: t('mfD7') },
+    { key: 'd30', label: t('mfD30') },
+  ];
+  const fiatOptions: GlassOption<string>[] = FIATS.map((f) => ({ key: f.code, label: t(f.nameKey), hint: `${f.code.toUpperCase()} ${f.symbol}` }));
+  // Catégorie : seulement sur les listes tirées du marché complet (pas Favoris ni Tendances).
+  const categoryApplies = tab === 'top' || tab === 'gainers' || tab === 'losers';
 
   return (
     <ScreenList
@@ -274,14 +307,15 @@ export default function Market() {
                   </Pressable>
                 ))}
               </ScrollView>
-              {/* Pastille de devise : la seule vraie option de filtre (pas de faux filtre réseau). */}
-              <View style={{ flexDirection: 'row' }}>
-                <Pressable onPress={() => router.push('/settings')} accessibilityRole="button" accessibilityLabel={t('currency')} style={{ height: 44, borderRadius: 22, paddingHorizontal: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Icon name="currency" size={20} color={colors.textSecondary} />
-                  <Text style={{ fontSize: 16.5, fontFamily: fontFamily.bold, color: colors.text }}>{`${fiat.toUpperCase()} ${fiatSymbol(fiat)}`}</Text>
-                  <Icon name="caretUpDown" size={16} color={colors.text} />
-                </Pressable>
-              </View>
+              {/* Filtres en pastilles liquid glass (défilent si l'écran est étroit). */}
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginHorizontal: -16 }} contentContainerStyle={{ gap: 10, paddingHorizontal: 16, paddingVertical: 4 }}>
+                {categoryApplies ? <GlassPill icon="tabs" active={category !== 'all'} label={categoryOptions.find((o) => o.key === category)?.label ?? ''} onPress={() => setMenu('category')} /> : null}
+                <GlassPill icon="clock" active={period !== 'h24'} label={periodOptions.find((o) => o.key === period)?.label ?? ''} onPress={() => setMenu('period')} />
+                <GlassPill icon="currency" label={`${fiat.toUpperCase()} ${fiatSymbol(fiat)}`} onPress={() => setMenu('fiat')} />
+              </ScrollView>
+              <GlassMenu visible={menu === 'category'} title={t('mfCategory')} options={categoryOptions} value={category} onSelect={setCategory} onClose={() => setMenu(null)} />
+              <GlassMenu visible={menu === 'period'} title={t('mfPeriod')} options={periodOptions} value={period} onSelect={setPeriod} onClose={() => setMenu(null)} />
+              <GlassMenu visible={menu === 'fiat'} title={t('currency')} options={fiatOptions} value={fiat} onSelect={(f) => useSettings.getState().setFiat(f)} onClose={() => setMenu(null)} />
               {tab === 'trending' ? <Text style={[typography.muted, { fontSize: 12 }]}>{t('marketTrendingNote')}</Text> : null}
               {favEmpty ? (
                 <Card variant="glass">
@@ -290,6 +324,10 @@ export default function Market() {
               ) : tab === 'trending' && trendingFailed && base.length === 0 ? (
                 <Card variant="glass">
                   <EmptyState icon="warning" title={t('marketTrending')} body={t('marketTrendingFailed')} />
+                </Card>
+              ) : categoryApplies && loadFailed && base.length === 0 ? (
+                <Card variant="glass">
+                  <EmptyState icon="warning" title={t('networkError')} actionLabel={t('retry')} onAction={() => setReloadTick((n) => n + 1)} />
                 </Card>
               ) : base.length === 0 ? (
                 <Card variant="glass">
