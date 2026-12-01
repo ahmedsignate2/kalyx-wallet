@@ -114,7 +114,7 @@ export type IconName =
   | 'language' | 'currency' | 'appearance' | 'notifications' | 'security'
   | 'pin' | 'phrase' | 'developer' | 'extensions' | 'support' | 'faq' | 'about'
   | 'reset' | 'walletconnect' | 'ledger' | 'trezor' | 'import' | 'create'
-  | 'yield' | 'eye' | 'eyeOff' | 'chevron' | 'add' | 'history' | 'nft' | 'defi' | 'staking'
+  | 'yield' | 'swapVertical' | 'eye' | 'eyeOff' | 'chevron' | 'add' | 'history' | 'nft' | 'defi' | 'staking'
   | 'warning' | 'refresh' | 'gift' | 'copy' | 'star' | 'starFilled'
   | 'check' | 'info' | 'close' | 'more' | 'forward' | 'share' | 'scan' | 'flash' | 'flashOff' | 'sparkles'
   // Nouveaux (bible)
@@ -176,6 +176,8 @@ const MAP: Record<IconName, { icon: PhosphorIcon; weight?: IconWeight }> = {
   staking: { icon: LeafIcon },
   /** Earn : des pièces (rendement), à ne pas confondre avec la flèche de performance. */
   yield: { icon: CoinsIcon },
+  /** Bouton central de la barre : flèches verticales ↓↑. */
+  swapVertical: { icon: ArrowsDownUpIcon, weight: 'bold' },
   warning: { icon: WarningIcon },
   refresh: { icon: ArrowsClockwiseIcon },
   gift: { icon: GiftIcon },

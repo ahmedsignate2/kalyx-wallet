@@ -50,16 +50,16 @@ export const useTabBar = create<{ hidden: boolean; setHidden: (h: boolean) => vo
 
 /** Or de la marque (logo) : exporté pour les écrans qui le citent encore. */
 export const GOLD = BRAND_GOLD.light;
-const NAV_H = 64;
+const NAV_H = 74;
 /** Diamètre du bouton central, et de combien il dépasse au-dessus de la barre. */
-const ORB = 52;
+const ORB = 62;
 /** Refonte 2026-11 : barre flottante en pilule, le bouton central est DANS la barre (plus de bosse). */
 const ORB_LIFT = 0;
 const BAR_GAP = 4;
 /** Rebord de la matière de la barre autour du bouton central : la « bosse ». */
 const ORB_RING = 0;
 /** Disque de l'onglet actif. */
-const DOT = 46;
+const DOT = 54;
 
 const TABS: { key: MainTab; icon: IconName; label: (t: (k: Key) => string) => string }[] = [
   { key: 'home', icon: 'tabHome', label: (t) => t('navHome') },
@@ -96,7 +96,7 @@ function NavItem({ icon, label, on }: { icon: IconName; label: string; on: boole
   // Icônes seules (2026-12) : l'onglet actif se lit par son rond, comme les néobanques.
   return (
     <Reanimated.View style={[{ width: DOT, height: DOT, alignItems: 'center', justifyContent: 'center' }, iconStyle]}>
-      <Icon name={icon} size={24} color={on ? onInk : colors.textSecondary} />
+      <Icon name={icon} size={26} color={on ? onInk : colors.textSecondary} />
     </Reanimated.View>
   );
 }
@@ -238,7 +238,7 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
         s'arrêtait à la barre laissait le haut du bouton hors limites, donc mort
         au toucher sur Android.
       */}
-      <Reanimated.View pointerEvents={hidden ? 'none' : 'box-none'} style={[{ position: 'absolute', left: 16, right: 16, bottom: padB + BAR_GAP }, dockStyle]}>
+      <Reanimated.View pointerEvents={hidden ? 'none' : 'box-none'} style={[{ position: 'absolute', left: 12, right: 12, bottom: padB + BAR_GAP }, dockStyle]}>
         {/*
           Ombre et rognage sur DEUX vues : sur iOS, `overflow: 'hidden'` rogne
           aussi l'ombre de la vue qui le porte. L'externe porte l'ombre (iOS),
@@ -315,7 +315,7 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
                 </Svg>
                 <Reanimated.View style={orbIconStyle}>
                   <Reanimated.View style={swapIconStyle}>
-                    <Icon name="exchange" size={25} color={colors.onPrimary} />
+                    <Icon name="swapVertical" size={28} color={colors.onPrimary} />
                   </Reanimated.View>
                 </Reanimated.View>
                 <Reanimated.View pointerEvents="none" style={[{ position: 'absolute' }, closeStyle]}>
