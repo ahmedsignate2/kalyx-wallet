@@ -150,14 +150,15 @@ export default function RootLayout() {
      */
     setOpening(hasWallet && !bootDecoyId.current ? 'splash' : 'done');
   }, [storeReady, hasWallet, opening]);
-  // Typo du design system (General Sans). On attend le chargement avant de
+  // Typo du design system (Inter). On attend le chargement avant de
   // rendre, sinon RN plante sur une fontFamily inconnue.
   const [fontsLoaded] = useFonts({
-    // General Sans (Fontshare, ITF Free Font License) — une seule famille (§2.5).
-    'GeneralSans-Regular': require('../assets/fonts/GeneralSans-Regular.ttf'),
-    'GeneralSans-Medium': require('../assets/fonts/GeneralSans-Medium.ttf'),
-    'GeneralSans-Semibold': require('../assets/fonts/GeneralSans-Semibold.ttf'),
-    'GeneralSans-Bold': require('../assets/fonts/GeneralSans-Bold.ttf'),
+    // Inter (SIL OFL), la plus proche libre de Coinbase Sans. Mêmes clés de graisse qu'avant.
+    'Kalyx-Regular': require('@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf'),
+    'Kalyx-Medium': require('@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf'),
+    'Kalyx-Semibold': require('@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf'),
+    // Le « gras » de Coinbase Sans correspond au SemiBold d'Inter.
+    'Kalyx-Bold': require('@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf'),
   });
   const bootstrap = useWallet((s) => s.bootstrap);
   const loadSettings = useSettings((s) => s.load);
@@ -204,7 +205,7 @@ export default function RootLayout() {
         #root { overflow-x: hidden; max-width: 100vw; }
         * { -webkit-tap-highlight-color: transparent; }
         body, button, input, textarea {
-          font-family: 'General Sans', GeneralSans-Regular, -apple-system, BlinkMacSystemFont,
+          font-family: Kalyx-Regular, Inter, -apple-system, BlinkMacSystemFont,
             "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans",
             "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
         }

@@ -798,7 +798,7 @@ une source externe.`}`;
                       placeholderTextColor={colors.textTertiary}
                       returnKeyType="send"
                       multiline
-                      style={{ color: colors.text, fontSize: fontSize.base, lineHeight: 20, fontFamily: 'GeneralSans-Medium', paddingVertical: 12, maxHeight: 100 }}
+                      style={{ color: colors.text, fontSize: fontSize.base, lineHeight: 20, fontFamily: 'Kalyx-Medium', paddingVertical: 12, maxHeight: 100 }}
                     />
                   </View>
                   <KPressable onPress={() => sendMessage()} disabled={!input.trim() || loading} accessibilityLabel={t('aiSend')} style={{ width: 50, height: 50, borderRadius: radii.full, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', opacity: !input.trim() || loading ? 0.4 : 1 }}>

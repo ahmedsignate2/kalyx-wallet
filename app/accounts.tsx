@@ -180,7 +180,7 @@ export default function Accounts() {
         <>
         <KPressable onPress={() => setAdding(true)} haptic="light" style={{ marginTop: spacing(1.5), flexDirection: 'row', alignItems: 'center', gap: spacing(1.5), padding: spacing(2), borderRadius: radii.xl, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border }}>
           <IconDisc name="add" tone="gold" />
-          <Text style={{ color: colors.text, fontFamily: 'GeneralSans-Semibold', fontSize: fontSize.base }}>{t('addAccountPlus').replace(/^[+＋]\s*/, '')}</Text>
+          <Text style={{ color: colors.text, fontFamily: 'Kalyx-Semibold', fontSize: fontSize.base }}>{t('addAccountPlus').replace(/^[+＋]\s*/, '')}</Text>
         </KPressable>
         {discoverable ? (
           <KPressable
@@ -192,7 +192,7 @@ export default function Accounts() {
           >
             <IconDisc name="search" tone="gold" />
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ color: colors.text, fontFamily: 'GeneralSans-Semibold', fontSize: fontSize.base }}>{t('discoverTitle')}</Text>
+              <Text style={{ color: colors.text, fontFamily: 'Kalyx-Semibold', fontSize: fontSize.base }}>{t('discoverTitle')}</Text>
               <Text style={typography.muted}>{discoverAt !== null ? t('discoverProgress').replace('{n}', String(discoverAt + 1)) /* indice HD 1 = « Compte 2 » */ : t('discoverHint')}</Text>
             </View>
           </KPressable>

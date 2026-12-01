@@ -1126,13 +1126,13 @@ export default function Browser() {
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[2] }}>
             <Icon name="security" size={14} color={colors.up} />
-            <Text variant="caption" tone="secondary" style={{ flex: 1, fontFamily: 'GeneralSans-Regular' }}>{t('verifiedDappsMsg')}</Text>
+            <Text variant="caption" tone="secondary" style={{ flex: 1, fontFamily: 'Kalyx-Regular' }}>{t('verifiedDappsMsg')}</Text>
           </View>
           {/* Aucun fournisseur Solana injecté : une dApp Solana se connecte seulement par un lien WalletConnect. */}
           {cat.items.some((d) => dappCompat(d).includes('walletconnect')) ? (
             <KPressable onPress={() => setLinkSheet(true)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[2] }}>
               <Icon name="walletconnect" size={14} tone="muted" />
-              <Text variant="caption" tone="secondary" style={{ flex: 1, fontFamily: 'GeneralSans-Regular' }}>{t('dappCompatWalletConnectHelp')}</Text>
+              <Text variant="caption" tone="secondary" style={{ flex: 1, fontFamily: 'Kalyx-Regular' }}>{t('dappCompatWalletConnectHelp')}</Text>
             </KPressable>
           ) : null}
         </Rise>
@@ -1320,7 +1320,7 @@ export default function Browser() {
               <IconButton icon="close" label={t('cancel')} tone="ghost" onPress={() => { setEditing(false); setInput(''); }} />
               <View style={{ flex: 1, height: 48, borderRadius: radius.round, backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.textSecondary, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space[4], gap: space[2] }}>
                 <Icon name="search" size={15} tone="muted" />
-                <TextInput autoFocus value={input} onChangeText={setInput} onSubmitEditing={() => go(input)} placeholder={t('searchOrEnterUrl')} placeholderTextColor={colors.textTertiary} autoCapitalize="none" autoCorrect={false} keyboardType="url" returnKeyType="go" selectTextOnFocus style={{ flex: 1, color: colors.text, fontSize: fontSize.lg, fontFamily: 'GeneralSans-Medium', paddingVertical: 0 }} />
+                <TextInput autoFocus value={input} onChangeText={setInput} onSubmitEditing={() => go(input)} placeholder={t('searchOrEnterUrl')} placeholderTextColor={colors.textTertiary} autoCapitalize="none" autoCorrect={false} keyboardType="url" returnKeyType="go" selectTextOnFocus style={{ flex: 1, color: colors.text, fontSize: fontSize.lg, fontFamily: 'Kalyx-Medium', paddingVertical: 0 }} />
                 {input ? <KPressable onPress={() => setInput('')} hitSlop={8} accessibilityLabel={t('cancel')}><Icon name="close" size={14} tone="muted" /></KPressable> : null}
               </View>
               <IconButton icon="scan" label={t('scanQr')} tone="ghost" onPress={() => router.push('/scan')} />

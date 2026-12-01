@@ -162,7 +162,7 @@ export const splashSweep = {
 } as const;
 
 /* ------------------------------------------------------------------ */
-/* Typographie — General Sans (Fontshare, ITF Free Font License)       */
+/* Typographie — Inter (SIL Open Font License), proche de Coinbase Sans */
 /* ------------------------------------------------------------------ */
 
 /**
@@ -170,10 +170,10 @@ export const splashSweep = {
  * graisse. Chargées dans app/_layout.tsx depuis assets/fonts.
  */
 export const fontFamily = {
-  regular: 'GeneralSans-Regular',
-  medium: 'GeneralSans-Medium',
-  semibold: 'GeneralSans-Semibold',
-  bold: 'GeneralSans-Bold',
+  regular: 'Kalyx-Regular',
+  medium: 'Kalyx-Medium',
+  semibold: 'Kalyx-Semibold',
+  bold: 'Kalyx-Bold',
 } as const;
 
 /** Graisses : sur Android, la graisse EST la famille (voir ci-dessus). */
