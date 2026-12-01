@@ -692,13 +692,7 @@ export default function Home() {
           <KPressable onPress={() => router.navigate('/menu')} accessibilityLabel={t("settings")} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
             <WalletAvatar size={40} />
           </KPressable>
-          <KPressable noScale onPress={() => router.push('/accounts')} accessibilityLabel={`${greeting} · ${t("a11ySwitchAccount")}`} style={{ flex: 1, minWidth: 0 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>{activeWallet ? walletDisplayName(activeWallet, walletPosition(wallets, activeWallet.id), t) : 'Kalyx'}</Text>
-              <Icon name="caretDown" size={12} tone="muted" />
-            </View>
-            <Text variant="small" tone="secondary" numberOfLines={1}>{accountDisplayName(stored, t)}</Text>
-          </KPressable>
+          <Text variant="title1" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>{t("navHome")}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: -space[2] }}>
             {/* Sauvegarde non vérifiée : un badge discret à côté de la cloche, plus un bandeau au milieu de l'écran. */}
             {!backupVerified && !watchOnly ? (
@@ -722,16 +716,15 @@ export default function Home() {
             <Path d="M0 120 C60 118 90 80 130 60 S190 20 200 10 L200 120 Z" fill={colors.text} fillOpacity={mode === 'dark' ? 0.05 : 0.04} />
           </Svg>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-            <Text variant="small" tone="secondary">{t("homeTotalBalance")}</Text>
             <KPressable onPress={toggleHidden} hitSlop={10} accessibilityRole="button" accessibilityLabel={hidden ? t("a11yHiddenBalance") : t("a11yVisibleBalance")}>
-              <Icon name={hidden ? 'eye' : 'eyeOff'} size={16} tone="muted" />
+              <Icon name={hidden ? 'eye' : 'eyeOff'} size={18} tone="muted" />
             </KPressable>
             <View style={{ flex: 1 }} />
             <KPressable onPress={() => { haptic.selection(); setShowChart((v) => !v); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("noHistoryYet")} style={{ width: 32, height: 32, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center', backgroundColor: showChart ? colors.surface3 : 'transparent' }}>
               <Icon name="trendUp" size={18} tone={showChart ? 'text' : 'muted'} />
             </KPressable>
           </View>
-        <Animated.View style={[{ gap: space[1], alignItems: 'flex-start', marginTop: -space[2] }, bigBalanceStyle]}>
+        <Animated.View style={[{ gap: space[1], alignItems: 'center', marginTop: -space[3] }, bigBalanceStyle]}>
                     <KPressable onLongPress={toggleHidden} delayLongPress={350} accessibilityLabel={hidden ? t("a11yHiddenBalance") : t("a11yVisibleBalance")}>
             {initialLoading ? (
               <Skeleton width={220} height={52} />
@@ -743,12 +736,12 @@ export default function Home() {
             ) : scrub ? (
               <Text variant="balance" tabular numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.35}>{formatFiat(shownValue)} <Text variant="title2" tone="secondary">{sym}</Text></Text>
             ) : (
-              <Animated.View style={[{ transformOrigin: 'left center' }, balEnterStyle]}>
+              <Animated.View style={[{ transformOrigin: 'center' }, balEnterStyle]}>
                 <AmountDisplay value={formatFiat(pf.total)} suffix={sym} direction={rollDir} reveal={reveal} />
               </Animated.View>
             )}
           </KPressable>
-          <View style={{ height: 28, justifyContent: 'center', alignItems: 'flex-start' }}>
+          <View style={{ height: 28, justifyContent: 'center', alignItems: 'center' }}>
             {scrub ? (
               <Text variant="caption" tone="secondary">{fmtDate(scrub.t, period, locale)}</Text>
             ) : hidden || initialLoading ? null : pf.pnl24h != null ? (
@@ -769,6 +762,11 @@ export default function Home() {
               <Text variant="caption" tone="tertiary">{pf.fromCache ? t("updating") : ' '}</Text>
             )}
           </View>
+          {/* Le wallet et le compte, sous le montant (comme les néobanques) : un tap pour en changer. */}
+          <KPressable onPress={() => router.push('/accounts')} accessibilityLabel={`${greeting} · ${t("a11ySwitchAccount")}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: space[1], paddingHorizontal: space[2] }}>
+            <Text variant="label" tone="secondary" numberOfLines={1}>{activeWallet ? walletDisplayName(activeWallet, walletPosition(wallets, activeWallet.id), t) : 'Kalyx'} · {accountDisplayName(stored, t)}</Text>
+            <Icon name="caretDown" size={12} tone="muted" />
+          </KPressable>
         </Animated.View>
 
           {/* La courbe se déplie au besoin : l'écran reste calme par défaut. */}
@@ -789,7 +787,7 @@ export default function Home() {
         <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(140)}>
           {/* Une seule rangée d'actions, compacte : carré arrondi + libellé dessous. Le swap reste au bouton central. */}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            {([['buy', t("buy"), () => router.push('/buy')], ['receive', t("actionReceive"), () => router.push('/receive')], ['send', t("actionSend"), () => router.push('/send')], ['staking', t("actionEarn"), () => router.navigate('/earn')]] as const).map(([ic, label, go], i) => (
+            {([['buy', t("buy"), () => router.push('/buy')], ['receive', t("actionReceive"), () => router.push('/receive')], ['send', t("actionSend"), () => router.push('/send')], ['trendUp', t("actionEarn"), () => router.navigate('/earn')]] as const).map(([ic, label, go], i) => (
               <KPressable key={ic} onPress={go} haptic="light" pressScale={0.92} accessibilityRole="button" accessibilityLabel={label} style={{ alignItems: 'center', gap: 6, width: 72 }}>
                 <View style={{ width: 56, height: 56, borderRadius: radii.lg, backgroundColor: i === 0 ? colors.primary : colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
                   <Icon name={ic} size={24} color={i === 0 ? colors.onPrimary : colors.text} />
