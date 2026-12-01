@@ -28,7 +28,7 @@ import { HomeNudge } from '../../ui/HomeNudge';
 import { NftImage } from '../../ui/NftImage';
 import { NftDetailModal } from '../../ui/NftDetailModal';
 import { InteractiveChart } from '../../ui/InteractiveChart';
-import { Icon } from '../../ui/icon';
+import { Icon, type IconName } from '../../ui/icon';
 import { useTheme } from '../../ui/theme';
 import { StatusBar } from 'expo-status-bar';
 import { space, SCREEN_MARGIN, radius, radii, fontFamily, elevation } from '../../ui/tokens';
@@ -36,7 +36,7 @@ import { useSkyPhase } from '../../ui/sky';
 import { FadeInUp } from '../../ui/FadeInUp';
 import { cascadeDelay } from '../../ui/motion';
 import { holdingLabel } from '../../lib/holdingLabel';
-import { holdingIcon } from '../../ui/kit/useFallbackLogo';
+import { holdingIcon, useFallbackLogo } from '../../ui/kit/useFallbackLogo';
 import { LogoImage, Monogram, Button, Text, IconButton, Divider, TokenRow, TokenIcon, AmountDisplay, Skeleton, EmptyState, ActivityRow, Pressable as KPressable, Card } from '../../ui/kit';
 import { KalyxLogo } from '../../ui/KalyxLogo';
 import { ActionTile, Pills, TextTabs } from '../../ui/nova';
@@ -105,6 +105,43 @@ let balanceRevealed = false;
 
 /** Lignes affichées par page (jetons, jetons non vérifiés) et NFT par page. */
 const LIST_PAGE = 25;
+/** Mesures de la maquette A (2026-12) : marge d'écran et écart entre les blocs. */
+const M = 16;
+const GAP = 14;
+
+/** Bouton rond de l'en-tête (40 px), avec un point optionnel. */
+function HeadButton({ icon, label, onPress, dot }: { icon: IconName; label: string; onPress: () => void; dot?: string }) {
+  const { colors } = useTheme();
+  return (
+    <KPressable onPress={onPress} haptic="light" accessibilityRole="button" accessibilityLabel={label} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name={icon} size={20} color={colors.text} />
+      {dot ? <View pointerEvents="none" style={{ position: 'absolute', top: 3, right: 3, width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: colors.bg, backgroundColor: dot }} /> : null}
+    </KPressable>
+  );
+}
+
+/** Ligne de token de l'accueil (maquette A) : 60 px, logo 38, nom et valeur en gras. */
+function HomeTokenRow({ h, first, hidden, sym, onPress }: { h: Holding; first: boolean; hidden: boolean; sym: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  const cfg = getAdapter(h.chainId).config;
+  const ic = holdingIcon(h, cfg, chainIconUrl(h.chainId));
+  const logo = useFallbackLogo(h.chainId, h.contract ?? h.chainId, ic.logo);
+  const ch = h.change24h;
+  const showCh = ch != null && Math.abs(ch) >= 0.05;
+  return (
+    <KPressable noScale onPress={onPress} accessibilityRole="button" accessibilityLabel={h.name} style={{ height: 60, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: first ? 0 : 1, borderTopColor: colors.border }}>
+      <TokenIcon symbol={h.symbol} logo={logo} seed={h.contract ?? h.symbol} size={38} badge={ic.badge} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={{ fontSize: 15.5, lineHeight: 20, fontFamily: fontFamily.bold, color: colors.text }}>{holdingLabel(h.name, cfg.name, [h.symbol])}</Text>
+        <Text numberOfLines={1} tabular style={{ fontSize: 12.5, lineHeight: 17, color: colors.textSecondary }}>{hidden ? '••••' : `${formatTokenAmount(h.raw, h.decimals)} ${h.symbol}`}</Text>
+      </View>
+      <View style={{ alignItems: 'flex-end' }}>
+        <Text tabular numberOfLines={1} style={{ fontSize: 15.5, lineHeight: 20, fontFamily: fontFamily.bold, color: colors.text }}>{hidden ? '••••' : h.price > 0 ? `${formatFiat(h.fiat)} ${sym}` : '—'}</Text>
+        {!hidden ? <Text tabular style={{ fontSize: 12.5, lineHeight: 17, color: !showCh ? colors.textSecondary : ch! >= 0 ? colors.up : colors.down }}>{showCh ? `${ch! >= 0 ? '+' : '−'}${Math.abs(ch!).toFixed(1).replace('.', decimalSeparator())} %` : `0${decimalSeparator()}0 %`}</Text> : null}
+      </View>
+    </KPressable>
+  );
+}
 const NFT_PAGE = 12;
 
 /** Clé de préférence d'un NFT (masqué) : distincte de celle des tokens du même contrat. */
@@ -567,7 +604,7 @@ export default function Home() {
   const rollDir: 'up' | 'down' | 'none' =
     pf.total === prevTotal.current ? 'none' : pf.total > prevTotal.current ? 'up' : 'down';
   const pnlUp = (pf.pnl24h ?? 0) >= 0;
-  const chartWidth = screenW - SCREEN_MARGIN * 2;
+  const chartWidth = screenW - M * 2;
 
   const openHolding = (h: Holding) => {
     if (h.kind === 'native' && h.coingeckoId) return router.push({ pathname: '/token/[id]', params: { id: h.coingeckoId, chain: h.chainId } });
@@ -665,7 +702,7 @@ export default function Home() {
         */
         scrollEventThrottle={1}
         style={{ flex: 1, alignSelf: 'stretch' }}
-        contentContainerStyle={{ paddingTop: insets.top + space[2], paddingHorizontal: SCREEN_MARGIN, paddingBottom: insets.bottom + 120, gap: space[6] }}
+        contentContainerStyle={{ paddingTop: insets.top + 6, paddingHorizontal: M, paddingBottom: insets.bottom + 120, gap: GAP }}
         refreshControl={
           /*
              Indicateur DISCRET : c'est l'Aura qui porte l'information de
@@ -684,35 +721,28 @@ export default function Home() {
       >
         {/* Tout ce qui est posé sur le ciel se dessine pour lui (texte crème, verre). */}
         <>
-        <View style={{ gap: space[5], marginBottom: -space[2] }}>
+        <View style={{ gap: GAP }}>
         {/* ── En-tête, comme la maquette : la marque à gauche ; réseau, notifications, scanner et avatar à droite ── */}
         {/* 2026-12, inspiré des néobanques : avatar à gauche, compte au centre, deux icônes à droite. */}
-        <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(0)} style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+        <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(0)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           {/* L'avatar de l'utilisateur (celui de l'app) ouvre les réglages ; à côté, le wallet et le compte. */}
-          <KPressable onPress={() => router.navigate('/menu')} accessibilityLabel={t("settings")} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
-            <WalletAvatar size={44} />
+          <KPressable onPress={() => router.navigate('/menu')} accessibilityLabel={t("settings")} style={{ width: 42, height: 42, alignItems: 'center', justifyContent: 'center' }}>
+            <WalletAvatar size={42} />
           </KPressable>
-          <Text variant="display" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>{t("navHome")}</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-            {/* Sauvegarde non vérifiée : un badge discret à côté de la cloche, plus un bandeau au milieu de l'écran. */}
+          <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, fontSize: 30, lineHeight: 36, fontFamily: fontFamily.bold, letterSpacing: -0.6, color: colors.text }}>{t("navHome")}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             {!backupVerified && !watchOnly ? (
-              <View>
-                <IconButton icon="security" label={t("unverifiedBackupWarning")} tone="surface" onPress={() => router.push('/reveal-phrase')} />
-                <View pointerEvents="none" style={{ position: 'absolute', top: 4, right: 4, width: 11, height: 11, borderRadius: radii.full, borderWidth: 2, borderColor: colors.bg, backgroundColor: colors.warning }} />
-              </View>
+              <HeadButton icon="security" label={t("unverifiedBackupWarning")} onPress={() => router.push('/reveal-phrase')} dot={colors.warning} />
             ) : null}
-            <View>
-              <IconButton icon="bell" label={t("labelNotifications")} tone="surface" onPress={() => router.push('/notifications')} />
-              {unread > 0 ? <View style={{ position: 'absolute', top: 11, right: 11, width: 8, height: 8, borderRadius: radii.full, backgroundColor: colors.text }} /> : null}
-            </View>
-            <IconButton icon="scan" label={t("scanQr")} tone="surface" onPress={() => router.push('/scan')} />
+            <HeadButton icon="bell" label={t("labelNotifications")} onPress={() => router.push('/notifications')} dot={unread > 0 ? colors.text : undefined} />
+            <HeadButton icon="scan" label={t("scanQr")} onPress={() => router.push('/scan')} />
           </View>
         </Animated.View>
 
 
         {/* ── LA CARTE DU SOLDE : libellé + œil, montant aligné à gauche, vague discrète en fond, courbe repliable ── */}
-        <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(70)} style={[{ backgroundColor: colors.surface1, borderRadius: radii.xl, borderWidth: mode === 'dark' ? 1 : 0, borderColor: colors.border, overflow: 'hidden' }, { padding: space[5], gap: space[3] }]}>
-        <Animated.View style={[{ gap: space[1], alignItems: 'center', paddingTop: space[2] }, bigBalanceStyle]}>
+        <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(70)} style={[{ backgroundColor: colors.surface1, borderRadius: 24, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' }, { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 14, gap: 8 }]}>
+        <Animated.View style={[{ gap: 8, alignItems: 'center', paddingTop: 6 }, bigBalanceStyle]}>
                     <KPressable onLongPress={toggleHidden} delayLongPress={350} accessibilityLabel={hidden ? t("a11yHiddenBalance") : t("a11yVisibleBalance")} style={{ alignSelf: 'stretch', alignItems: 'center' }}>
             {initialLoading ? (
               <Skeleton width={220} height={52} />
@@ -729,14 +759,14 @@ export default function Home() {
               </Animated.View>
             )}
           </KPressable>
-          <View style={{ height: 28, justifyContent: 'center', alignItems: 'center' }}>
+          <View style={{ height: 26, justifyContent: 'center', alignItems: 'center' }}>
             {scrub ? (
               <Text variant="caption" tone="secondary">{fmtDate(scrub.t, period, locale)}</Text>
             ) : hidden || initialLoading ? null : pf.pnl24h != null ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 28, paddingHorizontal: space[3], borderRadius: radii.full, backgroundColor: colors.surface2 }}>
-                <Icon name={pnlUp ? 'trendUp' : 'trendDown'} size={14} color={pnlUp ? colors.up : colors.down} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 26, paddingHorizontal: 10, borderRadius: radii.full, backgroundColor: colors.surface2 }}>
+                <Icon name={pnlUp ? 'trendUp' : 'trendDown'} size={13} color={pnlUp ? colors.up : colors.down} />
                 {/* Sur le ciel, le texte reste crème (lisible sur tout ciel) : le sens est dans le signe et la flèche colorée. */}
-                <Text variant="caption" tabular style={{ fontFamily: fontFamily.semibold }}>
+                <Text tabular style={{ fontSize: 12, lineHeight: 16, fontFamily: fontFamily.bold, color: colors.text }}>
                 {pnlUp ? '+' : '−'}{formatFiat(Math.abs(pf.pnl24h))} {sym} · {t("today")}{pf.pnl24hPct != null ? ` (${pnlUp ? '+' : '−'}${Math.abs(pf.pnl24hPct).toFixed(1).replace('.', decimalSeparator())} %)` : ''}
                 </Text>
               </View>
@@ -751,8 +781,8 @@ export default function Home() {
             )}
           </View>
           {/* Le wallet et le compte, sous le montant (comme les néobanques) : un tap pour en changer. */}
-          <KPressable onPress={() => router.push('/accounts')} accessibilityLabel={`${greeting} · ${t("a11ySwitchAccount")}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: space[1], paddingHorizontal: space[2] }}>
-            <Text variant="body" tone="secondary" numberOfLines={1}>{activeWallet ? walletDisplayName(activeWallet, walletPosition(wallets, activeWallet.id), t) : 'Kalyx'} · {accountDisplayName(stored, t)}</Text>
+          <KPressable onPress={() => router.push('/accounts')} accessibilityLabel={`${greeting} · ${t("a11ySwitchAccount")}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: space[2] }}>
+            <Text numberOfLines={1} style={{ fontSize: 14, lineHeight: 20, fontFamily: fontFamily.regular, color: colors.textSecondary }}>{activeWallet ? walletDisplayName(activeWallet, walletPosition(wallets, activeWallet.id), t) : 'Kalyx'} · {accountDisplayName(stored, t)}</Text>
             <Icon name="caretDown" size={14} tone="muted" />
           </KPressable>
         </Animated.View>
@@ -776,9 +806,9 @@ export default function Home() {
           {/* Une seule rangée d'actions, compacte : carré arrondi + libellé dessous. Le swap reste au bouton central. */}
           <View style={{ flexDirection: 'row', gap: space[2] }}>
             {([['buy', t("buy"), () => router.push('/buy')], ['receive', t("actionReceive"), () => router.push('/receive')], ['send', t("actionSend"), () => router.push('/send')], ['yield', t("actionEarn"), () => router.navigate('/earn')]] as const).map(([ic, label, go], i) => (
-              <KPressable key={ic} onPress={go} haptic="light" pressScale={0.94} accessibilityRole="button" accessibilityLabel={label} style={{ flex: 1, height: 92, borderRadius: radii.xl, backgroundColor: i === 0 ? colors.primary : colors.surface1, borderWidth: mode === 'dark' && i !== 0 ? 1 : 0, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-                <Icon name={ic} size={26} color={i === 0 ? colors.onPrimary : colors.text} weight="bold" />
-                <Text variant="caption" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontFamily: fontFamily.semibold, color: i === 0 ? colors.onPrimary : colors.text }}>{label}</Text>
+              <KPressable key={ic} onPress={go} haptic="light" pressScale={0.94} accessibilityRole="button" accessibilityLabel={label} style={{ flex: 1, height: 84, borderRadius: 22, backgroundColor: i === 0 ? colors.primary : colors.surface1, borderWidth: i !== 0 ? 1 : 0, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', gap: 7 }}>
+                <Icon name={ic} size={24} color={i === 0 ? colors.onPrimary : colors.text} weight="bold" />
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontSize: 12.5, lineHeight: 16, fontFamily: fontFamily.bold, color: i === 0 ? colors.onPrimary : colors.text }}>{label}</Text>
               </KPressable>
             ))}
           </View>
@@ -791,9 +821,9 @@ export default function Home() {
           LA FEUILLE : les tuiles d'action sont à cheval sur le bord du ciel,
           puis tout le reste monte sur un fond plein aux coins arrondis.
         */}
-        <View style={{ marginHorizontal: -SCREEN_MARGIN, minHeight: windowH }} onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.y + 46); setHeroH((cur) => (cur === h ? cur : h)); }}>
+        <View style={{ marginHorizontal: -M, minHeight: windowH }} onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.y + 46); setHeroH((cur) => (cur === h ? cur : h)); }}>
           {/* Refonte 2026-11 : plus de « feuille » à coins ronds ; le ciel se FOND dans le fond de l'app, sans ligne nette. */}
-          <View style={{ paddingHorizontal: SCREEN_MARGIN, paddingTop: space[5], gap: space[5] }}>
+          <View style={{ paddingHorizontal: M, gap: GAP }}>
 
         {/* dApp mise de côté : un geste pour la retrouver telle quelle. */}
         {parked ? (
@@ -813,12 +843,12 @@ export default function Home() {
         {backupVerified || watchOnly ? <HomeNudge /> : null}
 
         {/* ── Tokens · NFT · Activité ── */}
-        <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(260)} style={{ gap: space[3] }}>
-          {/* Un seul titre de section, gros et gras ; à droite, l'autre vue (NFT ou Tokens). L'activité a son onglet. */}
+        <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(260)} style={{ gap: GAP }}>
+          {/* Titre de section (maquette A) : « Tokens » à gauche, « Tout afficher » à droite. */}
           <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
-            <Text variant="title2" style={{ fontFamily: fontFamily.bold }}>{tab === 'nft' ? t("tabNft") : t("tabTokens")}</Text>
-            <KPressable onPress={() => { haptic.selection(); setTab(tab === 'nft' ? 'tokens' : 'nft'); }} hitSlop={8}>
-              <Text variant="caption" tone="secondary" style={{ fontFamily: fontFamily.semibold }}>{tab === 'nft' ? t("tabTokens") : t("tabNft")}</Text>
+            <Text style={{ fontSize: 20, lineHeight: 26, fontFamily: fontFamily.bold, letterSpacing: -0.3, color: colors.text }}>{t("tabTokens")}</Text>
+            <KPressable onPress={() => { haptic.selection(); setTokenLimit(Number.MAX_SAFE_INTEGER); if (!showSmall && small.length) toggleSmall(); }} hitSlop={8}>
+              <Text style={{ fontSize: 13, lineHeight: 18, fontFamily: fontFamily.semibold, color: colors.textSecondary }}>{t("homeShowAll")}</Text>
             </KPressable>
           </View>
 
@@ -859,7 +889,7 @@ export default function Home() {
               </>
             ) : (
               <>
-                <Card padded={false} style={{ shadowOpacity: 0, elevation: 0, borderTopColor: colors.border }}>
+                <View style={{ backgroundColor: colors.surface1, borderRadius: 24, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14, paddingVertical: 4 }}>
                   {/*
                     CASCADE À L'ARRIVÉE. `cascadeDelay` était défini dans
                     `ui/motion` et utilisé NULLE PART : les listes apparaissaient
@@ -870,26 +900,10 @@ export default function Home() {
                   */}
                   {shownTokens.slice(0, tokenLimit).map((h, i, arr) => (
                     <FadeInUp key={h.id} delay={cascadeDelay(i)}>
-                      <TokenRow
-                        symbol={h.symbol}
-                        name={holdingLabel(h.name, getAdapter(h.chainId).config.name, [h.symbol])}
-                        {...(() => {
-                          const ic = holdingIcon(h, getAdapter(h.chainId).config, chainIconUrl(h.chainId));
-                          return { logo: ic.logo, chainBadge: ic.badge };
-                        })()}
-                        chainId={h.chainId}
-                        address={h.contract ?? h.chainId}
-                        balance={`${formatTokenAmount(h.raw, h.decimals)} ${h.symbol}`}
-                        fiat={h.price > 0 ? `${formatFiat(h.fiat)} ${sym}` : undefined}
-                        changePct={h.change24h}
-                        spark={h.coingeckoId ? sparks[h.coingeckoId] : undefined}
-                        hidden={hidden}
-                        onPress={() => openHolding(h)}
-                      />
-                      {i < arr.length - 1 ? <Divider inset={68} /> : null}
+                      <HomeTokenRow h={h} first={i === 0} hidden={hidden} sym={sym} onPress={() => openHolding(h)} />
                     </FadeInUp>
                   ))}
-                </Card>
+                </View>
                 {shownTokens.length > tokenLimit ? (
                   <KPressable onPress={() => setTokenLimit((n) => n + LIST_PAGE)} style={{ alignSelf: 'center', paddingVertical: space[2] }}>
                     <Text variant="caption" style={{ color: colors.primary }}>{fill(t('showMoreCount'), { count: String(shownTokens.length - tokenLimit) })}</Text>

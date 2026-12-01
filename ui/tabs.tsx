@@ -50,16 +50,16 @@ export const useTabBar = create<{ hidden: boolean; setHidden: (h: boolean) => vo
 
 /** Or de la marque (logo) : exporté pour les écrans qui le citent encore. */
 export const GOLD = BRAND_GOLD.light;
-const NAV_H = 74;
+const NAV_H = 60;
 /** Diamètre du bouton central, et de combien il dépasse au-dessus de la barre. */
-const ORB = 62;
+const ORB = 50;
 /** Refonte 2026-11 : barre flottante en pilule, le bouton central est DANS la barre (plus de bosse). */
 const ORB_LIFT = 0;
-const BAR_GAP = 4;
+const BAR_GAP = 8;
 /** Rebord de la matière de la barre autour du bouton central : la « bosse ». */
 const ORB_RING = 0;
 /** Disque de l'onglet actif. */
-const DOT = 54;
+const DOT = 44;
 
 const TABS: { key: MainTab; icon: IconName; label: (t: (k: Key) => string) => string }[] = [
   { key: 'home', icon: 'tabHome', label: (t) => t('navHome') },
@@ -96,7 +96,7 @@ function NavItem({ icon, label, on }: { icon: IconName; label: string; on: boole
   // Icônes seules (2026-12) : l'onglet actif se lit par son rond, comme les néobanques.
   return (
     <Reanimated.View style={[{ width: DOT, height: DOT, alignItems: 'center', justifyContent: 'center' }, iconStyle]}>
-      <Icon name={icon} size={26} color={on ? onInk : colors.textSecondary} />
+      <Icon name={icon} size={22} color={on ? onInk : colors.textSecondary} />
     </Reanimated.View>
   );
 }
@@ -252,7 +252,7 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
             style={{
               height: NAV_H,
               borderRadius: radii.full,
-              backgroundColor: colors.surface1,
+              backgroundColor: dark ? colors.surface1 : '#FFFFFF',
               borderWidth: 1,
               borderColor: dark ? colors.rim : colors.border,
               flexDirection: 'row',
@@ -315,7 +315,7 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
                 </Svg>
                 <Reanimated.View style={orbIconStyle}>
                   <Reanimated.View style={swapIconStyle}>
-                    <Icon name="swapVertical" size={28} color={colors.onPrimary} />
+                    <Icon name="swapVertical" size={22} color={colors.onPrimary} />
                   </Reanimated.View>
                 </Reanimated.View>
                 <Reanimated.View pointerEvents="none" style={[{ position: 'absolute' }, closeStyle]}>

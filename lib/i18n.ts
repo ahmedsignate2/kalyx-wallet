@@ -1076,6 +1076,7 @@ const en = {
   clearWord: "Clear",
   collapse: "Collapse",
   viewAllWord: "View all",
+  homeShowAll: "Show all",
   searchGoogleOrUrl: "Search Google or enter a URL",
   suspiciousDomainBanner:
     "This domain resembles a known brand without being its official site. Don’t sign anything.",
@@ -3591,6 +3592,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     clearWord: "Effacer",
     collapse: "Réduire",
     viewAllWord: "Voir tout",
+    homeShowAll: "Tout afficher",
     searchGoogleOrUrl: "Rechercher sur Google ou saisir une URL",
     suspiciousDomainBanner:
       "Ce domaine ressemble à une marque connue sans en être le site officiel. Ne signe rien.",
