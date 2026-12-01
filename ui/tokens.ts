@@ -52,10 +52,10 @@ export type Palette = { [K in keyof typeof dark]: string };
  * la lumière, une encre presque noire (bleu nuit) pour l'action principale.
  */
 export const light: Palette = {
-  bg: '#F2F2F2',
-  surface1: '#FFFFFF',
-  surface2: '#EDEDED',
-  surface3: '#E0E0E0',
+  bg: '#FFFFFF',
+  surface1: '#F5F5F7',
+  surface2: '#EBEBEF',
+  surface3: '#DEDEE3',
   border: 'rgba(0,0,0,0.09)',
   rim: 'rgba(0,0,0,0.06)',
   text: '#000000',

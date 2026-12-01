@@ -54,6 +54,7 @@ import { usePortfolioStore, splitHoldings, verifiedSymbols, verifiedContracts, v
 import { useContacts } from '../../lib/contactsStore';
 import { haptic } from '../../lib/haptics';
 import { toast } from '../../lib/toast';
+import * as Clipboard from 'expo-clipboard';
 import { isDeviceCompromised } from '../../lib/deviceSecurity';
 import { IS_BETA } from '../../lib/appStage';
 import { getAdapter, getMarketsByIds, peekMarketsByIds, nativeOfChain, chainNameOf, chainIconUrl, formatFiat, formatTokenAmount, humanizeTx, type ChartPoint, type NftItem } from '../../src';
@@ -692,6 +693,13 @@ export default function Home() {
             </KPressable>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: -space[2] }}>
+            {/* Sauvegarde non vérifiée : un badge discret à côté de la cloche, plus un bandeau au milieu de l'écran. */}
+            {!backupVerified && !watchOnly ? (
+              <View>
+                <IconButton icon="security" label={t("unverifiedBackupWarning")} tone="ghost" onPress={() => router.push('/reveal-phrase')} />
+                <View pointerEvents="none" style={{ position: 'absolute', top: 11, right: 11, width: 9, height: 9, borderRadius: radii.full, borderWidth: 2, borderColor: colors.bg, backgroundColor: colors.warning }} />
+              </View>
+            ) : null}
             <View>
               <IconButton icon="bell" label={t("labelNotifications")} tone="ghost" onPress={() => router.push('/notifications')} />
               {unread > 0 ? <View style={{ position: 'absolute', top: 11, right: 11, width: 8, height: 8, borderRadius: radii.full, backgroundColor: colors.text }} /> : null}
@@ -702,7 +710,7 @@ export default function Home() {
 
 
         {/* ── LA CARTE DU SOLDE : montant centré, réseau, deux grands boutons, courbe repliable ── */}
-        <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(70)} style={[{ backgroundColor: colors.surface1, borderRadius: radii.xl, borderWidth: mode === 'dark' ? 1 : 0, borderColor: colors.border, ...(mode === 'light' ? { shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 16, shadowOffset: { width: 0, height: 4 }, elevation: 2 } : {}) }, { padding: space[5], gap: space[4] }]}>
+        <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(70)} style={[{ backgroundColor: colors.surface1, borderRadius: radii.xl, borderWidth: mode === 'dark' ? 1 : 0, borderColor: colors.border,  }, { padding: space[5], gap: space[4] }]}>
         <Animated.View style={[{ gap: space[1], alignItems: 'center' }, bigBalanceStyle]}>
                     <KPressable onLongPress={toggleHidden} delayLongPress={350} accessibilityLabel={hidden ? t("a11yHiddenBalance") : t("a11yVisibleBalance")}>
             {initialLoading ? (
@@ -737,15 +745,16 @@ export default function Home() {
           </View>
         </Animated.View>
 
-          {/* Réseau actif, sous le montant (un tap ouvre le sélecteur). */}
-          <KPressable onPress={() => router.push('/networks')} accessibilityLabel={`${t('network')} : ${getAdapter(activeChain).config.name}`} style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, height: 28, paddingHorizontal: space[3], borderRadius: radius.round, backgroundColor: colors.surface2, marginTop: -space[2] }}>
-            {chainIconUrl(activeChain) ? <LogoImage uri={chainIconUrl(activeChain)!} size={16} /> : null}
-            <Text variant="small" tone="secondary" numberOfLines={1}>{getAdapter(activeChain).config.name}</Text>
-            <Icon name="caretDown" size={10} tone="muted" />
-          </KPressable>
-          <View style={{ flexDirection: 'row', gap: space[2] }}>
-            <Button label={t("actionReceive")} icon="receive" onPress={() => router.push('/receive')} style={{ flex: 1 }} />
-            <Button label={t("actionSend")} icon="send" variant="secondary" onPress={() => router.push('/send')} style={{ flex: 1 }} />
+          {/* Une seule rangée d'actions, compacte : carré arrondi + libellé dessous. Le swap reste au bouton central. */}
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            {([['buy', t("buy"), () => router.push('/buy')], ['receive', t("actionReceive"), () => router.push('/receive')], ['send', t("actionSend"), () => router.push('/send')], ['staking', t("actionEarn"), () => router.navigate('/earn')]] as const).map(([ic, label, go], i) => (
+              <KPressable key={ic} onPress={go} haptic="light" pressScale={0.92} accessibilityRole="button" accessibilityLabel={label} style={{ alignItems: 'center', gap: 6, width: 72 }}>
+                <View style={{ width: 56, height: 56, borderRadius: radii.lg, backgroundColor: i === 0 ? colors.primary : colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name={ic} size={22} color={i === 0 ? colors.onPrimary : colors.text} />
+                </View>
+                <Text variant="small" numberOfLines={1} style={{ fontFamily: fontFamily.semibold }}>{label}</Text>
+              </KPressable>
+            ))}
           </View>
           {/* La courbe se déplie au besoin : l'écran reste calme par défaut. */}
           {showChart ? (
@@ -774,24 +783,7 @@ export default function Home() {
         */}
         <View style={{ marginHorizontal: -SCREEN_MARGIN, minHeight: windowH }} onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.y + 46); setHeroH((cur) => (cur === h ? cur : h)); }}>
           {/* Refonte 2026-11 : plus de « feuille » à coins ronds ; le ciel se FOND dans le fond de l'app, sans ligne nette. */}
-          <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(150)} style={{ flexDirection: 'row', gap: space[2], paddingHorizontal: SCREEN_MARGIN }}>
-            {([['buy', t("buy"), () => router.push('/buy')], ['staking', t("actionEarn"), () => router.navigate('/earn')]] as const).map(([ic, label, go]) => (
-              <KPressable key={ic} onPress={go} haptic="light" accessibilityRole="button" accessibilityLabel={label} style={[{ backgroundColor: colors.surface1, borderRadius: radii.xl, borderWidth: mode === 'dark' ? 1 : 0, borderColor: colors.border, ...(mode === 'light' ? { shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 16, shadowOffset: { width: 0, height: 4 }, elevation: 2 } : {}) }, { flex: 1, height: 64, flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[4] }]}>
-                <View style={{ width: 36, height: 36, borderRadius: radii.md, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}><Icon name={ic} size={18} color={colors.text} /></View>
-                <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>{label}</Text>
-                <Icon name="chevron" size={14} tone="muted" />
-              </KPressable>
-            ))}
-          </Animated.View>
           <View style={{ paddingHorizontal: SCREEN_MARGIN, paddingTop: space[5], gap: space[5] }}>
-        {/* Sauvegarde sautée : bandeau permanent (§4.9) */}
-        {!backupVerified && !watchOnly ? (
-          <KPressable onPress={() => router.push('/reveal-phrase')} style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: 48, paddingHorizontal: space[3], paddingVertical: space[2], borderRadius: radii.lg, backgroundColor: mode === 'dark' ? 'rgba(255,181,71,0.11)' : 'rgba(143,90,8,0.08)' }}>
-            <Icon name="warning" size={18} color={colors.warning} />
-            <Text variant="caption" style={{ flex: 1 }}>{t("unverifiedBackupWarning")}</Text>
-            <Icon name="chevron" size={14} tone="muted" />
-          </KPressable>
-        ) : null}
 
         {/* dApp mise de côté : un geste pour la retrouver telle quelle. */}
         {parked ? (
@@ -830,7 +822,21 @@ export default function Home() {
             ) : pf.holdings.length === 0 ? (
               <>
               <View>
-                <EmptyState icon="receive" title={t("emptyTokensTitle")} body={t("emptyTokensBody")} actionLabel={t("actionReceive")} onAction={() => router.push('/receive')} />
+                {/* Plus de grand vide : trois façons d'alimenter le wallet, tout de suite. */}
+                <Text variant="bodyStrong" style={{ marginBottom: space[2] }}>{t("emptyTokensTitle")}</Text>
+                <View style={{ backgroundColor: colors.surface1, borderRadius: radii.xl, overflow: 'hidden' }}>
+                  {([
+                    ['card', t("buyCrypto"), () => router.push('/buy')],
+                    ['wallets', t("actionReceive"), () => router.push('/receive')],
+                    ['copy', t("copyAddress"), async () => { if (!evmAddress) return; await Clipboard.setStringAsync(evmAddress); haptic.light(); toast.success(t("addressCopied")); }],
+                  ] as const).map(([ic, label, go], i) => (
+                    <KPressable key={ic} onPress={go} noScale accessibilityRole="button" accessibilityLabel={label} style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 60, paddingHorizontal: space[4], borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
+                      <View style={{ width: 36, height: 36, borderRadius: radii.md, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}><Icon name={ic} size={18} color={colors.text} /></View>
+                      <Text variant="body" style={{ flex: 1 }}>{label}</Text>
+                      <Icon name="chevron" size={14} tone="muted" />
+                    </KPressable>
+                  ))}
+                </View>
                 {/* Hors ligne → « réseau injoignable » ; sinon un échec de lecture (RPC, chaîne) : ne pas accuser le réseau. */}
                 {pf.error ? <Text variant="caption" tone="warning" style={{ textAlign: 'center' }}>{t(online ? 'balancesLoadFailed' : 'errNetworkOffline')}</Text> : null}
               </View>
