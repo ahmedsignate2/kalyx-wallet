@@ -24,20 +24,20 @@ import { Platform, type TextStyle } from 'react-native';
  * vient des niveaux de surface et d'un liseré de lumière en haut des cartes.
  */
 export const dark = {
-  bg: '#0B0B10', // Nuit
-  surface1: '#17171F', // conteneurs (un cran au-dessus de la Nuit : jamais « noir plat »)
-  surface2: '#1F1F2A', // sheets, inputs
-  surface3: '#2A2A37', // pressé, survol, disques
-  border: 'rgba(255,244,230,0.09)',
-  /** Liseré du HAUT des cartes : la lumière d'en haut accroche l'arête, la carte prend du volume. */
-  rim: 'rgba(255,244,230,0.17)',
-  text: '#F5F1EA',
-  textSecondary: '#A29D95',
-  textTertiary: '#8A857D',
-  primary: '#F6EEE2', // bouton principal : une lumière crème
-  onPrimary: '#0B0B10',
-  /** Accent UNIQUE de l'interface : l'or de la marque (refonte 2026-11). */
-  warm: '#E6C682',
+  // Refonte 2026-12 : NOIR ET BLANC. Aucune teinte décorative ; seules les couleurs de sens restent (gain, perte, alerte, danger).
+  bg: '#000000',
+  surface1: '#0E0E0E',
+  surface2: '#171717',
+  surface3: '#242424',
+  border: 'rgba(255,255,255,0.10)',
+  rim: 'rgba(255,255,255,0.14)',
+  text: '#FFFFFF',
+  textSecondary: '#A3A3A3',
+  textTertiary: '#8A8A8A',
+  primary: '#FFFFFF',
+  onPrimary: '#000000',
+  /** Accent = le blanc lui-même (sélection, lien, point actif). */
+  warm: '#FFFFFF',
   up: '#3CD98A',
   down: '#FF6B5E',
   warning: '#FFB547',
@@ -52,19 +52,18 @@ export type Palette = { [K in keyof typeof dark]: string };
  * la lumière, une encre presque noire (bleu nuit) pour l'action principale.
  */
 export const light: Palette = {
-  bg: '#F4EEE5',
-  surface1: '#FFFBF5',
-  surface2: '#EFE7DB',
-  surface3: '#E6DCCC',
-  border: 'rgba(70,48,24,0.09)',
-  rim: 'rgba(255,255,255,0.9)',
-  text: '#1D1A16',
-  textSecondary: '#6B6358',
-  textTertiary: '#7A7063',
-  primary: '#1E1C2A',
-  onPrimary: '#FFF8EE',
-  /** Accent UNIQUE : or foncé, lisible sur la crème (≥ 4,5:1). */
-  warm: '#8E6420',
+  bg: '#FFFFFF',
+  surface1: '#F5F5F5',
+  surface2: '#EDEDED',
+  surface3: '#E0E0E0',
+  border: 'rgba(0,0,0,0.09)',
+  rim: 'rgba(0,0,0,0.06)',
+  text: '#000000',
+  textSecondary: '#525252',
+  textTertiary: '#6B6B6B',
+  primary: '#000000',
+  onPrimary: '#FFFFFF',
+  warm: '#000000',
   up: '#13793F',
   down: '#C23A30',
   warning: '#8F5A08',
@@ -78,8 +77,8 @@ export const light: Palette = {
  */
 export type ActionTint = 'send' | 'receive' | 'swap' | 'earn' | 'buy';
 const GOLD_TINT = {
-  light: { bg: 'rgba(184,134,58,0.12)', ink: '#8E6420' },
-  dark: { bg: 'rgba(221,181,101,0.14)', ink: '#E6C682' },
+  light: { bg: 'rgba(0,0,0,0.06)', ink: '#000000' },
+  dark: { bg: 'rgba(255,255,255,0.09)', ink: '#FFFFFF' },
 } as const;
 /** Refonte 2026-11 : plus d'arc-en-ciel, chaque geste prend l'or (la couleur n'est plus l'information). */
 export const tints: Record<'dark' | 'light', Record<ActionTint, { bg: string; ink: string }>> = {
@@ -94,11 +93,9 @@ export const tints: Record<'dark' | 'light', Record<ActionTint, { bg: string; in
  * texte posé dessus est toujours clair : chaque ciel est assez profond en haut.
  */
 export type SkyPhase = 'dawn' | 'day' | 'dusk' | 'night';
+const MONO_SKY = { sky: ['#000000', '#050505', '#121212'] as const, sun: '#FFFFFF', dunes: ['#2B2B2B', '#1B1B1B', '#0E0E0E'] as const };
 export const skies: Record<SkyPhase, { sky: readonly [string, string, string]; sun: string; dunes: readonly [string, string, string] }> = {
-  dawn: { sky: ['#2B2A4A', '#8C5C7E', '#F2A88A'], sun: '#FFD9B0', dunes: ['#B0687A', '#7A4566', '#47304F'] },
-  day: { sky: ['#2C4A73', '#5F87B0', '#E9C79C'], sun: '#FFF1D6', dunes: ['#C98E6A', '#9A6450', '#5E3E3E'] },
-  dusk: { sky: ['#1E1D3A', '#6B4A78', '#F09A6E'], sun: '#FFC58A', dunes: ['#A85A66', '#6E3D5C', '#3A2945'] },
-  night: { sky: ['#07070F', '#191A36', '#3A3058'], sun: '#E9E4FF', dunes: ['#2E2848', '#211D36', '#141224'] },
+  dawn: MONO_SKY, day: MONO_SKY, dusk: MONO_SKY, night: MONO_SKY,
 };
 export const skyPhaseAt = (hour: number): SkyPhase => (hour >= 5 && hour < 9 ? 'dawn' : hour < 17 && hour >= 9 ? 'day' : hour >= 17 && hour < 21 ? 'dusk' : 'night');
 
@@ -124,7 +121,7 @@ export const halo = {
      * opacité (0,3). Avec une couleur à 30 % en plus, la frange tombait à 9 %
      * — invisible — et le halo rendait comme une tache grise sur l'Encre.
      */
-    stops: ['#FFFFFF', '#D3E4FF', '#DDB565', 'rgba(221,181,101,0)'] as const,
+    stops: ['#FFFFFF', '#D4D4D4', '#737373', 'rgba(115,115,115,0)'] as const,
     positions: [0, 0.35, 0.7, 1] as const,
     opacity: 1,
   },
@@ -135,7 +132,7 @@ export const halo = {
    * c'est le seul pigment qui se lit sur un fond presque blanc.
    */
   light: {
-    stops: ['rgba(221,181,101,0.62)', 'rgba(221,181,101,0.34)', 'rgba(184,134,58,0.18)', 'rgba(184,134,58,0)'] as const,
+    stops: ['rgba(0,0,0,0.18)', 'rgba(0,0,0,0.10)', 'rgba(0,0,0,0.05)', 'rgba(0,0,0,0)'] as const,
     positions: [0, 0.35, 0.7, 1] as const,
     opacity: 1,
   },
@@ -145,7 +142,7 @@ export const halo = {
  * Or de la marque. Volontairement HORS palette : c'est une identité, pas une
  * couleur d'interface — le logo est le même or sur l'Encre et sur le Papier.
  */
-export const BRAND_GOLD = { light: '#DDB565', deep: '#B8863A' } as const;
+export const BRAND_GOLD = { light: '#FFFFFF', deep: '#BDBDBD' } as const; // noir et blanc (2026-12) : le nom reste pour ne rien casser
 
 /**
  * Particules du lancement. Elles doivent se lire SUR le fond : de la lumière
@@ -154,14 +151,14 @@ export const BRAND_GOLD = { light: '#DDB565', deep: '#B8863A' } as const;
  * absentes — c'est ce qui rendait l'ouverture muette en thème clair.
  */
 export const splashParticles = {
-  dark: ['#FFFFFF', '#CFE3FF', '#FFD9B8', '#E6EEFF'] as const,
-  light: ['#0B0D16', '#2E3A57', '#8A6A2E', '#3F4A66'] as const,
+  dark: ['#FFFFFF', '#E5E5E5', '#BDBDBD', '#F5F5F5'] as const,
+  light: ['#000000', '#262626', '#525252', '#404040'] as const,
 } as const;
 
 /** Traînée qui traverse l'écran : or clair sur l'Encre, or profond sur le Papier. */
 export const splashSweep = {
-  dark: 'rgba(221,181,101,0.55)',
-  light: 'rgba(138,106,46,0.34)',
+  dark: 'rgba(255,255,255,0.5)',
+  light: 'rgba(0,0,0,0.3)',
 } as const;
 
 /* ------------------------------------------------------------------ */

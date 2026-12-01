@@ -29,8 +29,7 @@ import { NftImage } from '../../ui/NftImage';
 import { NftDetailModal } from '../../ui/NftDetailModal';
 import { InteractiveChart } from '../../ui/InteractiveChart';
 import { Icon } from '../../ui/icon';
-import { useTheme, OnSky, skyColors as sky } from '../../ui/theme';
-import { Landscape } from '../../ui/Landscape';
+import { useTheme } from '../../ui/theme';
 import { StatusBar } from 'expo-status-bar';
 import { space, SCREEN_MARGIN, radius, radii, fontFamily, elevation } from '../../ui/tokens';
 import { useSkyPhase } from '../../ui/sky';
@@ -587,7 +586,7 @@ export default function Home() {
         Il reste visible quand le solde est masqué : il ne dit rien du montant
         (le graphique, lui, disparaît).
       */}
-      <Landscape width={screenW} height={(heroH || insets.top + 380) + 40} phase={phase} scrollY={scrollY} sunAt={0.55} veil balanceGlow={mode === 'dark' ? 0.32 : 0.18} />
+      {/* Noir et blanc (2026-12) : plus de paysage coloré derrière l'accueil. */}
       {/*
         Sur le ciel, la barre d'état est claire quel que soit le thème ; dès que
         l'en-tête compact (fond de l'app) la recouvre, elle reprend la teinte du
@@ -672,21 +671,21 @@ export default function Home() {
              décalerait l'origine du défilement lue par l'en-tête compact et le
              halo (interpolations sur `y`).
           */
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} progressViewOffset={insets.top} tintColor={sky.textSecondary} colors={[colors.textTertiary]} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} progressViewOffset={insets.top} tintColor={colors.textSecondary} colors={[colors.textTertiary]} />
         }
         showsVerticalScrollIndicator={false}
       >
         {/* Tout ce qui est posé sur le ciel se dessine pour lui (texte crème, verre). */}
-        <OnSky>
+        <>
         <View style={{ gap: space[5], marginBottom: -space[2] }}>
         {/* ── En-tête, comme la maquette : la marque à gauche ; réseau, notifications, scanner et avatar à droite ── */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+        <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(0)} style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
           {/* Refonte 2026-11 : le soleil, puis le compte en pastille (avatar + nom), comme le prototype. */}
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[2], minWidth: 0 }}>
             <KalyxLogo size={24} />
-            <KPressable onPress={() => router.push('/accounts')} accessibilityLabel={`${greeting} · ${t("a11ySwitchAccount")}`} style={{ flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingLeft: 4, paddingRight: 10, borderRadius: radius.round, backgroundColor: sky.surface1, borderWidth: 1, borderColor: sky.border }}>
+            <KPressable onPress={() => router.push('/accounts')} accessibilityLabel={`${greeting} · ${t("a11ySwitchAccount")}`} style={{ flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingLeft: 4, paddingRight: 10, borderRadius: radius.round, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
               {/* Monogramme du compte (plus d'avatar emoji). */}
-              <Monogram size={26} label={accountDisplayName(stored, t).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('')} bg="#C9B48A" fg="#1D1A16" />
+              <Monogram size={26} label={accountDisplayName(stored, t).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('')} bg={colors.text} fg={colors.bg} />
               <Text variant="caption" numberOfLines={1} style={{ flexShrink: 1, minWidth: 0, fontFamily: fontFamily.semibold }}>{accountDisplayName(stored, t)}</Text>
               <Icon name="caretDown" size={12} tone="muted" />
             </KPressable>
@@ -700,7 +699,7 @@ export default function Home() {
               réduisait le nom du compte à « Co… ». Le nom reste dans le libellé
               (lecteur d'écran) et sur l'écran Réseaux.
             */
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 34, paddingLeft: 7, paddingRight: 8, borderRadius: radius.round, backgroundColor: sky.surface1, borderWidth: 1, borderColor: sky.border, flexShrink: 0 }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 34, paddingLeft: 7, paddingRight: 8, borderRadius: radius.round, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, flexShrink: 0 }}
           >
             {chainIconUrl(activeChain) ? <LogoImage uri={chainIconUrl(activeChain)!} size={20} /> : <Text variant="caption" numberOfLines={1}>{getAdapter(activeChain).config.name}</Text>}
             <Icon name="caretDown" size={12} tone="muted" />
@@ -708,16 +707,16 @@ export default function Home() {
           <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: -space[2] }}>
             <View>
               <IconButton icon="bell" label={t("labelNotifications")} tone="ghost" onPress={() => router.push('/notifications')} />
-              {unread > 0 ? <View style={{ position: 'absolute', top: 11, right: 11, width: 8, height: 8, borderRadius: radii.full, borderWidth: 1.5, borderColor: 'rgba(30,28,42,0.6)', backgroundColor: sky.warm }} /> : null}
+              {unread > 0 ? <View style={{ position: 'absolute', top: 11, right: 11, width: 8, height: 8, borderRadius: radii.full, borderWidth: 1.5, borderColor: 'rgba(30,28,42,0.6)', backgroundColor: colors.text }} /> : null}
             </View>
             {/* Scanner : seule porte d'entrée pour connecter une dApp ou la webapp par QR. */}
             <IconButton icon="scan" label={t("scanQr")} tone="ghost" onPress={() => router.push('/scan')} />
           </View>
-        </View>
+        </Animated.View>
 
 
         {/* ── Solde, posé sur le ciel ── */}
-        <Animated.View style={[{ gap: space[1] }, bigBalanceStyle]}>
+        <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(70)} style={[{ gap: space[1] }, bigBalanceStyle]}>
           <Text variant="small" tone="secondary">{t("homeTotalBalance")}</Text>
           <KPressable onLongPress={toggleHidden} delayLongPress={350} accessibilityLabel={hidden ? t("a11yHiddenBalance") : t("a11yVisibleBalance")}>
             {initialLoading ? (
@@ -739,8 +738,8 @@ export default function Home() {
             {scrub ? (
               <Text variant="caption" tone="secondary">{fmtDate(scrub.t, period, locale)}</Text>
             ) : hidden || initialLoading ? null : pf.pnl24h != null ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 28, paddingHorizontal: space[3], borderRadius: radii.full, backgroundColor: sky.surface2 }}>
-                <Icon name={pnlUp ? 'trendUp' : 'trendDown'} size={14} color={pnlUp ? sky.up : sky.down} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 28, paddingHorizontal: space[3], borderRadius: radii.full, backgroundColor: colors.surface2 }}>
+                <Icon name={pnlUp ? 'trendUp' : 'trendDown'} size={14} color={pnlUp ? colors.up : colors.down} />
                 {/* Sur le ciel, le texte reste crème (lisible sur tout ciel) : le sens est dans le signe et la flèche colorée. */}
                 <Text variant="caption" tabular style={{ fontFamily: fontFamily.semibold }}>
                 {pnlUp ? '+' : '−'}{formatFiat(Math.abs(pf.pnl24h))} {sym} · {t("today")}{pf.pnl24hPct != null ? ` (${pnlUp ? '+' : '−'}${Math.abs(pf.pnl24hPct).toFixed(1).replace('.', decimalSeparator())} %)` : ''}
@@ -753,19 +752,19 @@ export default function Home() {
         </Animated.View>
 
         {/* ── Graphique + périodes ── */}
-        <View style={{ gap: space[3] }}>
+        <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(140)} style={{ gap: space[3] }}>
           {points.length > 1 && !hidden ? (
-            <InteractiveChart points={points} color={mood === 'down' ? '#FFC9BF' : '#FFF1DC'} width={chartWidth} height={72} onScrub={(p) => { if (p && scrub?.t !== p.t) haptic.selection(); setScrub(p); }} />
+            <InteractiveChart points={points} color={colors.text} width={chartWidth} height={72} onScrub={(p) => { if (p && scrub?.t !== p.t) haptic.selection(); setScrub(p); }} />
           ) : (
             <View style={{ height: 40, alignItems: 'center', justifyContent: 'center' }}>
               {chartLoading || initialLoading ? <Skeleton width="100%" height={40} /> : <Text variant="caption" tone="tertiary">{hidden ? ' ' : t("noHistoryYet")}</Text>}
             </View>
           )}
           <Pills items={PERIODS.map((p) => ({ key: p, label: periodLabels[p] || p }))} value={period} onChange={setPeriod} />
-        </View>
+        </Animated.View>
 
         </View>
-        </OnSky>
+        </>
 
         {/*
           LA FEUILLE : les tuiles d'action sont à cheval sur le bord du ciel,
@@ -773,7 +772,6 @@ export default function Home() {
         */}
         <View style={{ marginHorizontal: -SCREEN_MARGIN, minHeight: windowH }} onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.y + 46); setHeroH((cur) => (cur === h ? cur : h)); }}>
           {/* Refonte 2026-11 : plus de « feuille » à coins ronds ; le ciel se FOND dans le fond de l'app, sans ligne nette. */}
-          <LinearGradient pointerEvents="none" colors={['transparent', colors.bg]} style={{ position: 'absolute', top: -24, left: 0, right: 0, height: 70 }} />
           <View pointerEvents="none" style={{ position: 'absolute', top: 46, left: 0, right: 0, bottom: -(insets.bottom + 120), backgroundColor: colors.bg }} />
           <View style={{ flexDirection: 'row', gap: space[2], paddingHorizontal: SCREEN_MARGIN }}>
             <ActionTile index={0} tint="buy" icon="buy" label={t("buy")} onPress={() => router.push('/buy')} />
@@ -810,7 +808,7 @@ export default function Home() {
         {backupVerified || watchOnly ? <HomeNudge /> : null}
 
         {/* ── Tokens · NFT · Activité ── */}
-        <View style={{ gap: space[3] }}>
+        <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(260)} style={{ gap: space[3] }}>
           <TextTabs variant="underline" items={[{ key: 'tokens', label: t("tabTokens") }, { key: 'nft', label: t("tabNft") }, { key: 'activity', label: t("tabActivity") }]} value={tab} onChange={setTab} />
 
           <Animated.View key={tab} entering={reduceMotion ? undefined : FadeInDown.duration(240)} style={{ gap: space[3] }}>
@@ -1014,7 +1012,7 @@ export default function Home() {
             </>
           )}
           </Animated.View>
-        </View>
+        </Animated.View>
           </View>
         </View>
       </Animated.ScrollView>

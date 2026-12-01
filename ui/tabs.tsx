@@ -313,7 +313,7 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
               >
                 {/* Anneau or de 1,5 px : la signature, identique dans les deux thèmes. */}
                 <Svg width={ORB} height={ORB} style={StyleSheet.absoluteFill} pointerEvents="none">
-                  <Circle cx={ORB / 2} cy={ORB / 2} r={ORB / 2 - 0.75} fill="none" stroke={BRAND_GOLD.light} strokeWidth={1.5} />
+                  <Circle cx={ORB / 2} cy={ORB / 2} r={ORB / 2 - 0.75} fill="none" stroke={colors.text} strokeOpacity={0.35} strokeWidth={1.5} />
                 </Svg>
                 <Reanimated.View style={orbIconStyle}>
                   <Reanimated.View style={swapIconStyle}>

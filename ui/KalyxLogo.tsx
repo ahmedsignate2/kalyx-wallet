@@ -18,7 +18,8 @@ import { useEffect, useId } from 'react';
 import { useLoopActive } from './useLoopActive';
 import Animated, { Easing, cancelAnimation, useAnimatedProps, useAnimatedStyle, useDerivedValue, useSharedValue, withDelay, withRepeat, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Stop, G, Rect, Circle } from 'react-native-svg';
-import { springs, BRAND_GOLD } from './tokens';
+import { springs } from './tokens';
+import { useTheme } from './theme';
 
 const RAYS = 16;
 const INNER = 20;
@@ -37,13 +38,15 @@ function ray(i: number) {
 }
 
 export function KalyxLogo({ size = 96 }: { size?: number }) {
+  // Noir et blanc (2026-12) : le logo prend la couleur du texte (blanc sur noir, noir sur blanc).
+  const ink = useTheme().colors.text;
   const gid = `kalyxGold-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   return (
     <Svg width={size} height={size} viewBox="-50 -50 100 100">
       <Defs>
         <LinearGradient id={gid} x1="0" y1="-1" x2="0" y2="1">
-          <Stop offset="0" stopColor={BRAND_GOLD.light} />
-          <Stop offset="1" stopColor={BRAND_GOLD.deep} />
+          <Stop offset="0" stopColor={ink} />
+          <Stop offset="1" stopColor={ink} />
         </LinearGradient>
       </Defs>
       <G>
@@ -135,6 +138,7 @@ export function KalyxLogoIgnite({
    */
   alive?: boolean;
 }) {
+  const ink = useTheme().colors.text;
   const gid = `kalyxGoldLit-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const core = useSharedValue(reduced ? 1 : 0);
   /** Éclosion : la marque s'ouvre au ressort en pivotant, elle ne se pose pas. */
@@ -187,8 +191,8 @@ export function KalyxLogoIgnite({
       <Svg width={size} height={size} viewBox="-50 -50 100 100">
         <Defs>
           <LinearGradient id={gid} x1="0" y1="-1" x2="0" y2="1">
-            <Stop offset="0" stopColor={BRAND_GOLD.light} />
-            <Stop offset="1" stopColor={BRAND_GOLD.deep} />
+            <Stop offset="0" stopColor={ink} />
+            <Stop offset="1" stopColor={ink} />
           </LinearGradient>
         </Defs>
         <G>
