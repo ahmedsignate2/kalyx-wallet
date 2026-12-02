@@ -1,4 +1,4 @@
-import { NovaHero, Pills, Pulse, SectionLabel } from '../ui/nova';
+import { NovaHero, Pills, SectionLabel } from '../ui/nova';
 import { fill } from '../lib/i18n';
 import { ScreenHeader, IconButton, Pressable as KPressable, Button, Checkbox, SegmentedControl, Text as KText, Card, RemoteIcon, Screen, Input } from '../ui/kit';
 import { SafeModal } from '../ui/kit/SafeModal';
@@ -195,7 +195,6 @@ export default function Networks() {
             <KText variant="label">{t('netActive')}</KText>
             <Text style={typography.bodyStrong}>{activeCfg.name}</Text>
           </View>
-          <Pulse size={8} />
         </Card>
       ) : null}
 
