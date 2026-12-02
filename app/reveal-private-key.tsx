@@ -51,7 +51,7 @@ export default function RevealPrivateKey() {
     setPk(await exportPrivateKey(unlock));
   };
 
-  const card = { borderRadius: 24, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border } as const;
+  const card = { borderRadius: 16, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border } as const;
   const WARN: { icon: IconName; text: string }[] = [
     { icon: 'lock', text: t('pkW1') },
     { icon: 'eyeOff', text: t('pkW2') },
@@ -91,7 +91,7 @@ export default function RevealPrivateKey() {
               {/* PAS `selectable` : le menu système copiait la clé sans passer par copySecret. */}
               <Text style={{ fontFamily: monoFont, fontSize: 17, lineHeight: 27, letterSpacing: 0.4, color: colors.text, textAlign: 'center' }}>{pk}</Text>
             </View>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 16, borderRadius: 20, backgroundColor: colors.surface2 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 16, borderRadius: 14, backgroundColor: colors.surface2 }}>
               <Icon name="warning" size={18} color={colors.text} />
               <Text style={{ flex: 1, fontSize: 13.5, lineHeight: 19, color: colors.textSecondary }}>{t('pkVsPhraseNote')}</Text>
             </View>

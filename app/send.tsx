@@ -1009,7 +1009,7 @@ function SendInner() {
         {step === 2 ? (
           <FadeInUp style={{ flex: 1, gap: space[5] }}>
             {/* Le token, qu'on change d'un appui, et les raccourcis de montant. */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 28, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 16, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
               <KPressable noScale onPress={() => !presetToken && !isPrefilledPayment && setPickToken(true)} disabled={presetToken || isPrefilledPayment} accessibilityRole="button" accessibilityLabel={t('sendChooseToken')} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <TokenIcon symbol={symbol} logo={picked ? holdingIcon(picked, chain, chainIconUrl(chain.id)).logo : chainIconUrl(chain.id)} seed={picked?.contract ?? chain.id} size={52} badge={picked ? holdingIcon(picked, chain, chainIconUrl(chain.id)).badge : null} />
                 <View style={{ flex: 1, minWidth: 0 }}>
@@ -1058,7 +1058,7 @@ function SendInner() {
             {amountError && hasEnteredAmount ? <Text variant="caption" tone="danger">{amountError}</Text> : null}
             </View>
             {/* Le destinataire, rappelé ; un appui ramène à son choix. */}
-            <KPressable noScale onPress={() => !isPrefilledPayment && openRecipient()} disabled={isPrefilledPayment} accessibilityRole="button" accessibilityLabel={t("labelTo")} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 28, backgroundColor: colors.surface1, borderWidth: 1, borderColor: recipientOk ? colors.border : colors.text, borderStyle: recipientOk ? 'solid' : 'dashed' }}>
+            <KPressable noScale onPress={() => !isPrefilledPayment && openRecipient()} disabled={isPrefilledPayment} accessibilityRole="button" accessibilityLabel={t("labelTo")} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, backgroundColor: colors.surface1, borderWidth: 1, borderColor: recipientOk ? colors.border : colors.text, borderStyle: recipientOk ? 'solid' : 'dashed' }}>
               {recipientOk ? <AddressGlyph address={recipient} size={52} /> : (
                 <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
                   <Icon name="profile" size={22} color={colors.text} />
@@ -1425,7 +1425,7 @@ function SendInner() {
           if (netMenu) {
             // Choix du réseau : « Tous les réseaux », puis ceux où l'on détient quelque chose.
             const Opt = ({ id, label, logo }: { id: string | null; label: string; logo?: string }) => (
-              <KPressable noScale onPress={() => { haptic.selection(); setNetFilter(id); setNetMenu(false); }} accessibilityRole="radio" accessibilityState={{ selected: netFilter === id }} accessibilityLabel={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, paddingHorizontal: 16, borderRadius: 22, backgroundColor: colors.surface2 }}>
+              <KPressable noScale onPress={() => { haptic.selection(); setNetFilter(id); setNetMenu(false); }} accessibilityRole="radio" accessibilityState={{ selected: netFilter === id }} accessibilityLabel={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, paddingHorizontal: 16, borderRadius: 14, backgroundColor: colors.surface2 }}>
                 {logo ? <LogoImage uri={logo} size={34} /> : <Icon name="networks" size={24} color={colors.text} />}
                 <Text style={{ flex: 1, fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{label}</Text>
                 {netFilter === id ? <Icon name="check" size={24} color={colors.text} /> : null}

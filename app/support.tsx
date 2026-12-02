@@ -123,7 +123,7 @@ function Support() {
   const c = DONATIONS.find((d) => d.key === coin) ?? DONATIONS[0];
   const chain = c ? pickedChain(c) : '';
   const symbol = c ? (c.chains.length > 1 ? getAdapter(chain).config.nativeSymbol : c.symbol) : '';
-  const card = { borderRadius: 24, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border } as const;
+  const card = { borderRadius: 16, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border } as const;
   const rows = (list: { icon: IconName; title: string; text: string }[]) =>
     list.map((r, i) => (
       <View key={r.title} style={{ flexDirection: 'row', gap: 14, alignItems: 'center', paddingVertical: 14, paddingHorizontal: 16, borderTopWidth: i > 0 ? 1 : 0, borderTopColor: colors.border }}>
@@ -167,7 +167,7 @@ function Support() {
               {DONATIONS.map((d) => {
                 const on = d.key === c.key;
                 return (
-                  <KPressable key={d.key} onPress={() => setCoin(d.key)} haptic="light" accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={d.name} style={{ flex: 1, height: 64, borderRadius: 20, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: on ? colors.surface3 : colors.surface2, borderWidth: 1.5, borderColor: on ? colors.text : 'transparent' }}>
+                  <KPressable key={d.key} onPress={() => setCoin(d.key)} haptic="light" accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={d.name} style={{ flex: 1, height: 64, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: on ? colors.surface3 : colors.surface2, borderWidth: 1.5, borderColor: on ? colors.text : 'transparent' }}>
                     <RemoteIcon uri={chainIconUrl(d.key)} label={d.symbol} size={26} />
                     <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, color: colors.text }}>{d.symbol}</Text>
                   </KPressable>
@@ -176,7 +176,7 @@ function Support() {
             </View>
 
             <View style={{ alignItems: 'center', paddingVertical: 4 }}>
-              <View style={{ padding: 14, backgroundColor: '#FFFFFF', borderRadius: 24 }}>
+              <View style={{ padding: 14, backgroundColor: '#FFFFFF', borderRadius: 16 }}>
                 <QRCode value={c.address} size={176} ecl="M" backgroundColor="#FFFFFF" color="#000000" />
               </View>
             </View>

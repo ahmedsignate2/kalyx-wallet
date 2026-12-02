@@ -91,7 +91,7 @@ export default function Invite() {
       <Screen scene="none" footer={
         <View style={{ gap: 10, paddingHorizontal: 16, paddingTop: 10, paddingBottom: insets.bottom + 12, backgroundColor: colors.bg }}>
           {/* Le lien, avec QR et copie (comme Phantom). */}
-          <View style={{ height: 72, borderRadius: 28, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 13, gap: 10 }}>
+          <View style={{ height: 72, borderRadius: 16, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 13, gap: 10 }}>
             <Text numberOfLines={1} style={{ flex: 1, fontSize: 22, letterSpacing: 3, fontFamily: fonts.bold, color: colors.text }}>{code || '—'}</Text>
             <Round icon="scan" label={t('refQr')} onPress={() => setQr(true)} />
             <Round icon="copy" label={t('copyLink')} onPress={copyLink} />
@@ -123,7 +123,7 @@ export default function Invite() {
         </View>
 
         {/* Prochain palier. */}
-        <View style={{ borderRadius: 24, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, padding: 18, gap: 12 }}>
+        <View style={{ borderRadius: 16, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, padding: 18, gap: 12 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
             <Text numberOfLines={2} style={{ flex: 1, fontSize: 15.5, fontFamily: fonts.semibold, color: colors.text }}>
               {next ? t(next.labelKey) : t('refAllTiers')}
@@ -140,7 +140,7 @@ export default function Invite() {
             { label: t('refFriends'), value: String(activeFriends), sub: status?.pendingFriends ? fill(t('refPending'), { n: status.pendingFriends }) : null },
             { label: t('refYourFee'), value: fmtBps(feeNow), sub: status?.discountUntil && Date.now() < status.discountUntil ? fill(t('refUntil'), { date: new Date(status.discountUntil).toLocaleDateString() }) : null },
           ].map((c) => (
-            <View key={c.label} style={{ flex: 1, borderRadius: 24, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, padding: 18, gap: 6 }}>
+            <View key={c.label} style={{ flex: 1, borderRadius: 16, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, padding: 18, gap: 6 }}>
               <Text numberOfLines={1} style={{ fontSize: 15, color: colors.textSecondary }}>{c.label}</Text>
               <Text style={{ fontSize: 28, fontFamily: fonts.bold, color: colors.text, fontVariant: ['tabular-nums'] }}>{c.value}</Text>
               {c.sub ? <Text numberOfLines={1} style={{ fontSize: 13, color: colors.textSecondary }}>{c.sub}</Text> : null}
@@ -174,17 +174,20 @@ export default function Invite() {
               <Text style={{ flex: 1, fontSize: 15.5, lineHeight: 22, color: colors.text }}>{t(k)}</Text>
             </View>
           ))}
-          <View style={{ borderRadius: 24, backgroundColor: colors.surface2, paddingHorizontal: 16, paddingVertical: 4 }}>
+          <View style={{ borderRadius: 16, backgroundColor: colors.surface2, paddingHorizontal: 16, paddingVertical: 4 }}>
             {REF_TIERS.map((x, i) => {
               const done = activeFriends >= x.friends;
               return (
-                <View key={x.friends} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, borderTopWidth: i > 0 ? 1 : 0, borderTopColor: colors.border }}>
-                  <View accessibilityLabel={fill(t('refFriendsN'), { n: x.friends })} style={{ width: 56, flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                    <Text style={{ fontSize: 15, fontFamily: fonts.bold, color: colors.text }}>{x.friends}</Text>
-                    <Icon name="profile" size={15} color={colors.textSecondary} />
+                <View key={x.friends} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderTopWidth: i > 0 ? 1 : 0, borderTopColor: colors.border }}>
+                  {/* Le palier (nombre d'amis) en pastille, puis l'avantage sur toute la largeur et le taux payé dessous. */}
+                  <View accessibilityLabel={fill(t('refFriendsN'), { n: x.friends })} style={{ minWidth: 44, height: 32, paddingHorizontal: 8, borderRadius: 16, backgroundColor: done ? colors.text : colors.surface1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+                    <Text style={{ fontSize: 14, fontFamily: fonts.bold, color: done ? colors.bg : colors.text }}>{x.friends}</Text>
+                    <Icon name="profile" size={13} color={done ? colors.bg : colors.textSecondary} />
                   </View>
-                  <Text style={{ flex: 1, fontSize: 14.5, lineHeight: 20, color: colors.text }}>{t(x.labelKey)}</Text>
-                  {x.bps !== undefined ? <Text style={{ fontSize: 14.5, fontFamily: fonts.bold, color: colors.text, fontVariant: ['tabular-nums'] }}>{fmtBps(x.bps)}</Text> : null}
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={{ fontSize: 15, lineHeight: 20, fontFamily: fonts.semibold, color: colors.text }}>{t(x.labelKey)}</Text>
+                    {x.bps !== undefined ? <Text style={{ fontSize: 13.5, lineHeight: 18, color: colors.textSecondary, fontVariant: ['tabular-nums'] }}>{`${fmtBps(x.bps)}`}</Text> : null}
+                  </View>
                   {done ? <Icon name="check" size={18} color={colors.text} /> : null}
                 </View>
               );
@@ -197,10 +200,10 @@ export default function Invite() {
       {/* QR du lien, à faire scanner. */}
       <Sheet visible={qr} onClose={() => setQr(false)}>
         <View style={{ alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingBottom: 6 }}>
-          <View style={{ padding: 18, backgroundColor: '#FFFFFF', borderRadius: 32, borderWidth: 1, borderColor: colors.border }}>
+          <View style={{ padding: 18, backgroundColor: '#FFFFFF', borderRadius: 18, borderWidth: 1, borderColor: colors.border }}>
             {link ? <QRCode value={link} size={220} ecl="H" backgroundColor="#FFFFFF" color="#000000" /> : null}
             <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
-              <View style={{ backgroundColor: '#FFFFFF', borderRadius: 30, padding: 6 }}><KalyxLogo size={44} color="#000000" /></View>
+              <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 6 }}><KalyxLogo size={44} color="#000000" /></View>
             </View>
           </View>
           <Text style={{ fontSize: 26, fontFamily: fonts.bold, letterSpacing: 3, color: colors.text }}>{code}</Text>
@@ -220,7 +223,7 @@ export default function Invite() {
             placeholder={t('refCodePlaceholder')}
             placeholderTextColor={colors.textTertiary}
             onSubmitEditing={() => void submit()}
-            style={[{ height: 62, borderRadius: 22, backgroundColor: colors.surface2, paddingHorizontal: 20, fontSize: 22, letterSpacing: 4, fontFamily: fonts.bold, color: colors.text, borderWidth: 1, borderColor: error ? colors.danger : 'transparent' }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null]}
+            style={[{ height: 62, borderRadius: 14, backgroundColor: colors.surface2, paddingHorizontal: 20, fontSize: 22, letterSpacing: 4, fontFamily: fonts.bold, color: colors.text, borderWidth: 1, borderColor: error ? colors.danger : 'transparent' }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null]}
           />
           {error ? <Text style={{ fontSize: 14, color: colors.danger }}>{error}</Text> : null}
           <Button label={t('refValidate')} onPress={() => void submit()} loading={busy} disabled={input.length !== REF_CODE_LEN || busy} />

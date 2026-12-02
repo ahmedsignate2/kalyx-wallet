@@ -109,7 +109,7 @@ export default function WalletConnectScreen() {
   const Empty = ({ label }: { label: string }) => <Text style={{ fontSize: 14.5, color: colors.textSecondary }}>{label}</Text>;
   /** Groupe arrondi (comme les Réglages) : les lignes d'une même section. */
   const Group = ({ children }: { children: React.ReactNode }) => (
-    <View style={{ borderRadius: 24, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14 }}>{children}</View>
+    <View style={{ borderRadius: 16, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14 }}>{children}</View>
   );
 
   return (

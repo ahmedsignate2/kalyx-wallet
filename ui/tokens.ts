@@ -280,10 +280,10 @@ export const TOUCH_MIN = 48;
 export const radii = {
   xs: 8,
   sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 24,
-  xxl: 24,
+  md: 10,
+  lg: 14,
+  xl: 16,
+  xxl: 20,
   full: 999,
 } as const;
 

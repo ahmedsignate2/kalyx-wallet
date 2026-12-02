@@ -113,7 +113,7 @@ function PayHeader({ title, onBack }: { title?: string; onBack: () => void }) {
 /** Carte arrondie commune (fond léger, contour fin, coins de 28). */
 function PayCard({ children, padded = true }: { children: React.ReactNode; padded?: boolean }) {
   const { colors } = useTheme();
-  return <View style={{ borderRadius: 28, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, padding: padded ? 16 : 0, gap: 12, overflow: 'hidden' }}>{children}</View>;
+  return <View style={{ borderRadius: 16, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, padding: padded ? 16 : 0, gap: 12, overflow: 'hidden' }}>{children}</View>;
 }
 
 /** Domaines autorisés dans la WebView de capture. */
@@ -606,7 +606,7 @@ function PayScreenInner() {
           alignItems: 'center',
           gap: 12,
           padding: 14,
-          borderRadius: 24,
+          borderRadius: 16,
           borderWidth: 1.5,
           borderColor: active ? colors.text : colors.border,
           backgroundColor: active ? colors.surface2 : colors.surface1,

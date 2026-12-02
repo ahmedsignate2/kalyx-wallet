@@ -26,7 +26,7 @@ const NAV: { key: DockTab; icon: IconName }[] = [
 /** Carte blanche de la colonne de gauche (même rayon que les listes du tableau de bord). */
 function SideCard({ children }: { children: React.ReactNode }) {
   const P = useWebPalette();
-  return <View style={{ backgroundColor: P.surface, borderWidth: 1, borderColor: P.border, borderRadius: 24, overflow: 'hidden' }}>{children}</View>;
+  return <View style={{ backgroundColor: P.surface, borderWidth: 1, borderColor: P.border, borderRadius: 16, overflow: 'hidden' }}>{children}</View>;
 }
 
 /** Le menu : une liste dans une carte, l'onglet actif en couleur, des filets entre les lignes. */
@@ -129,7 +129,7 @@ export function ActionTiles({ onSend, onReceive, onSwap, labels, fill }: { onSen
             flex: fill ? 1 : undefined,
             width: fill ? undefined : 112,
             height: fill ? 70 : 96,
-            borderRadius: 20,
+            borderRadius: 14,
             padding: fill ? 0 : 14,
             alignItems: fill ? 'center' : 'flex-start',
             justifyContent: fill ? 'center' : 'space-between',

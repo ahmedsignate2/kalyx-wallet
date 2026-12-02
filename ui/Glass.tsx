@@ -91,7 +91,7 @@ export function GlassMenu<K extends string>({ visible, title, options, value, on
                 accessibilityRole="radio"
                 accessibilityState={{ selected: on }}
                 accessibilityLabel={o.label}
-                style={{ height: 52, borderRadius: 22, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: on ? (mode === 'dark' ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.05)') : 'transparent' }}
+                style={{ height: 52, borderRadius: 14, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: on ? (mode === 'dark' ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.05)') : 'transparent' }}
               >
                 {o.logo ? <LogoImage uri={o.logo} size={30} /> : o.icon ? <Icon name={o.icon} size={20} color={colors.text} /> : null}
                 <Text numberOfLines={1} style={{ flex: 1, fontSize: 16.5, fontFamily: on ? fontFamily.bold : fontFamily.medium, color: colors.text }}>{o.label}</Text>

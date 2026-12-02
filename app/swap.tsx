@@ -690,7 +690,7 @@ function SwapInner() {
 
   const TokenBlock = ({ label, tok, chainId, value, onPick, right, bottom, muted }: { label: string; tok: Tok | undefined; chainId: string; value: string; onPick: () => void; right?: React.ReactNode; bottom?: React.ReactNode; muted?: boolean }) => (
     // Même carte que celles d'Envoyer : fond léger, contour fin, coins de 28.
-    <View style={{ padding: 18, gap: 10, borderRadius: 28, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
+    <View style={{ padding: 18, gap: 10, borderRadius: 16, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
         <Text style={{ fontSize: 15, fontFamily: fontFamily.semibold, color: colors.textSecondary }}>{label}</Text>
         {right}

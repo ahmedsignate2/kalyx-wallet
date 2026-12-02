@@ -21,7 +21,7 @@ import { useShallow } from 'zustand/react/shallow';
 /** Une carte de réglages : fond surface, bord fin, coins de 24. */
 function Group({ children, padded }: { children: React.ReactNode; padded?: boolean }) {
   const { colors } = useTheme();
-  return <View style={{ backgroundColor: colors.surface1, borderRadius: 24, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 16, paddingVertical: padded ? 14 : 0 }}>{children}</View>;
+  return <View style={{ backgroundColor: colors.surface1, borderRadius: 16, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 16, paddingVertical: padded ? 14 : 0 }}>{children}</View>;
 }
 
 /** Une ligne : titre en gras, sous-titre gris sur une ligne, valeur ou flèche à droite. Pas d'icône. */

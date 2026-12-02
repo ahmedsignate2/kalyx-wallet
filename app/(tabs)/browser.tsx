@@ -1084,7 +1084,7 @@ export default function Browser() {
    */
   const NewTabPage = () => {
     const cat = VERIFIED_DAPPS.find((c) => c.category === category) ?? VERIFIED_DAPPS[0];
-    const group = { borderRadius: 28, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14 } as const;
+    const group = { borderRadius: 16, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14 } as const;
     const sectionTitle = { fontSize: 15, fontFamily: fontFamily.bold, color: colors.textSecondary } as const;
     return (
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, padding: SCREEN_MARGIN, paddingTop: space[3], paddingBottom: insets.bottom + 120, gap: space[4] }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>

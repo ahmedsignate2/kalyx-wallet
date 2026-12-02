@@ -42,7 +42,7 @@ export default function SupportHistoryScreen() {
   const [sending, setSending] = useState(false);
   const [open, setOpen] = useState<StoredTicket | null>(null);
 
-  const card = { borderRadius: 24, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border } as const;
+  const card = { borderRadius: 16, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border } as const;
 
   const exportDiag = async () => {
     if (exporting) return;
@@ -181,7 +181,7 @@ export default function SupportHistoryScreen() {
             autoFocus
             placeholder={t('tkPlaceholder')}
             placeholderTextColor={colors.textTertiary}
-            style={[{ minHeight: 120, maxHeight: 220, borderRadius: 20, backgroundColor: colors.surface2, padding: 16, fontSize: 16, lineHeight: 22, color: colors.text, textAlignVertical: 'top' }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null]}
+            style={[{ minHeight: 120, maxHeight: 220, borderRadius: 14, backgroundColor: colors.surface2, padding: 16, fontSize: 16, lineHeight: 22, color: colors.text, textAlignVertical: 'top' }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null]}
           />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Icon name="security" size={15} color={colors.textSecondary} />
@@ -201,7 +201,7 @@ export default function SupportHistoryScreen() {
               <Icon name="copy" size={14} color={colors.textSecondary} />
             </KPressable>
             {/* Suivi : ce que l'app sait ; la réponse arrive dans Telegram. */}
-            <View style={{ borderRadius: 20, backgroundColor: colors.surface2, padding: 16 }}>
+            <View style={{ borderRadius: 14, backgroundColor: colors.surface2, padding: 16 }}>
               {[
                 { label: t('tkStepCreated'), sub: fmtDate(open.createdAt), done: true },
                 { label: t('tkStepSent'), sub: '@kalyxntw', done: true },

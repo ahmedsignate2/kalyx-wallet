@@ -748,7 +748,7 @@ export default function Home() {
 
 
         {/* ── LA CARTE DU SOLDE : libellé + œil, montant aligné à gauche, vague discrète en fond, courbe repliable ── */}
-        <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(70)} style={[{ backgroundColor: colors.surface1, borderRadius: 24, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' }, { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 14, gap: 8 }]}>
+        <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(70)} style={[{ backgroundColor: colors.surface1, borderRadius: 16, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' }, { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 14, gap: 8 }]}>
         <Animated.View style={[{ gap: 8, alignItems: 'center', paddingTop: 6 }, bigBalanceStyle]}>
                     <KPressable onLongPress={toggleHidden} delayLongPress={350} accessibilityLabel={hidden ? t("a11yHiddenBalance") : t("a11yVisibleBalance")} style={{ alignSelf: 'stretch', alignItems: 'center' }}>
             {initialLoading ? (
@@ -813,7 +813,7 @@ export default function Home() {
           {/* Une seule rangée d'actions, compacte : carré arrondi + libellé dessous. Le swap reste au bouton central. */}
           <View style={{ flexDirection: 'row', gap: space[2] }}>
             {([['buy', t("buy"), () => router.push('/buy')], ['receive', t("actionReceive"), () => router.push('/receive')], ['send', t("actionSend"), () => router.push('/send')], ['yield', t("actionEarn"), () => router.navigate('/earn')]] as const).map(([ic, label, go], i) => (
-              <KPressable key={ic} onPress={go} haptic="light" pressScale={0.94} accessibilityRole="button" accessibilityLabel={label} style={{ flex: 1, height: 84, borderRadius: 22, backgroundColor: i === 0 ? colors.primary : colors.surface1, borderWidth: i !== 0 ? 1 : 0, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', gap: 7 }}>
+              <KPressable key={ic} onPress={go} haptic="light" pressScale={0.94} accessibilityRole="button" accessibilityLabel={label} style={{ flex: 1, height: 84, borderRadius: 14, backgroundColor: i === 0 ? colors.primary : colors.surface1, borderWidth: i !== 0 ? 1 : 0, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', gap: 7 }}>
                 <Icon name={ic} size={24} color={i === 0 ? colors.onPrimary : colors.text} weight="bold" />
                 <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontSize: 12.5, lineHeight: 16, fontFamily: fontFamily.bold, color: i === 0 ? colors.onPrimary : colors.text }}>{label}</Text>
               </KPressable>
@@ -896,7 +896,7 @@ export default function Home() {
               </>
             ) : (
               <>
-                <View style={{ backgroundColor: colors.surface1, borderRadius: 24, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14, paddingVertical: 4 }}>
+                <View style={{ backgroundColor: colors.surface1, borderRadius: 16, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14, paddingVertical: 4 }}>
                   {/*
                     CASCADE À L'ARRIVÉE. `cascadeDelay` était défini dans
                     `ui/motion` et utilisé NULLE PART : les listes apparaissaient

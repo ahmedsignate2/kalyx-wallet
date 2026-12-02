@@ -159,7 +159,7 @@ function ReceiveInner() {
           */}
           {address ? (
             <Rise key={address} delay={60}>
-              <View style={{ padding: 18, backgroundColor: '#FFFFFF', borderRadius: 32, alignItems: 'center', gap: 14, borderWidth: 1, borderColor: colors.border }}>
+              <View style={{ padding: 18, backgroundColor: '#FFFFFF', borderRadius: 18, alignItems: 'center', gap: 14, borderWidth: 1, borderColor: colors.border }}>
                 <View>
                   <QRCode value={address} size={236} ecl="H" backgroundColor="#FFFFFF" color="#000000" />
                   <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
@@ -184,7 +184,7 @@ function ReceiveInner() {
           )}
           {/* L'adresse, par groupes de 4 (à lire à voix haute) ; un appui la copie. */}
           {address ? (
-            <KPressable noScale onPress={copy} accessibilityLabel={fill(t('a11yAddress'), { address: address })} style={{ alignSelf: 'stretch', paddingVertical: 14, paddingHorizontal: 18, borderRadius: 24, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
+            <KPressable noScale onPress={copy} accessibilityLabel={fill(t('a11yAddress'), { address: address })} style={{ alignSelf: 'stretch', paddingVertical: 14, paddingHorizontal: 18, borderRadius: 16, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
               <Text tabular selectable style={{ fontSize: 15, lineHeight: 22, fontFamily: monoFont, color: colors.text, textAlign: 'center' }}>{groupAddress(address)}</Text>
             </KPressable>
           ) : null}

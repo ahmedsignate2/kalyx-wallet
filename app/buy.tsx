@@ -367,7 +367,7 @@ function BuyScreenInner() {
       return (
         <View style={{ flex: 1, gap: space[3] }}>
           {/* Le moyen de paiement (comme Coinbase « Debit Card »), avec les montants rapides. */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 14, borderRadius: 28, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 14, borderRadius: 16, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
             <KPressable noScale onPress={() => setMethodOpen(true)} accessibilityRole="button" accessibilityLabel={t('buyWith')} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <MethodLogo method={method} fiat={fiatCode} />
               <View style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -397,7 +397,7 @@ function BuyScreenInner() {
           </View>
 
           {/* La crypto reçue (et son réseau) ; un appui ouvre le choix. */}
-          <KPressable noScale onPress={() => setPickOpen(true)} accessibilityRole="button" accessibilityLabel={t('buyPickToken')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 28, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
+          <KPressable noScale onPress={() => setPickOpen(true)} accessibilityRole="button" accessibilityLabel={t('buyPickToken')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
             <AssetIcon asset={asset} size={44} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
@@ -428,7 +428,7 @@ function BuyScreenInner() {
             <Text tabular style={{ fontSize: 44, lineHeight: 52, fontFamily: fontFamily.bold, letterSpacing: -1, color: colors.text }}>{amountLabel}</Text>
             <Text tabular style={{ fontSize: 15, color: colors.textSecondary }}>{estimate != null ? fill(t('buyEstimate'), { amount: cryptoLabel(estimate) }) : t('buyStripeFees')}</Text>
           </View>
-          <View style={{ borderRadius: 28, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 18, paddingVertical: 6 }}>
+          <View style={{ borderRadius: 16, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 18, paddingVertical: 6 }}>
             <Row label={t('payToken')} value={asset.symbol} />
             <Row label={t('network')} value={chainNameOf(asset.chainId) ?? asset.chainId} left={<TokenIcon symbol="" logo={chainIconUrl(asset.chainId)} size={18} />} />
             <Row label={t('buyReceiveOn')} value={shortAddress(address)} />
@@ -494,7 +494,7 @@ function BuyScreenInner() {
             <Text tabular style={{ fontFamily: fontFamily.bold, fontSize: 30, lineHeight: 38, color: colors.text }}>{`+${cryptoLabel(tx?.quoteCurrencyAmount)}`}</Text>
             <Text tabular style={{ fontSize: 15, color: colors.textSecondary }}>{tx?.baseCurrencyAmount != null ? `≈ ${money(tx.baseCurrencyAmount)}` : '—'}</Text>
           </View>
-          <View style={{ borderRadius: 28, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 18, paddingVertical: 6 }}>
+          <View style={{ borderRadius: 16, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 18, paddingVertical: 6 }}>
             <Row label={t('buyStatus')} value={status === 'completed' ? t('buyStatusDone') : status === 'failed' ? t('buyStatusFailed') : t('buyStatusPending')} tone={status === 'completed' ? colors.up : status === 'failed' ? colors.danger : undefined} />
             <KPressable
               noScale
@@ -587,7 +587,7 @@ function BuyScreenInner() {
                   accessibilityRole="radio"
                   accessibilityState={{ selected: on }}
                   accessibilityLabel={`${a.symbol} ${chainNameOf(a.chainId) ?? a.chainId}`}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72, marginHorizontal: -8, paddingHorizontal: 8, borderRadius: 20, backgroundColor: on ? colors.surface2 : 'transparent' }}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72, marginHorizontal: -8, paddingHorizontal: 8, borderRadius: 14, backgroundColor: on ? colors.surface2 : 'transparent' }}
                 >
                   <AssetIcon asset={a} size={50} />
                   <View style={{ flex: 1, minWidth: 0 }}>

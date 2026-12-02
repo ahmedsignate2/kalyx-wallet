@@ -13,8 +13,14 @@ import { Icon, type IconName } from '../ui/icon';
 import { fonts, useTheme } from '../ui/theme';
 import { useT } from '../lib/settingsStore';
 import { toast } from '../lib/toast';
+import { fill } from '../lib/i18n';
 import { haptic } from '../lib/haptics';
-import { openTelegramTicket } from '../lib/telegramSupport';
+import { detectSensitiveSecrets } from '../lib/secretDetector';
+import { knownTxHashes } from '../lib/knownTxHashes';
+import { LEGAL_CONSTANTS } from '../src/constants/legal';
+
+/** Adresse des signalements de sécurité (SECURITY.md). */
+const SECURITY_EMAIL = 'security@kalyxwallet.com';
 
 /** Groupe Telegram des bêta-testeurs (même lien que le site, web/lib/links.ts). */
 const TESTERS_GROUP_URL = 'https://t.me/+IDP5k2LI9G4wMjJk';
@@ -34,17 +40,23 @@ export default function FeatureRequestScreen() {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const open = (url: string) => Linking.openURL(url).catch(() => toast.error(t('cannotOpenLink')));
-  const card = { borderRadius: 24, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border } as const;
+  const card = { borderRadius: 16, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border } as const;
 
   const send = async () => {
     const idea = text.trim();
     if (idea.length < 4 || sending) return;
     setSending(true);
     try {
-      await openTelegramTicket(`[IDÉE KALYX]\n• Catégorie : ${t(cat)}\n• Version : ${Constants.expoConfig?.version ?? ''}\n\n${idea}`);
+      // Jamais de phrase ni de clé dans un e-mail (même contrôle que les tickets).
+      const check = detectSensitiveSecrets(idea, knownTxHashes());
+      if (check.hasSecret) throw new Error(check.warningMessage || t('tkPrivacy'));
+      // Sécurité → security@, le reste → support@ ; l'app de messagerie s'ouvre, l'utilisateur envoie.
+      const to = cat === 'frCatSecurity' ? SECURITY_EMAIL : LEGAL_CONSTANTS.CONTACT_EMAIL;
+      const subject = `[Kalyx] ${t(cat)} : ${idea.split('\n')[0].slice(0, 60)}`;
+      const body = `${idea}\n\n— Kalyx ${Constants.expoConfig?.version ?? ''} (${Platform.OS})`;
+      await Linking.openURL(`mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`);
       haptic.success();
       setText('');
-      toast.success(t('feedbackSentDesc'));
     } catch (e) {
       toast.error(t('tkBlocked'), e instanceof Error ? e.message : undefined);
     } finally {
@@ -78,7 +90,6 @@ export default function FeatureRequestScreen() {
         {/* L'idée, écrite ici. */}
         <View style={[card, { padding: 18, gap: 14 }]}>
           <Text style={{ fontSize: 22, lineHeight: 28, fontFamily: fonts.bold, color: colors.text }}>{t('frHeadline')}</Text>
-          <Text style={{ fontSize: 14.5, lineHeight: 20, color: colors.textSecondary, marginTop: -6 }}>{t('communityDesc')}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {CATS.map((c) => {
               const on = c.key === cat;
@@ -96,9 +107,9 @@ export default function FeatureRequestScreen() {
             multiline
             placeholder={t('frPlaceholder')}
             placeholderTextColor={colors.textTertiary}
-            style={[{ minHeight: 110, maxHeight: 200, borderRadius: 20, backgroundColor: colors.surface2, padding: 16, fontSize: 16, lineHeight: 22, color: colors.text, textAlignVertical: 'top' }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null]}
+            style={[{ minHeight: 110, maxHeight: 200, borderRadius: 14, backgroundColor: colors.surface2, padding: 16, fontSize: 16, lineHeight: 22, color: colors.text, textAlignVertical: 'top' }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null]}
           />
-          <Button label={t('sendFeedback')} icon="telegramLogo" onPress={() => void send()} loading={sending} disabled={text.trim().length < 4 || sending} />
+          <Button label={fill(t('frSendMail'), { to: cat === 'frCatSecurity' ? SECURITY_EMAIL : LEGAL_CONSTANTS.CONTACT_EMAIL })} icon="send" onPress={() => void send()} loading={sending} disabled={text.trim().length < 4 || sending} />
         </View>
 
         {/* Bêta-testeurs. */}

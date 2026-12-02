@@ -275,7 +275,7 @@ function ConnectView() {
           <Landscape width={screenW} height={380} phase={skyPhaseAt(new Date().getHours())} sunAt={0.42} />
         </View>
       ) : null}
-      <View style={{ alignItems: 'center', gap: spacing(2), maxWidth: 440, width: '100%', backgroundColor: colors.card, borderRadius: 28, borderWidth: 1, borderColor: colors.border, padding: spacing(3), marginTop: 120 }}>
+      <View style={{ alignItems: 'center', gap: spacing(2), maxWidth: 440, width: '100%', backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.border, padding: spacing(3), marginTop: 120 }}>
         <KalyxLogo size={72} />
         <Text style={{ color: colors.text, fontSize: fontSize.h2, fontFamily: fonts.extrabold, textAlign: 'center' }}>
           {tw('connectTitle')}
@@ -759,7 +759,7 @@ function ColTitle({ children }: { children: string }) {
 /** Surface de l'ordinateur : une carte calme, sans ombre lourde, qui regroupe un sujet. */
 function Panel({ children, style }: { children: React.ReactNode; style?: object }) {
   const P = useWebPalette();
-  return <View style={[{ backgroundColor: P.surface, borderWidth: 1, borderColor: P.border, borderRadius: 24, padding: 22, gap: 16 }, style]}>{children}</View>;
+  return <View style={[{ backgroundColor: P.surface, borderWidth: 1, borderColor: P.border, borderRadius: 16, padding: 22, gap: 16 }, style]}>{children}</View>;
 }
 
 /** État vide soigné (icône + titre + sous-titre), centré — jamais de détail
@@ -1025,7 +1025,7 @@ function SkyCard({ children }: { children: React.ReactNode }) {
   return (
     <View
       onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
-      style={{ borderRadius: 28, overflow: 'hidden', paddingHorizontal: 22, paddingTop: 22, paddingBottom: 26 }}
+      style={{ borderRadius: 16, overflow: 'hidden', paddingHorizontal: 22, paddingTop: 22, paddingBottom: 26 }}
     >
       {box.w > 0 ? (
         <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>

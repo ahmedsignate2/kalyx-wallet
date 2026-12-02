@@ -74,7 +74,7 @@ export function ProfileDrawer({ visible, onClose }: { visible: boolean; onClose:
         <KPressable noScale onPress={onClose} accessibilityLabel={t('close')} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 20 }}>
           <View />
         </KPressable>
-        <View style={{ flex: 1, backgroundColor: colors.surface1, borderRadius: 32, borderWidth: 1, borderColor: colors.border, padding: 16, gap: 14 }}>
+        <View style={{ flex: 1, backgroundColor: colors.surface1, borderRadius: 18, borderWidth: 1, borderColor: colors.border, padding: 16, gap: 14 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Round icon="gear" label={t('settings')} onPress={go('/menu')} />
             <Round icon="close" label={t('close')} onPress={onClose} />
@@ -96,7 +96,7 @@ export function ProfileDrawer({ visible, onClose }: { visible: boolean; onClose:
             ))}
           </View>
           <Text style={{ fontSize: 13, fontFamily: fontFamily.bold, color: colors.textSecondary, marginBottom: -6, marginLeft: 2 }}>{t('myWallets')}</Text>
-          <View style={{ backgroundColor: colors.surface2, borderRadius: 20, paddingHorizontal: 14 }}>
+          <View style={{ backgroundColor: colors.surface2, borderRadius: 14, paddingHorizontal: 14 }}>
             {wallets.slice(0, 4).map((w, i) => (
               <KPressable
                 key={w.id}
@@ -112,7 +112,7 @@ export function ProfileDrawer({ visible, onClose }: { visible: boolean; onClose:
               </KPressable>
             ))}
           </View>
-          <View style={{ backgroundColor: colors.surface2, borderRadius: 20, paddingHorizontal: 14 }}>
+          <View style={{ backgroundColor: colors.surface2, borderRadius: 14, paddingHorizontal: 14 }}>
             <Row first icon="security" label={t('security')} onPress={go('/security')} />
             <Row icon="lock" label={t('recoveryPhrase')} onPress={go('/reveal-phrase')} />
             <Row icon="support" label={t('menuSecHelp')} onPress={go('/faq')} />
