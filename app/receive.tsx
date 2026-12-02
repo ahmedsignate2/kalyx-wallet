@@ -13,7 +13,7 @@ import { Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import QRCode from 'react-native-qrcode-svg';
-import { LogoImage, Text, Button, AddressGlyph, SegmentedControl, Pressable as KPressable } from '../ui/kit';
+import { LogoImage, Text, Button, AddressGlyph, SegmentedControl, Pressable as KPressable, useCopyFlash } from '../ui/kit';
 import { Rise } from '../ui/nova';
 import { HeadRound } from '../ui/TabHeader';
 import { Icon } from '../ui/icon';
@@ -97,9 +97,11 @@ function ReceiveInner() {
     : fam === 'ton' ? t("warnTon")
     : t("warnBitcoin");
 
+  const [copied, flashCopied] = useCopyFlash();
   const copy = async () => {
     await Clipboard.setStringAsync(address);
     haptic.light();
+    flashCopied();
     toast.success(t("addressCopied"), address);
   };
   const share = () => Share.share({ message: address }).catch(() => {});
@@ -206,7 +208,7 @@ function ReceiveInner() {
       {/* Copier / Partager, fixés en bas comme les boutons d'Envoyer. */}
       <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: SCREEN_MARGIN, paddingTop: 10, paddingBottom: insets.bottom + space[3], backgroundColor: colors.bg }}>
         <Button label={t("share")} icon="share" variant="secondary" style={{ flex: 1 }} onPress={share} disabled={!address} />
-        <Button label={t("actionCopy")} icon="copy" variant="primary" style={{ flex: 1.4 }} onPress={copy} disabled={!address} />
+        <Button label={copied ? t("copied") : t("actionCopy")} icon={copied ? "check" : "copy"} variant="primary" style={{ flex: 1.4 }} onPress={copy} disabled={!address} />
       </View>
       <SafeModal
         visible={testnetPickerOpen}

@@ -16,6 +16,8 @@
 import { journal } from '../lib/debugJournal';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, SectionList, RefreshControl, ScrollView } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import { useReduceMotion } from '../lib/reduceMotion';
 import { router, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text, IconButton, Skeleton, EmptyState, ActivityRow, Pressable, Input, Card } from '../ui/kit';
@@ -62,6 +64,7 @@ const SPAM_TEXT = { poisoning: 'spamPoisoning', scamName: 'spamScamName', zeroVa
 
 /** `inTab` : rendu comme ONGLET de la barre (pas de retour, place pour la barre flottante). */
 export default function History({ inTab = false }: { inTab?: boolean } = {}) {
+  const reduceMotion = useReduceMotion();
   const t = useT();
   const activityT = useActivityT();
   const language = useSettings((s) => s.language);
@@ -353,10 +356,13 @@ export default function History({ inTab = false }: { inTab?: boolean } = {}) {
         renderItem={({ item, index, section }) => {
           const first = index === 0;
           const last = index === section.data.length - 1;
+          // Les 10 premières lignes apparaissent en cascade (30 ms d'écart) ; les suivantes, sans effet.
+          const si = sections.indexOf(section);
+          const n = sections.slice(0, Math.max(0, si)).reduce((a, x) => a + x.data.length, 0) + index;
           return (
-            <View style={{ paddingHorizontal: 6, paddingTop: first ? 6 : 0, paddingBottom: last ? 6 : 0, backgroundColor: colors.surface1, borderTopLeftRadius: first ? 24 : 0, borderTopRightRadius: first ? 24 : 0, borderBottomLeftRadius: last ? 24 : 0, borderBottomRightRadius: last ? 24 : 0, overflow: 'hidden', borderColor: colors.border, borderLeftWidth: 1, borderRightWidth: 1, borderTopWidth: first ? 1 : 0, borderBottomWidth: last ? 1 : 0 }}>
+            <Animated.View entering={reduceMotion || n >= 10 ? undefined : FadeInDown.duration(220).delay(n * 30)} style={{ paddingHorizontal: 6, paddingTop: first ? 6 : 0, paddingBottom: last ? 6 : 0, backgroundColor: colors.surface1, borderTopLeftRadius: first ? 24 : 0, borderTopRightRadius: first ? 24 : 0, borderBottomLeftRadius: last ? 24 : 0, borderBottomRightRadius: last ? 24 : 0, overflow: 'hidden', borderColor: colors.border, borderLeftWidth: 1, borderRightWidth: 1, borderTopWidth: first ? 1 : 0, borderBottomWidth: last ? 1 : 0 }}>
               {renderRow(item, last)}
-            </View>
+            </Animated.View>
           );
         }}
         renderSectionHeader={({ section }) => (

@@ -24,7 +24,7 @@
  */
 import React, { useCallback, useEffect, useRef } from 'react';
 import { Animated, Pressable, Text, View, useWindowDimensions } from 'react-native';
-import Reanimated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Reanimated, { ZoomIn, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { haptic } from '../lib/haptics';
 import { fonts, spacing, useTheme } from './theme';
 import { Icon } from './icon';
@@ -168,14 +168,17 @@ export function PinPad({
  */
 export function PinDots({ length, count, error }: { length: number; count?: number; error?: boolean }) {
   const { colors } = useTheme();
+  const reduce = useReducedMotion();
   const n = Math.max(count || 6, length);
   return (
     <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: n, now: length }} style={{ flexDirection: 'row', gap: 16, height: 18, alignItems: 'center', justifyContent: 'center' }}>
       {Array.from({ length: n }, (_, i) => {
         const on = i < length;
+        // Un rond rempli « tombe » avec un petit rebond : on sent chaque chiffre saisi.
         return (
-          <View
-            key={i}
+          <Reanimated.View
+            key={`${i}-${on ? 1 : 0}`}
+            entering={on && !reduce ? ZoomIn.springify().damping(14).stiffness(320) : undefined}
             style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: on ? colors.text : 'transparent', borderWidth: on ? 0 : 1.5, borderColor: error ? colors.danger : colors.textTertiary }}
           />
         );

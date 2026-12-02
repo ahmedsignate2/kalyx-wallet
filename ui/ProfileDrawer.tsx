@@ -15,7 +15,7 @@ import { toast } from '../lib/toast';
 import { haptic } from '../lib/haptics';
 import { useTheme } from './theme';
 import { Icon, type IconName } from './icon';
-import { Text, Pressable as KPressable } from './kit';
+import { Text, Pressable as KPressable, CopyGlyph, useCopyFlash } from './kit';
 import { SafeModal } from './kit/SafeModal';
 import { WalletAvatar } from './avatarArt';
 import { fontFamily } from './tokens';
@@ -46,10 +46,12 @@ export function ProfileDrawer({ visible, onClose }: { visible: boolean; onClose:
     return w ? walletDisplayName(w, walletPosition(wallets, w.id), t) : 'Kalyx';
   };
   const go = (path: string) => () => { onClose(); router.push(path as never); };
+  const [copied, flashCopied] = useCopyFlash();
   const copy = async () => {
     if (!address) return;
     await Clipboard.setStringAsync(address);
     haptic.light();
+    flashCopied();
     toast.success(t('addressCopied'));
   };
 
@@ -86,7 +88,7 @@ export function ProfileDrawer({ visible, onClose }: { visible: boolean; onClose:
             <Text style={{ fontSize: 22, lineHeight: 28, fontFamily: fontFamily.bold, color: colors.text, marginTop: 4 }} numberOfLines={1}>{active ? nameOf(active.id) : 'Kalyx'}</Text>
             <KPressable onPress={copy} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('copyAddress')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text style={{ fontSize: 13.5, color: colors.textSecondary }}>{short(address)}</Text>
-              <Icon name="copy" size={14} color={colors.textSecondary} />
+              <CopyGlyph copied={copied} size={14} color={colors.textSecondary} />
             </KPressable>
           </View>
           <View style={{ flexDirection: 'row', gap: 8 }}>

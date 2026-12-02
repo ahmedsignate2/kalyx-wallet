@@ -10,7 +10,7 @@ import { Stack, router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import QRCode from 'react-native-qrcode-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Pressable as KPressable, Button, Screen, Sheet } from '../ui/kit';
+import { Pressable as KPressable, Button, Screen, Sheet, CopyGlyph, useCopyFlash } from '../ui/kit';
 import { HeadRound } from '../ui/TabHeader';
 import { KalyxLogo } from '../ui/KalyxLogo';
 import { Icon } from '../ui/icon';
@@ -65,9 +65,11 @@ export default function Invite() {
     if (!link) return;
     try { await Share.share({ message: fill(t('refShareMsg'), { code, link }) }); } catch { /* annulé */ }
   };
+  const [copied, flashCopied] = useCopyFlash();
   const copyLink = async () => {
     if (!link) return;
     await Clipboard.setStringAsync(link);
+    flashCopied();
     toast.success(t('copied'), t('linkCopied'));
   };
   const submit = async () => {
@@ -89,7 +91,7 @@ export default function Invite() {
 
   const Round = ({ icon, label, onPress }: { icon: 'scan' | 'copy'; label: string; onPress: () => void }) => (
     <KPressable onPress={onPress} haptic="light" accessibilityRole="button" accessibilityLabel={label} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name={icon} size={20} color={colors.text} />
+      {icon === 'copy' ? <CopyGlyph copied={copied} size={20} color={colors.text} /> : <Icon name={icon} size={20} color={colors.text} />}
     </KPressable>
   );
 

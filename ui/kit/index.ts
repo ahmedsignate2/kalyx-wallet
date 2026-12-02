@@ -32,3 +32,4 @@ export { ActivityRow } from './ActivityRow';
 export { ScreenHeader } from './ScreenHeader';
 export { SparkBurst } from './SparkBurst';
 export { HoldRing } from './HoldRing';
+export { CopyGlyph, useCopyFlash } from './CopyGlyph';
