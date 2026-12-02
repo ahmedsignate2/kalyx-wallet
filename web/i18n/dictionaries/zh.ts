@@ -207,8 +207,8 @@ const zh: Dict = {
     lead: '免费钱包常把价格藏在兑换路径里。这是我们的价格，逐项列出，与代码中写的一致。',
     items: [
       { value: '0 €', label: '发送、接收、持有', note: '仅有网络费——付给验证者，而不是我们。' },
-      { value: '0.3%', label: '通过 LI.FI 兑换', note: 'EVM 及跨链。这是 Kalyx 唯一的收入。' },
-      { value: '0.3%', label: '通过 STON.fi 的 TON 兑换', note: 'TON 上的兑换（TON、USD₮、Jetton）。与 LI.FI 相同的费率。' },
+      { value: '0.5%', label: '通过 LI.FI 兑换', note: 'EVM 及跨链。这是 Kalyx 唯一的收入。' },
+      { value: '0.5%', label: '通过 STON.fi 的 TON 兑换', note: 'TON 上的兑换（TON、USD₮、Jetton）。与 LI.FI 相同的费率。' },
       { value: '0%', label: '通过 Jupiter 在 Solana 上兑换', note: '路径中不附加任何佣金。' },
       { value: '0%', label: 'Earn', note: 'Aave、Lido、Rocket Pool、Benqi、Jito、Marinade, Tonstakers：存入与取出均不收取分毫。' },
       { value: '0 €', label: '订阅费，永远', note: '没有“专业版”，没有付费墙后的功能。' },

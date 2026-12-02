@@ -14,6 +14,8 @@ import { BROADCAST_FALLBACK, MAX_BODY_BYTES, resolve, sanitizeBody, UPSTREAM } f
 import { balancesBatch, CHAIN_ID_PROBE, chainIdMatches, extensionAllowed, nftUpstream, parsePriceRequest, parsePrices, pricesUpstream, resolveNft, solanaFallbackUrl, joinTokens, metadataBatch, nonZeroContracts, parseErc20Request, quotaPause, resolveRpc, sanitizeRpc, upstreamUrl, type Provider, type RelayToken } from './rpc';
 import { etherscanError, resolveApi, sanitizeJsonBody, type ApiKeys, type ApiRoute } from './apis';
 import { formBody, isSessionId, keyMode, sessionForm, stripeError, STRIPE_API, trimSession } from './stripe';
+import { ACTIVE_USD, addrKey, codeFor, isAddress, isCode, isDeviceId, parseSwapReport, rateFor, savedOn, SCHEMA, type RefFacts } from './referral';
+import { ALCHEMY_SLUGS } from './rpc';
 import { API_HOST, buyParams, canonicalIp, isTxId, quoteQuery, signedBuyUrl, trimCurrencies, trimQuote, trimRegion, trimTx, type MoonpayEnvName } from './moonpay';
 
 export interface Env {
@@ -47,6 +49,10 @@ export interface Env {
   ETHERSCAN_KEY?: string;
   /** Extensions autorisées (identifiants séparés par des virgules, `*` = toutes). */
   ALLOWED_EXTENSIONS?: string;
+  /** Parrainage : base D1 `kalyx-referral`. */
+  REF_DB?: D1Database;
+  /** Commission standard Kalyx, en points de base (défaut 50 = 0,50 %). */
+  STANDARD_FEE_BPS?: string;
 }
 
 const json = (status: number, body: unknown, extra: Record<string, string> = {}) =>
@@ -75,6 +81,7 @@ export default {
     if (url.pathname === '/health') return json(200, { ok: true }, corsHeaders);
     if (url.pathname.startsWith('/moonpay/')) return moonpay(request, url, env, ctx, corsHeaders);
     if (url.pathname === '/stripe/session') return stripe(request, url, env, corsHeaders);
+    if (url.pathname.startsWith('/referral/')) return referral(request, url, env, corsHeaders);
     if (url.pathname.startsWith('/rpc/')) return rpc(request, url, env, ctx, corsHeaders);
     if (url.pathname === '/v1/erc20') return erc20(request, env, ctx, corsHeaders);
     if (url.pathname.startsWith('/nft/')) return nft(request, url, env, ctx, corsHeaders);
@@ -586,4 +593,135 @@ async function erc20(request: Request, env: Env, ctx: ExecutionContext, corsHead
     ctx.waitUntil(caches.default.put(key, new Response(body, { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=30' } })));
   }
   return new Response(body, { status: 200, headers: { 'content-type': 'application/json; charset=utf-8', ...corsHeaders } });
+}
+
+/* ── Parrainage : remise sur la commission de swap, voir src/referral.ts ─── */
+let refSchemaReady = false;
+
+async function referral(request: Request, url: URL, env: Env, corsHeaders: Record<string, string>): Promise<Response> {
+  const db = env.REF_DB;
+  const reply = (status: number, body: unknown) => json(status, body, { ...corsHeaders, 'cache-control': 'no-store' });
+  if (!db) return reply(503, { error: 'referral not configured' });
+  const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
+  const limiter = request.method === 'POST' ? env.LIMITER_WRITE : env.LIMITER;
+  if (limiter) {
+    const { success } = await limiter.limit({ key: `ref:${ip}` });
+    if (!success) return json(429, { error: 'rate limited' }, { ...corsHeaders, 'retry-after': '10' });
+  }
+  if (!refSchemaReady) {
+    await db.batch(SCHEMA.map((q) => db.prepare(q)));
+    refSchemaReady = true;
+  }
+  const standardBps = Math.min(Math.max(Number(env.STANDARD_FEE_BPS ?? '50') || 50, 0), 100);
+  const now = Date.now();
+  const body = async (): Promise<Record<string, unknown> | null> => {
+    if (Number(request.headers.get('content-length') ?? '0') > 2048) return null;
+    const b = await request.json().catch(() => null);
+    return b && typeof b === 'object' ? (b as Record<string, unknown>) : null;
+  };
+
+  /** Faits d'un wallet, puis son taux et ses compteurs. */
+  const status = async (address: string, usd?: number) => {
+    const key = addrKey(address);
+    const code = await codeFor(address);
+    const [link, swaps, friends] = await Promise.all([
+      db.prepare('SELECT code, created_at FROM ref_links WHERE address = ?').bind(key).first<{ code: string; created_at: number }>(),
+      db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(usd * MAX(standard_bps - applied_bps, 0)) / 10000.0, 0) AS saved FROM ref_swaps WHERE address = ?').bind(key).first<{ n: number; saved: number }>(),
+      db.prepare('SELECT activated_at FROM ref_links WHERE referrer = ?').bind(key).all<{ activated_at: number | null }>(),
+    ]);
+    const activations = (friends.results ?? []).map((r) => r.activated_at).filter((t): t is number => typeof t === 'number');
+    const facts: RefFacts = { standardBps, redeemedAt: link?.created_at ?? null, swapCount: swaps?.n ?? 0, activations };
+    const rate = rateFor(facts, now, usd);
+    return {
+      code,
+      redeemed: link?.code ?? null,
+      activeFriends: activations.length,
+      pendingFriends: (friends.results ?? []).length - activations.length,
+      savedUsd: Math.round((swaps?.saved ?? 0) * 100) / 100,
+      ...rate,
+      facts,
+    };
+  };
+  const pub = ({ facts: _f, ...rest }: Awaited<ReturnType<typeof status>>) => rest;
+
+  try {
+    if (url.pathname === '/referral/status' && request.method === 'GET') {
+      const address = url.searchParams.get('address') ?? '';
+      if (!isAddress(address)) return reply(400, { error: 'bad address' });
+      const usdRaw = url.searchParams.get('usd');
+      const usd = usdRaw === null ? undefined : Number(usdRaw);
+      if (usd !== undefined && !(Number.isFinite(usd) && usd >= 0)) return reply(400, { error: 'bad usd' });
+      return reply(200, pub(await status(address, usd)));
+    }
+    if (request.method !== 'POST') return reply(405, { error: 'method not allowed' });
+    const b = await body();
+    if (!b) return reply(400, { error: 'bad body' });
+
+    if (url.pathname === '/referral/register') {
+      if (!isAddress(b.address)) return reply(400, { error: 'bad address' });
+      const code = await codeFor(b.address);
+      await db.prepare('INSERT OR IGNORE INTO ref_codes (code, address, created_at) VALUES (?, ?, ?)').bind(code, addrKey(b.address), now).run();
+      return reply(200, { code });
+    }
+
+    if (url.pathname === '/referral/redeem') {
+      if (!isAddress(b.address)) return reply(400, { error: 'bad address' });
+      if (!isCode(b.code)) return reply(400, { error: 'bad code' });
+      if (!isDeviceId(b.device)) return reply(400, { error: 'bad device' });
+      const key = addrKey(b.address);
+      const owner = await db.prepare('SELECT address FROM ref_codes WHERE code = ?').bind(b.code).first<{ address: string }>();
+      if (!owner) return reply(404, { error: 'unknown code' });
+      if (owner.address === key) return reply(409, { error: 'own code' });
+      if (await db.prepare('SELECT 1 FROM ref_links WHERE address = ?').bind(key).first()) return reply(409, { error: 'already referred' });
+      if (await db.prepare('SELECT 1 FROM ref_links WHERE device = ?').bind(b.device).first()) return reply(409, { error: 'device used' });
+      if (await db.prepare('SELECT 1 FROM ref_swaps WHERE address = ?').bind(key).first()) return reply(409, { error: 'already swapped' });
+      // Pas de boucle : le parrain ne peut pas être un filleul de ce wallet.
+      if (await db.prepare('SELECT 1 FROM ref_links WHERE address = ? AND referrer = ?').bind(owner.address, key).first()) return reply(409, { error: 'circular' });
+      await db.prepare('INSERT INTO ref_links (address, code, referrer, device, created_at) VALUES (?, ?, ?, ?, ?)').bind(key, b.code, owner.address, b.device, now).run();
+      return reply(200, pub(await status(b.address)));
+    }
+
+    if (url.pathname === '/referral/swap') {
+      const r = parseSwapReport(b);
+      if (!r.ok) return reply(400, { error: r.error });
+      const s = r.value;
+      const key = addrKey(s.address);
+      if (await db.prepare('SELECT 1 FROM ref_swaps WHERE tx = ?').bind(s.tx).first()) return reply(200, pub(await status(s.address)));
+      const v = await verifySwap(s, env);
+      if (v !== 'ok') return reply(v === 'pending' ? 409 : 400, { error: v });
+      const before = await status(s.address, s.usd);
+      await db.prepare('INSERT OR IGNORE INTO ref_swaps (tx, address, usd, standard_bps, applied_bps, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(s.tx, key, s.usd, standardBps, before.bps, now).run();
+      // Filleul : volume cumulé, et activation du parrainage au premier passage des 20 $.
+      await db.prepare('UPDATE ref_links SET volume_usd = volume_usd + ?, activated_at = CASE WHEN activated_at IS NULL AND volume_usd + ? >= ? THEN ? ELSE activated_at END WHERE address = ?').bind(s.usd, s.usd, ACTIVE_USD, now, key).run();
+      return reply(200, { ...pub(await status(s.address)), lastSavedUsd: Math.round(savedOn(s.usd, standardBps, before.bps) * 100) / 100 });
+    }
+  } catch {
+    return reply(502, { error: 'referral unavailable' });
+  }
+  return reply(404, { error: 'not found' });
+}
+
+/** Le swap existe-t-il, a-t-il réussi, et vient-il bien de cette adresse ? */
+async function verifySwap(s: { address: string; chain: 'evm' | 'solana'; chainId: number | null; tx: string }, env: Env): Promise<'ok' | 'pending' | string> {
+  const rpc = async (u: string, method: string, params: unknown[]) => {
+    const res = await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
+    return ((await res.json().catch(() => null)) as { result?: unknown } | null)?.result ?? null;
+  };
+  if (s.chain === 'evm') {
+    // Réseaux de test exclus : un swap gratuit n'active pas un parrainage.
+    const slug = Object.keys(ALCHEMY_SLUGS).find((k) => ALCHEMY_SLUGS[k] === s.chainId && !/sepolia|testnet/.test(k));
+    if (!slug || !env.ALCHEMY_KEY) return 'unsupported chain';
+    const rc = (await rpc(`https://${slug}.g.alchemy.com/v2/${env.ALCHEMY_KEY}`, 'eth_getTransactionReceipt', [s.tx])) as { status?: string; from?: string } | null;
+    if (!rc) return 'pending';
+    if (rc.status !== '0x1') return 'tx failed';
+    return rc.from?.toLowerCase() === addrKey(s.address) ? 'ok' : 'not sender';
+  }
+  if (!env.HELIUS_KEY) return 'unsupported chain';
+  const tx = (await rpc(`https://mainnet.helius-rpc.com/?api-key=${env.HELIUS_KEY}`, 'getTransaction', [s.tx, { encoding: 'json', maxSupportedTransactionVersion: 0, commitment: 'confirmed' }])) as {
+    meta?: { err?: unknown };
+    transaction?: { message?: { accountKeys?: string[] } };
+  } | null;
+  if (!tx) return 'pending';
+  if (tx.meta?.err) return 'tx failed';
+  return tx.transaction?.message?.accountKeys?.[0] === s.address ? 'ok' : 'not sender';
 }

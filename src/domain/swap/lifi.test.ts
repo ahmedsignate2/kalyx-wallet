@@ -65,7 +65,7 @@ describe('parseSwapQuote', () => {
   });
 
   it('constantes de frais intégrateur', () => {
-    expect(KALYX_INTEGRATOR).toBe('nova-wallet'); // valeur portail LI.FI, indépendante du nom de l'app
-    expect(KALYX_FEE).toBe('0.003'); // 0,3 %
+    expect(KALYX_INTEGRATOR).toBe('nova'); // valeur portail LI.FI, indépendante du nom de l'app
+    expect(KALYX_FEE).toBe('0.005'); // 0,5 %
   });
 });

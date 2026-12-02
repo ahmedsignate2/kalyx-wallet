@@ -211,8 +211,8 @@ const fr = {
     lead: 'Les wallets gratuits ont souvent un prix caché dans la route d’un swap. Voici le nôtre, chiffre par chiffre, tel qu’il est écrit dans le code.',
     items: [
       { value: '0 €', label: 'pour envoyer, recevoir, détenir', note: 'Seuls les frais du réseau s’appliquent — ils vont aux validateurs, pas à nous.' },
-      { value: '0,3 %', label: 'sur un swap via LI.FI', note: 'EVM et d’une chaîne à l’autre. C’est la seule rémunération de Kalyx.' },
-      { value: '0,3 %', label: 'sur un swap TON via STON.fi', note: 'Échanges sur TON (TON, USD₮, jettons). Même taux que LI.FI.' },
+      { value: '0,5 %', label: 'sur un swap via LI.FI', note: 'EVM et d’une chaîne à l’autre. C’est la seule rémunération de Kalyx.' },
+      { value: '0,5 %', label: 'sur un swap TON via STON.fi', note: 'Échanges sur TON (TON, USD₮, jettons). Même taux que LI.FI.' },
       { value: '0 %', label: 'sur un swap Solana via Jupiter', note: 'Aucune commission ajoutée à la route.' },
       { value: '0 %', label: 'sur Earn', note: 'Aave, Lido, Rocket Pool, Benqi, Jito, Marinade, Tonstakers : rien prélevé au dépôt ni au retrait.' },
       { value: '0 €', label: 'd’abonnement, pour toujours', note: 'Pas de version « pro », pas de fonctionnalité derrière un péage.' },

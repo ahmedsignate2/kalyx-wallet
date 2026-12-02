@@ -208,8 +208,8 @@ const es: Dict = {
     lead: 'Los monederos gratuitos suelen esconder su precio en la ruta de un swap. Aquí está el nuestro, cifra por cifra, tal como está escrito en el código.',
     items: [
       { value: '0 €', label: 'por enviar, recibir, guardar', note: 'Solo se aplican las comisiones de red: van a los validadores, no a nosotros.' },
-      { value: '0,3 %', label: 'en un swap vía LI.FI', note: 'EVM y entre cadenas. Es el único ingreso de Kalyx.' },
-      { value: '0,3 %', label: 'en un swap TON vía STON.fi', note: 'Intercambios en TON (TON, USD₮, jettons). Misma tasa que LI.FI.' },
+      { value: '0,5 %', label: 'en un swap vía LI.FI', note: 'EVM y entre cadenas. Es el único ingreso de Kalyx.' },
+      { value: '0,5 %', label: 'en un swap TON vía STON.fi', note: 'Intercambios en TON (TON, USD₮, jettons). Misma tasa que LI.FI.' },
       { value: '0 %', label: 'en un swap en Solana vía Jupiter', note: 'Ninguna comisión añadida a la ruta.' },
       { value: '0 %', label: 'en Earn', note: 'Aave, Lido, Rocket Pool, Benqi, Jito, Marinade, Tonstakers: nada retenido al depositar ni al retirar.' },
       { value: '0 €', label: 'de suscripción, para siempre', note: 'Sin versión «pro», sin funciones tras un peaje.' },

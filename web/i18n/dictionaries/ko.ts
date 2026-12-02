@@ -208,8 +208,8 @@ const ko: Dict = {
     lead: '무료 지갑은 종종 스왑 경로에 가격을 숨깁니다. 이것이 우리의 가격입니다. 숫자 하나하나, 코드에 적힌 그대로.',
     items: [
       { value: '0 €', label: '전송, 수신, 보유', note: '네트워크 수수료만 적용됩니다 — 검증자에게 가지, 우리에게 오지 않습니다.' },
-      { value: '0.3%', label: 'LI.FI를 통한 스왑', note: 'EVM 및 크로스체인. Kalyx의 유일한 수입입니다.' },
-      { value: '0.3%', label: 'STON.fi를 통한 TON 스왑', note: 'TON 스왑(TON, USD₮, 제튼). LI.FI와 같은 요율.' },
+      { value: '0.5%', label: 'LI.FI를 통한 스왑', note: 'EVM 및 크로스체인. Kalyx의 유일한 수입입니다.' },
+      { value: '0.5%', label: 'STON.fi를 통한 TON 스왑', note: 'TON 스왑(TON, USD₮, 제튼). LI.FI와 같은 요율.' },
       { value: '0%', label: 'Jupiter를 통한 Solana 스왑', note: '경로에 추가되는 수수료 없음.' },
       { value: '0%', label: 'Earn', note: 'Aave, Lido, Rocket Pool, Benqi, Jito, Marinade, Tonstakers: 예치와 출금 모두 공제 없음.' },
       { value: '0 €', label: '구독, 영원히', note: '“프로” 버전 없음, 유료 장벽 뒤의 기능 없음.' },

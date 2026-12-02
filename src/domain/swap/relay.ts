@@ -14,6 +14,7 @@ import { withTimeout } from '../chains/net';
 import { SwapError } from './swapError';
 import { RELAY_QUOTE_TIMEOUT_MS, RELAY_URL, relayOrDirect } from '../net/relay';
 import type { SwapQuote, SwapTxRequest } from './lifi';
+import { kalyxFeeBps } from './feeRate';
 
 export interface RelayQuoteParams {
   /** Id Relay de la chaîne source ("1" Ethereum, "792703809" Solana). */
@@ -58,12 +59,15 @@ export function parseRelayError(status: number, json: unknown): SwapError {
   return new SwapError('NO_ROUTE', msg || `Relay ${status}`);
 }
 
+const FEE_RECIPIENT_EVM = (typeof process !== 'undefined' && process.env.EXPO_PUBLIC_FEE_RECIPIENT_EVM) || '';
+
 export async function getRelayQuote(params: RelayQuoteParams): Promise<SwapQuote | null> {
   if (!relayEnabled()) return null;
   const isOriginSolana = params.fromChainId === RELAY_SOLANA || params.fromChainId === 'solana';
   const isDestSolana = params.toChainId === RELAY_SOLANA || params.toChainId === 'solana';
   if (isOriginSolana) return null; // instructions non assemblées — voir en-tête
 
+  const feeBps = kalyxFeeBps();
   const body = {
     user: params.fromAddress,
     originChainId: Number(params.fromChainId),
@@ -74,6 +78,8 @@ export async function getRelayQuote(params: RelayQuoteParams): Promise<SwapQuote
     recipient: params.toAddress,
     tradeType: 'EXACT_INPUT',
     referrer: 'nova',
+    // Commission Kalyx (même taux que LI.FI), réclamable sur relay.link par l'adresse EVM de commission.
+    appFees: FEE_RECIPIENT_EVM && feeBps > 0 ? [{ recipient: FEE_RECIPIENT_EVM, fee: String(feeBps) }] : undefined,
     slippageTolerance: params.slippage && params.slippage > 0 ? String(Math.round(params.slippage * 10_000)) : undefined,
   };
 
@@ -139,6 +145,7 @@ export async function getRelayQuote(params: RelayQuoteParams): Promise<SwapQuote
       fromAmountUsd: parseFloat(currencyIn.amountUsd || '0'),
       toAmountUsd: parseFloat(currencyOut.amountUsd || '0'),
       slippage: params.slippage ?? 0.005,
+      kalyxFeeApplied: FEE_RECIPIENT_EVM ? feeBps / 10_000 : 0,
       tx,
     };
   } catch (e) {

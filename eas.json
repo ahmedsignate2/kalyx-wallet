@@ -18,7 +18,9 @@
       "env": {
         "EXPO_PUBLIC_GOOGLE_CLIENT_ID": "800218617528-bhm4gfbcggo3bvisgnebf4djj7d8r9jg.apps.googleusercontent.com",
         "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "800218617528-g10f1ko6ssrtb3e3kt6tgsfog90rjkog.apps.googleusercontent.com",
-        "EXPO_PUBLIC_KALYX_RELAY_URL": "https://kalyx-ton-proxy.ahamedsignate2.workers.dev"
+        "EXPO_PUBLIC_KALYX_RELAY_URL": "https://kalyx-ton-proxy.ahamedsignate2.workers.dev",
+        "EXPO_PUBLIC_FEE_RECIPIENT_EVM": "0x7411b6a0b4df0f3a0bab9fe2c5d5cb47ddbdb69b",
+        "EXPO_PUBLIC_FEE_RECIPIENT_SOLANA": "46L3QPmk7daHeDgegZCPCTkXegotaoRpwoVpDMnxhpVP"
       }
     },
     "production": {
@@ -31,7 +33,9 @@
         "EXPO_PUBLIC_GOOGLE_CLIENT_ID": "800218617528-bhm4gfbcggo3bvisgnebf4djj7d8r9jg.apps.googleusercontent.com",
         "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "800218617528-g10f1ko6ssrtb3e3kt6tgsfog90rjkog.apps.googleusercontent.com",
         "EXPO_PUBLIC_APP_STAGE": "beta",
-        "EXPO_PUBLIC_KALYX_RELAY_URL": "https://kalyx-ton-proxy.ahamedsignate2.workers.dev"
+        "EXPO_PUBLIC_KALYX_RELAY_URL": "https://kalyx-ton-proxy.ahamedsignate2.workers.dev",
+        "EXPO_PUBLIC_FEE_RECIPIENT_EVM": "0x7411b6a0b4df0f3a0bab9fe2c5d5cb47ddbdb69b",
+        "EXPO_PUBLIC_FEE_RECIPIENT_SOLANA": "46L3QPmk7daHeDgegZCPCTkXegotaoRpwoVpDMnxhpVP"
       }
     },
     "production-apk": {

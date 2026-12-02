@@ -208,8 +208,8 @@ const ja: Dict = {
     lead: '無料ウォレットはしばしばスワップのルートに価格を隠します。これが私たちの価格。数字ひとつずつ、コードに書かれたとおりに。',
     items: [
       { value: '0 €', label: '送金・受取・保有', note: 'ネットワーク手数料のみ — バリデーターへ支払われ、私たちには入りません。' },
-      { value: '0.3%', label: 'LI.FI 経由のスワップ', note: 'EVM とクロスチェーン。これが Kalyx 唯一の収入です。' },
-      { value: '0.3%', label: 'STON.fi 経由の TON スワップ', note: 'TON 上のスワップ（TON、USD₮、ジェットン）。LI.FI と同じ料率。' },
+      { value: '0.5%', label: 'LI.FI 経由のスワップ', note: 'EVM とクロスチェーン。これが Kalyx 唯一の収入です。' },
+      { value: '0.5%', label: 'STON.fi 経由の TON スワップ', note: 'TON 上のスワップ（TON、USD₮、ジェットン）。LI.FI と同じ料率。' },
       { value: '0%', label: 'Jupiter 経由の Solana スワップ', note: 'ルートに追加される手数料はありません。' },
       { value: '0%', label: 'Earn', note: 'Aave、Lido、Rocket Pool、Benqi、Jito、Marinade, Tonstakers：預け入れでも引き出しでも徴収なし。' },
       { value: '0 €', label: 'サブスクリプション、永久に', note: '「プロ」版なし、有料の壁の向こうの機能なし。' },

@@ -1,97 +1,243 @@
 /**
- * Inviter des amis : partage simple de Kalyx (message + lien), via le partage
- * natif. PAS de programme de parrainage ni de récompense — juste faire découvrir
- * l'app. On n'affiche donc aucun « code de parrainage » (ce serait un mécanisme
- * factice sans backend d'attribution).
+ * Parrainage (2026-12), sur le modèle de Phantom « Parraine et gagne », mais
+ * sans argent versé : les amis paient moins de commission, le parrain aussi.
+ * Règles et paliers : lib/referral.ts. Les compteurs (amis actifs, économisé)
+ * viennent du relais ; tant qu'il n'est pas branché, ils restent à zéro.
  */
-import { Pressable as KPressable, Button, Screen } from '../ui/kit';
-import QRCode from 'react-native-qrcode-svg';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { HeadRound } from '../ui/TabHeader';
-import { KalyxLogo } from '../ui/KalyxLogo';
-import { View, Text, Share } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { View, Text, Share, TextInput, Platform } from 'react-native';
 import { Stack, router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
-import { Icon, type IconName } from '../ui/icon';
+import QRCode from 'react-native-qrcode-svg';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable as KPressable, Button, Screen, Sheet } from '../ui/kit';
+import { HeadRound } from '../ui/TabHeader';
+import { KalyxLogo } from '../ui/KalyxLogo';
+import { Icon } from '../ui/icon';
 import { fonts, useTheme } from '../ui/theme';
 import { toast } from '../lib/toast';
+import { haptic } from '../lib/haptics';
 import { useT } from '../lib/settingsStore';
-import { DOWNLOAD_URL } from '../lib/appLinks';
-
-// Lien évolutif (jamais un store précis en dur) : kalyxwallet.com/download
-// détecte l'appareil et redirige vers le bon store, cf. web/lib/stores.ts.
-const INVITE_LINK = DOWNLOAD_URL;
+import { fill } from '../lib/i18n';
+import { useWallet } from '../lib/walletStore';
+import { REF_TIERS, fmtBps, isReferralCode, nextTier, normalizeCode, referralAddress, referralCode, referralLink, useReferral, REF_CODE_LEN, type RedeemError } from '../lib/referral';
+import { STANDARD_FEE_BPS } from '../src/domain/swap/feeRate';
 
 export default function Invite() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const t = useT();
-  const REASONS: { icon: IconName; text: string }[] = [
-    { icon: 'security', text: t('inviteReason1') },
-    { icon: 'exchange', text: t('inviteReason2') },
-    { icon: 'dapps', text: t('inviteReason3') },
-    { icon: 'nft', text: t('inviteReason4') },
-  ];
+  const accounts = useWallet((s) => s.accounts);
+  const idx = useWallet((s) => s.activeAccountIndex);
+  const stored = accounts.find((a) => a.index === idx) ?? accounts[0];
+  const address = referralAddress(stored);
+  const code = useMemo(() => (address ? referralCode(address) : ''), [address]);
+  const link = code ? referralLink(code) : '';
+
+  const { status, sync, redeem, firstFreeUsed } = useReferral();
+  useEffect(() => { if (address) void sync(address); }, [address, sync]);
+  const activeFriends = status?.activeFriends ?? 0;
+  const savedUsd = status?.savedUsd ?? 0;
+  const redeemed = status?.redeemed ?? null;
+  const feeNow = status ? (status.firstFree && firstFreeUsed ? Math.min(status.lifetimeBps, status.discountUntil && Date.now() < status.discountUntil ? Math.round(status.standardBps / 2) : status.lifetimeBps) : status.bps) : STANDARD_FEE_BPS;
+  const [busy, setBusy] = useState(false);
+
+  const [info, setInfo] = useState(false);
+  const [qr, setQr] = useState(false);
+  const [entry, setEntry] = useState(false);
+  const [input, setInput] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [thanks, setThanks] = useState<string | null>(null);
+
+  const next = nextTier(activeFriends);
+  const prevGoal = [...REF_TIERS].reverse().find((x) => activeFriends >= x.friends)?.friends ?? 0;
+  const progress = next ? (activeFriends - prevGoal) / (next.friends - prevGoal) : 1;
 
   const onShare = async () => {
-    try {
-      await Share.share({ message: t('shareMessage').replace('{link}', INVITE_LINK) });
-    } catch {
-      // annulé par l'utilisateur — rien à faire
-    }
+    if (!link) return;
+    try { await Share.share({ message: fill(t('refShareMsg'), { code, link }) }); } catch { /* annulé */ }
   };
   const copyLink = async () => {
-    await Clipboard.setStringAsync(INVITE_LINK);
+    if (!link) return;
+    await Clipboard.setStringAsync(link);
     toast.success(t('copied'), t('linkCopied'));
   };
+  const submit = async () => {
+    const c = normalizeCode(input);
+    if (!isReferralCode(c)) return setError(t('refCodeInvalid'));
+    if (c === code) return setError(t('refCodeOwn'));
+    setBusy(true);
+    const err = await redeem(c);
+    setBusy(false);
+    if (err) {
+      const key: Record<RedeemError, 'refErrUnknown' | 'refCodeOwn' | 'refErrUsed' | 'refErrSwapped' | 'refErrNetwork'> = { unknown: 'refErrUnknown', own: 'refCodeOwn', used: 'refErrUsed', swapped: 'refErrSwapped', network: 'refErrNetwork' };
+      haptic.error();
+      return setError(t(key[err]));
+    }
+    haptic.success();
+    setEntry(false);
+    setThanks(c);
+  };
+
+  const Round = ({ icon, label, onPress }: { icon: 'scan' | 'copy'; label: string; onPress: () => void }) => (
+    <KPressable onPress={onPress} haptic="light" accessibilityRole="button" accessibilityLabel={label} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name={icon} size={20} color={colors.text} />
+    </KPressable>
+  );
 
   return (
     <>
       <Stack.Screen options={{ headerShown: false }} />
       <Screen scene="none" footer={
-        // Partager / Copier, fixés en bas (comme Recevoir).
-        <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 10, paddingBottom: insets.bottom + 12, backgroundColor: colors.bg }}>
-          <Button label={t('copyLink')} icon="copy" variant="secondary" style={{ flex: 1 }} onPress={copyLink} />
-          <Button label={t('shareKalyx')} icon="share" style={{ flex: 1.3 }} onPress={onShare} />
+        <View style={{ gap: 10, paddingHorizontal: 16, paddingTop: 10, paddingBottom: insets.bottom + 12, backgroundColor: colors.bg }}>
+          {/* Le lien, avec QR et copie (comme Phantom). */}
+          <View style={{ height: 72, borderRadius: 28, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 13, gap: 10 }}>
+            <Text numberOfLines={1} style={{ flex: 1, fontSize: 22, letterSpacing: 3, fontFamily: fonts.bold, color: colors.text }}>{code || '—'}</Text>
+            <Round icon="scan" label={t('refQr')} onPress={() => setQr(true)} />
+            <Round icon="copy" label={t('copyLink')} onPress={copyLink} />
+          </View>
+          <Button label={t('refInvite')} icon="share" onPress={onShare} disabled={!link} />
+          <Text style={{ textAlign: 'center', fontSize: 13.5, color: colors.textSecondary }}>
+            {t('refTerms')}{' '}
+            <Text onPress={() => setInfo(true)} style={{ color: colors.text, fontFamily: fonts.semibold, textDecorationLine: 'underline' }}>{t('refTermsLink')}</Text>
+          </Text>
         </View>
       }>
-      {/* En-tête commun : retour, titre centré. */}
-      <View style={{ height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <HeadRound icon="back" label={t('back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))} />
-        <Text numberOfLines={1} style={{ position: 'absolute', left: 60, right: 60, textAlign: 'center', fontSize: 21, lineHeight: 28, fontFamily: fonts.bold, color: colors.text }}>{t('inviteFriends')}</Text>
-        <View style={{ width: 48 }} />
-      </View>
+        <View style={{ height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <HeadRound icon="back" label={t('back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))} />
+          <Text numberOfLines={1} style={{ position: 'absolute', left: 60, right: 60, textAlign: 'center', fontSize: 21, lineHeight: 28, fontFamily: fonts.bold, color: colors.text }}>{t('refTitle')}</Text>
+          <HeadRound icon="info" label={t('refHowTitle')} onPress={() => setInfo(true)} />
+        </View>
 
-      {/* Le lien de téléchargement en QR : un ami le scanne sur ton écran. */}
-      <View style={{ alignItems: 'center', gap: 14 }}>
-        <Text style={{ fontSize: 26, lineHeight: 32, fontFamily: fonts.bold, letterSpacing: -0.5, color: colors.text, textAlign: 'center' }}>{t('discoverKalyx')}</Text>
-        <Text style={{ fontSize: 15, lineHeight: 21, color: colors.textSecondary, textAlign: 'center', maxWidth: 320 }}>{t('shareWithFriends')}</Text>
-        <View style={{ padding: 18, backgroundColor: '#FFFFFF', borderRadius: 32, borderWidth: 1, borderColor: colors.border, marginTop: 4 }}>
-          <QRCode value={INVITE_LINK} size={200} ecl="H" backgroundColor="#FFFFFF" color="#000000" />
-          <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
-            <View style={{ backgroundColor: '#FFFFFF', borderRadius: 30, padding: 6 }}>
-              <KalyxLogo size={44} color="#000000" />
-            </View>
+        <View style={{ alignItems: 'center', gap: 10, paddingTop: 6 }}>
+          <Text style={{ fontSize: 30, lineHeight: 36, fontFamily: fonts.bold, letterSpacing: -0.6, color: colors.text, textAlign: 'center' }}>{t('refHero')}</Text>
+          <Text style={{ fontSize: 15.5, lineHeight: 22, color: colors.textSecondary, textAlign: 'center', maxWidth: 340 }}>{t('refSub')}</Text>
+        </View>
+
+        {/* Économisé : gros chiffre, estompé tant qu'il vaut zéro. */}
+        <View style={{ alignItems: 'center', gap: 4, paddingVertical: 10 }}>
+          <Text style={{ fontSize: 60, lineHeight: 70, fontFamily: fonts.bold, letterSpacing: -2, color: colors.text, opacity: savedUsd > 0 ? 1 : 0.22, fontVariant: ['tabular-nums'] }}>
+            {`$${savedUsd.toFixed(2)}`}
+          </Text>
+          <Text style={{ fontSize: 16, color: colors.textSecondary }}>{t('refSaved')}</Text>
+        </View>
+
+        {/* Prochain palier. */}
+        <View style={{ borderRadius: 24, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, padding: 18, gap: 12 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+            <Text numberOfLines={2} style={{ flex: 1, fontSize: 15.5, fontFamily: fonts.semibold, color: colors.text }}>
+              {next ? t(next.labelKey) : t('refAllTiers')}
+            </Text>
+            {next ? <Text style={{ fontSize: 15, fontFamily: fonts.bold, color: colors.text, fontVariant: ['tabular-nums'] }}>{`${activeFriends} / ${next.friends}`}</Text> : null}
+          </View>
+          <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.surface2, overflow: 'hidden' }}>
+            <View style={{ width: `${Math.max(progress, 0.02) * 100}%`, height: 8, borderRadius: 4, backgroundColor: colors.text }} />
           </View>
         </View>
-        <KPressable onPress={copyLink} haptic="light" accessibilityRole="button" accessibilityLabel={t('copyLink')} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingHorizontal: 16, borderRadius: 20, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
-          <Text style={{ fontSize: 14.5, fontFamily: fonts.semibold, color: colors.text }}>{INVITE_LINK.replace(/^https:\/\//, '')}</Text>
-          <Icon name="copy" size={15} color={colors.textSecondary} />
-        </KPressable>
-      </View>
 
-      {/* Pourquoi ils vont aimer : une carte arrondie, une ligne par raison. */}
-      <View style={{ borderRadius: 28, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 16, paddingVertical: 4 }}>
-        {REASONS.map((r, i) => (
-          <View key={r.text} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 62, borderTopWidth: i > 0 ? 1 : 0, borderTopColor: colors.border }}>
-            <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name={r.icon} size={19} color={colors.text} />
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          {[
+            { label: t('refFriends'), value: String(activeFriends), sub: status?.pendingFriends ? fill(t('refPending'), { n: status.pendingFriends }) : null },
+            { label: t('refYourFee'), value: fmtBps(feeNow), sub: status?.discountUntil && Date.now() < status.discountUntil ? fill(t('refUntil'), { date: new Date(status.discountUntil).toLocaleDateString() }) : null },
+          ].map((c) => (
+            <View key={c.label} style={{ flex: 1, borderRadius: 24, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, padding: 18, gap: 6 }}>
+              <Text numberOfLines={1} style={{ fontSize: 15, color: colors.textSecondary }}>{c.label}</Text>
+              <Text style={{ fontSize: 28, fontFamily: fonts.bold, color: colors.text, fontVariant: ['tabular-nums'] }}>{c.value}</Text>
+              {c.sub ? <Text numberOfLines={1} style={{ fontSize: 13, color: colors.textSecondary }}>{c.sub}</Text> : null}
             </View>
-            <Text style={{ flex: 1, fontSize: 15, lineHeight: 21, fontFamily: fonts.semibold, color: colors.text }}>{r.text}</Text>
+          ))}
+        </View>
+
+        {/* Saisie du code (avant le premier swap) ; sinon, rappel du code utilisé. */}
+        {redeemed ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, justifyContent: 'center' }}>
+            <Icon name="check" size={16} color={colors.textSecondary} />
+            <Text style={{ fontSize: 14.5, color: colors.textSecondary }}>{fill(t('refUsedCode'), { code: redeemed })}</Text>
           </View>
-        ))}
-      </View>
-    </Screen>
+        ) : (
+          <KPressable onPress={() => { setInput(''); setError(null); setEntry(true); }} haptic="light" accessibilityRole="button" style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 18, borderRadius: 22, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
+            <Icon name="gift" size={17} color={colors.text} />
+            <Text style={{ fontSize: 15, fontFamily: fonts.semibold, color: colors.text }}>{t('refHaveCode')}</Text>
+          </KPressable>
+        )}
+      </Screen>
+
+      {/* Comment ça marche + paliers. */}
+      <Sheet visible={info} onClose={() => setInfo(false)}>
+        <View style={{ paddingHorizontal: 20, gap: 14 }}>
+          <Text style={{ fontSize: 22, fontFamily: fonts.bold, color: colors.text }}>{t('refHowTitle')}</Text>
+          {(['refHow1', 'refHow2', 'refHow3'] as const).map((k, i) => (
+            <View key={k} style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
+              <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontSize: 14, fontFamily: fonts.bold, color: colors.bg }}>{i + 1}</Text>
+              </View>
+              <Text style={{ flex: 1, fontSize: 15.5, lineHeight: 22, color: colors.text }}>{t(k)}</Text>
+            </View>
+          ))}
+          <View style={{ borderRadius: 24, backgroundColor: colors.surface2, paddingHorizontal: 16, paddingVertical: 4 }}>
+            {REF_TIERS.map((x, i) => {
+              const done = activeFriends >= x.friends;
+              return (
+                <View key={x.friends} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, borderTopWidth: i > 0 ? 1 : 0, borderTopColor: colors.border }}>
+                  <View accessibilityLabel={fill(t('refFriendsN'), { n: x.friends })} style={{ width: 56, flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                    <Text style={{ fontSize: 15, fontFamily: fonts.bold, color: colors.text }}>{x.friends}</Text>
+                    <Icon name="profile" size={15} color={colors.textSecondary} />
+                  </View>
+                  <Text style={{ flex: 1, fontSize: 14.5, lineHeight: 20, color: colors.text }}>{t(x.labelKey)}</Text>
+                  {x.bps !== undefined ? <Text style={{ fontSize: 14.5, fontFamily: fonts.bold, color: colors.text, fontVariant: ['tabular-nums'] }}>{fmtBps(x.bps)}</Text> : null}
+                  {done ? <Icon name="check" size={18} color={colors.text} /> : null}
+                </View>
+              );
+            })}
+          </View>
+          <Text style={{ fontSize: 13, lineHeight: 19, color: colors.textSecondary }}>{t('refFine')}</Text>
+        </View>
+      </Sheet>
+
+      {/* QR du lien, à faire scanner. */}
+      <Sheet visible={qr} onClose={() => setQr(false)}>
+        <View style={{ alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingBottom: 6 }}>
+          <View style={{ padding: 18, backgroundColor: '#FFFFFF', borderRadius: 32, borderWidth: 1, borderColor: colors.border }}>
+            {link ? <QRCode value={link} size={220} ecl="H" backgroundColor="#FFFFFF" color="#000000" /> : null}
+            <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ backgroundColor: '#FFFFFF', borderRadius: 30, padding: 6 }}><KalyxLogo size={44} color="#000000" /></View>
+            </View>
+          </View>
+          <Text style={{ fontSize: 26, fontFamily: fonts.bold, letterSpacing: 3, color: colors.text }}>{code}</Text>
+        </View>
+      </Sheet>
+
+      {/* Saisie d'un code reçu d'un ami. */}
+      <Sheet visible={entry} onClose={() => setEntry(false)}>
+        <View style={{ paddingHorizontal: 20, gap: 14 }}>
+          <Text style={{ fontSize: 22, fontFamily: fonts.bold, color: colors.text }}>{t('refEnterCode')}</Text>
+          <TextInput
+            value={input}
+            onChangeText={(v) => { setInput(normalizeCode(v).slice(0, REF_CODE_LEN)); setError(null); }}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            autoFocus
+            placeholder={t('refCodePlaceholder')}
+            placeholderTextColor={colors.textTertiary}
+            onSubmitEditing={() => void submit()}
+            style={[{ height: 62, borderRadius: 22, backgroundColor: colors.surface2, paddingHorizontal: 20, fontSize: 22, letterSpacing: 4, fontFamily: fonts.bold, color: colors.text, borderWidth: 1, borderColor: error ? colors.danger : 'transparent' }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null]}
+          />
+          {error ? <Text style={{ fontSize: 14, color: colors.danger }}>{error}</Text> : null}
+          <Button label={t('refValidate')} onPress={() => void submit()} loading={busy} disabled={input.length !== REF_CODE_LEN || busy} />
+        </View>
+      </Sheet>
+
+      {/* Merci. */}
+      <Sheet visible={!!thanks} onClose={() => setThanks(null)}>
+        <View style={{ alignItems: 'center', gap: 12, paddingHorizontal: 24, paddingTop: 6 }}>
+          <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="gift" size={32} color={colors.bg} />
+          </View>
+          <Text style={{ fontSize: 24, fontFamily: fonts.bold, color: colors.text, textAlign: 'center' }}>{fill(t('refThanksTitle'), { code: thanks ?? '' })}</Text>
+          <Text style={{ fontSize: 15.5, lineHeight: 22, color: colors.textSecondary, textAlign: 'center' }}>{t('refThanksBody')}</Text>
+          <Button label={t('refThanksCta')} onPress={() => setThanks(null)} style={{ alignSelf: 'stretch', marginTop: 6 }} />
+        </View>
+      </Sheet>
     </>
   );
 }

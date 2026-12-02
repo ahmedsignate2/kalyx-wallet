@@ -393,6 +393,7 @@ export {
 } from './domain/swap/lifi';
 export { SwapError, type SwapErrorCode } from './domain/swap/swapError';
 export { getRelayQuote } from './domain/swap/relay';
+export { setKalyxFeeBps, kalyxFeeBps, STANDARD_FEE_BPS } from './domain/swap/feeRate';
 export { getBestQuote } from './domain/swap/index';
 export { checkSwapQuote, lifiContractFor, type SwapExpectation, type SwapQuoteRefusal } from './domain/swap/guard';
 export { verifyTonSwap, getStonfiQuote, STONFI_ROUTERS, STONFI_TON_RESERVE, tonNeededForMessages } from './domain/swap/stonfi';

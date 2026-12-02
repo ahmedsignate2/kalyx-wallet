@@ -7,7 +7,7 @@
  *  - Un devis (`EarnQuote`) est TOUJOURS produit avant de signer : l'UI montre
  *    exactement ce qui sera envoyé (montant, sortie attendue, gas, frais).
  *  - Route `contract` = appel direct (Lido/Benqi/Aave) : 0 frais Kalyx, 0 slippage.
- *  - Route `lifi` = swap agrégé, 0 % Kalyx aussi (`isEarn`) : les frais Kalyx 0,3 %
+ *  - Route `lifi` = swap agrégé, 0 % Kalyx aussi (`isEarn`) : les frais Kalyx 0,5 %
  *    n'existent QUE sur l'écran Swap/Bridge, jamais dans Earn.
  *  - EVM : allowance vérifiée → approve exact si besoin → tx → attente 1 bloc.
  *  - Solana : signature → SIMULATION obligatoire → envoi → confirmation (poll).
@@ -378,7 +378,7 @@ async function lifiQuote(p: EarnProtocol, action: EarnAction, amount: bigint, ac
     toToken: lifiToken(p, tokenOut.address),
     fromAmount: amount,
     fromAddress: from,
-    isEarn: true, // 0 % Kalyx sur TOUT Earn (dépôt comme retrait) — les 0,3 % ne concernent que Swap/Bridge
+    isEarn: true, // 0 % Kalyx sur TOUT Earn (dépôt comme retrait) — les 0,5 % ne concernent que Swap/Bridge
   });
   if (!q) throw new SwapError('NO_ROUTE', `Aucune route pour ${tokenIn.symbol} → ${tokenOut.symbol}`);
   // Même contrôle que l'échange (src/domain/swap/guard.ts) : contrat LI.FI officiel, bon montant, retour vers nous.

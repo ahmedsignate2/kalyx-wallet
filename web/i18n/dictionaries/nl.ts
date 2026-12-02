@@ -208,8 +208,8 @@ const nl: Dict = {
     lead: 'Gratis wallets verbergen hun prijs vaak in de route van een swap. Hier is de onze, cijfer voor cijfer, zoals het in de code staat.',
     items: [
       { value: '€ 0', label: 'om te versturen, ontvangen, bewaren', note: 'Alleen netwerkkosten gelden — die gaan naar de validators, niet naar ons.' },
-      { value: '0,3 %', label: 'op een swap via LI.FI', note: 'EVM en tussen chains. Dit is de enige inkomstenbron van Kalyx.' },
-      { value: '0,3 %', label: 'op een TON-swap via STON.fi', note: 'Swaps op TON (TON, USD₮, jettons). Zelfde tarief als LI.FI.' },
+      { value: '0,5 %', label: 'op een swap via LI.FI', note: 'EVM en tussen chains. Dit is de enige inkomstenbron van Kalyx.' },
+      { value: '0,5 %', label: 'op een TON-swap via STON.fi', note: 'Swaps op TON (TON, USD₮, jettons). Zelfde tarief als LI.FI.' },
       { value: '0 %', label: 'op een Solana-swap via Jupiter', note: 'Geen commissie toegevoegd aan de route.' },
       { value: '0 %', label: 'op Earn', note: 'Aave, Lido, Rocket Pool, Benqi, Jito, Marinade, Tonstakers: niets ingehouden bij storting of opname.' },
       { value: '€ 0', label: 'abonnement, voor altijd', note: 'Geen “pro”-versie, geen functie achter een tolpoort.' },

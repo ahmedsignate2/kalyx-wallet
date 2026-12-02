@@ -208,8 +208,8 @@ const de: Dict = {
     lead: 'Kostenlose Wallets verstecken ihren Preis oft in der Route eines Swaps. Hier ist unserer, Zahl für Zahl, so wie er im Code steht.',
     items: [
       { value: '0 €', label: 'fürs Senden, Empfangen, Halten', note: 'Nur Netzwerkgebühren fallen an — sie gehen an die Validatoren, nicht an uns.' },
-      { value: '0,3 %', label: 'auf einen Swap über LI.FI', note: 'EVM und chainübergreifend. Das ist die einzige Einnahme von Kalyx.' },
-      { value: '0,3 %', label: 'auf einen TON-Swap über STON.fi', note: 'Swaps auf TON (TON, USD₮, Jettons). Gleicher Satz wie bei LI.FI.' },
+      { value: '0,5 %', label: 'auf einen Swap über LI.FI', note: 'EVM und chainübergreifend. Das ist die einzige Einnahme von Kalyx.' },
+      { value: '0,5 %', label: 'auf einen TON-Swap über STON.fi', note: 'Swaps auf TON (TON, USD₮, Jettons). Gleicher Satz wie bei LI.FI.' },
       { value: '0 %', label: 'auf einen Solana-Swap über Jupiter', note: 'Keine Provision auf der Route.' },
       { value: '0 %', label: 'auf Earn', note: 'Aave, Lido, Rocket Pool, Benqi, Jito, Marinade, Tonstakers: nichts einbehalten, weder bei Einzahlung noch bei Abhebung.' },
       { value: '0 €', label: 'Abo, für immer', note: 'Keine „Pro“-Version, keine Funktion hinter einer Schranke.' },

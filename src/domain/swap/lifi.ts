@@ -2,12 +2,13 @@
  * Swap & bridge via LI.FI (agrège DEX + bridges).
  *
  * On demande un devis (quote) qui contient la transaction à signer. LI.FI prend
- * ses frais par défaut ; on ajoute NOTRE fee intégrateur (0,3 %) reversé au
+ * ses frais par défaut ; on ajoute NOTRE fee intégrateur (0,5 %) reversé au
  * wallet configuré sur le portail LI.FI.
  *
  * La signature/exécution se fait via l'adapter EVM (lecture des clés isolée).
  */
 import { withTimeout } from '../chains/net';
+import { kalyxFeeFraction } from './feeRate';
 import { SwapError } from './swapError';
 import { RELAY_QUOTE_TIMEOUT_MS, relayOrDirect } from '../net/relay';
 
@@ -16,8 +17,8 @@ const KEY = (typeof process !== 'undefined' && process.env.EXPO_PUBLIC_LIFI_KEY)
 const TIMEOUT = 20_000;
 
 /** Frais intégrateur Kalyx. */
-export const KALYX_INTEGRATOR = 'nova-wallet'; // ⚠️ identifiant ENREGISTRÉ sur portal.li.fi (fee 0,3 %) — ne pas changer sans re-déclarer
-export const KALYX_FEE = '0.003'; // 0,3 %
+export const KALYX_INTEGRATOR = 'nova'; // ⚠️ identifiant de l'intégration sur portal.li.fi (vérifié le 02/12/2026 : commission acceptée) — ne pas changer sans le portail
+export const KALYX_FEE = '0.005'; // 0,5 % (taux standard ; le taux appliqué vient de feeRate.ts)
 export const DEFAULT_SLIPPAGE = '0.005'; // 0,5 %
 /** Adresse « token natif » côté LI.FI. */
 export const NATIVE_TOKEN = '0x0000000000000000000000000000000000000000';
@@ -88,8 +89,8 @@ export interface SwapQuote {
    * Fraction du fee intégrateur Kalyx RÉELLEMENT inclus dans ce devis (0 si
    * absent). Diffère de la constante `KALYX_FEE` selon le fournisseur retenu
    * par `getBestQuote` : LI.FI l'applique quand `EXPO_PUBLIC_FEE_RECIPIENT_EVM`
-   * est configuré, Jupiter (intra-Solana) et Relay ne l'appliquent jamais
-   * aujourd'hui. Sert à ne jamais afficher un pourcentage de frais faux.
+   * est configuré, Relay aussi (appFees), Jupiter quand un compte de commission
+   * existe pour le token d'entrée ou de sortie. Sert à ne jamais afficher un pourcentage de frais faux.
    */
   kalyxFeeApplied?: number;
   tx: SwapTxRequest;
@@ -282,7 +283,7 @@ async function fetchQuote(params: QuoteParams, withFee: boolean): Promise<SwapQu
 
   const isEarn = params.isEarn === true;
   const EARN_FEE = '0'; // 0% pour le Staking/Earn
-  const feeToSet = isEarn ? EARN_FEE : KALYX_FEE;
+  const feeToSet = isEarn ? EARN_FEE : String(kalyxFeeFraction());
   const feeRequested = withFee && feeToSet !== '0';
   if (feeRequested) {
     qs.set('fee', feeToSet);

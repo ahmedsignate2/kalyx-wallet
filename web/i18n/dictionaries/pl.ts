@@ -208,8 +208,8 @@ const pl: Dict = {
     lead: 'Darmowe portfele często ukrywają cenę w trasie swapu. Oto nasza, liczba po liczbie, tak jak zapisano ją w kodzie.',
     items: [
       { value: '0 €', label: 'za wysyłanie, odbieranie, przechowywanie', note: 'Obowiązują tylko opłaty sieciowe — trafiają do walidatorów, nie do nas.' },
-      { value: '0,3 %', label: 'za swap przez LI.FI', note: 'EVM i między sieciami. To jedyny przychód Kalyx.' },
-      { value: '0,3 %', label: 'przy wymianie TON przez STON.fi', note: 'Wymiany w sieci TON (TON, USD₮, jettony). Ta sama stawka co w LI.FI.' },
+      { value: '0,5 %', label: 'za swap przez LI.FI', note: 'EVM i między sieciami. To jedyny przychód Kalyx.' },
+      { value: '0,5 %', label: 'przy wymianie TON przez STON.fi', note: 'Wymiany w sieci TON (TON, USD₮, jettony). Ta sama stawka co w LI.FI.' },
       { value: '0 %', label: 'za swap na Solanie przez Jupiter', note: 'Żadnej prowizji dodanej do trasy.' },
       { value: '0 %', label: 'w Earn', note: 'Aave, Lido, Rocket Pool, Benqi, Jito, Marinade, Tonstakers: nic nie pobieramy przy wpłacie ani wypłacie.' },
       { value: '0 €', label: 'abonamentu, na zawsze', note: 'Bez wersji „pro”, bez funkcji za bramką.' },

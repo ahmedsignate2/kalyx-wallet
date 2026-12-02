@@ -9,8 +9,11 @@
  */
 import { withTimeout } from '../chains/net';
 import { SwapError } from './swapError';
-import { type SwapQuote, type QuoteParams, NATIVE_TOKEN, KALYX_FEE } from './lifi';
+import { type SwapQuote, type QuoteParams, NATIVE_TOKEN } from './lifi';
+import { kalyxFeeBps } from './feeRate';
 import { getAssociatedTokenAddress } from '../../crypto/solPda';
+import { getAdapter } from '../chains/registry';
+import type { SolanaChainAdapter } from '../chains/SolanaChainAdapter';
 
 const JUPITER_API = 'https://lite-api.jup.ag/swap/v1';
 const TIMEOUT = 15_000;
@@ -26,26 +29,51 @@ function toMint(addr: string): string {
  * n'exige plus de Referral Program — il suffit de passer `platformFeeBps` au
  * devis et un `feeAccount` (compte de token, pas une adresse wallet) au swap
  * (https://developers.jup.ag/docs/swap/v1/add-fees-to-swap). En ExactIn (notre
- * seul mode), ce compte doit correspondre au mint d'ENTRÉE ou de SORTIE — on ne
- * prélève donc que quand SOL/wSOL est l'un des deux côtés (cas majoritaire),
- * via l'ATA wSOL de EXPO_PUBLIC_FEE_RECIPIENT_SOLANA.
+ * seul mode), ce compte doit correspondre au mint d'ENTRÉE ou de SORTIE : ATA
+ * wSOL de EXPO_PUBLIC_FEE_RECIPIENT_SOLANA, ou ATA du token échangé s'il existe.
  * ⚠️ Ce compte doit être INITIALISÉ on-chain au préalable (Jupiter l'exige) —
  * sinon la transaction de swap échoue à la soumission. Une simple adresse
  * wallet qui n'a jamais détenu de wSOL n'a pas cet ATA par défaut.
  */
 const FEE_RECIPIENT_SOLANA = (typeof process !== 'undefined' && process.env.EXPO_PUBLIC_FEE_RECIPIENT_SOLANA) || '';
-const JUPITER_FEE_BPS = Math.round(Number(KALYX_FEE) * 10_000); // 0.003 → 30 bps
-let cachedFeeAccount: string | null = null;
-function feeAccountFor(fromMint: string, toMint_: string): string | null {
-  if (!FEE_RECIPIENT_SOLANA || (fromMint !== WSOL && toMint_ !== WSOL)) return null;
-  if (!cachedFeeAccount) {
+/** Existence on-chain des comptes de commission : vrai une fois pour toutes, faux revérifié après 10 min. */
+const feeAtaSeen = new Map<string, number>();
+async function feeAtaExists(ata: string): Promise<boolean> {
+  const seen = feeAtaSeen.get(ata);
+  if (seen === Infinity) return true;
+  if (seen && Date.now() - seen < 600_000) return false;
+  try {
+    const res = await withTimeout(
+      (getAdapter('solana') as unknown as SolanaChainAdapter).rpc<{ value?: unknown }>('getAccountInfo', [ata, { encoding: 'base64' }]),
+      2500,
+      () => new Error('timeout'),
+    );
+    const ok = res?.value != null;
+    feeAtaSeen.set(ata, ok ? Infinity : Date.now());
+    return ok;
+  } catch {
+    return false; // RPC lent ou en panne : pas de commission plutôt qu'un swap bloqué
+  }
+}
+
+/**
+ * Compte de commission pour ce swap : wSOL d'abord, sinon le token d'entrée ou de
+ * sortie (USDC, USDT…), à condition que le compte existe déjà on-chain. Un compte
+ * absent ferait échouer le swap : on s'en passe alors.
+ */
+async function feeAccountFor(fromMint: string, toMint_: string): Promise<string | null> {
+  if (!FEE_RECIPIENT_SOLANA) return null;
+  const mints = [fromMint, toMint_].sort((a, b) => Number(b === WSOL) - Number(a === WSOL));
+  for (const mint of mints) {
+    let ata: string;
     try {
-      cachedFeeAccount = getAssociatedTokenAddress(WSOL, FEE_RECIPIENT_SOLANA);
+      ata = getAssociatedTokenAddress(mint, FEE_RECIPIENT_SOLANA);
     } catch {
       return null; // adresse de repli mal formée : on ne bloque jamais un swap pour ça
     }
+    if (await feeAtaExists(ata)) return ata;
   }
-  return cachedFeeAccount;
+  return null;
 }
 
 /** Traduit une erreur Jupiter (pur). */
@@ -65,13 +93,14 @@ export async function getJupiterQuote(params: QuoteParams): Promise<SwapQuote | 
   const slippageBps = Math.round((params.slippage && params.slippage > 0 ? params.slippage : 0.005) * 10_000);
   const inputMint = toMint(params.fromToken);
   const outputMint = toMint(params.toToken);
-  const feeAccount = params.isEarn ? null : feeAccountFor(inputMint, outputMint);
+  const feeBps = kalyxFeeBps();
+  const feeAccount = params.isEarn || feeBps === 0 ? null : await feeAccountFor(inputMint, outputMint);
   const url = new URL(`${JUPITER_API}/quote`);
   url.searchParams.set('inputMint', inputMint);
   url.searchParams.set('outputMint', outputMint);
   url.searchParams.set('amount', params.fromAmount.toString());
   url.searchParams.set('slippageBps', String(slippageBps));
-  if (feeAccount) url.searchParams.set('platformFeeBps', String(JUPITER_FEE_BPS));
+  if (feeAccount) url.searchParams.set('platformFeeBps', String(feeBps));
 
   try {
     const res = await withTimeout(fetch(url.toString()), TIMEOUT, () => new Error('timeout'));

@@ -1,6 +1,6 @@
 /**
  * « Soutenez-nous » : Kalyx est un wallet non-custodial, gratuit à l'usage (une
- * commission de 0,3 % s'applique aux échanges intégrés), sans pub ni revente de
+ * commission de 0,5 % s'applique aux échanges intégrés), sans pub ni revente de
  * données, développé en indépendant.
  *
  * DON EN UN APPUI : chaque carte ouvre l'écran Envoyer pré-rempli (destinataire,

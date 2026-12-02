@@ -1,6 +1,7 @@
 import { Address, beginCell, Cell } from '@ton/core';
 import { buildSwapMessage, getStonfiQuote, tonSwapPaysUser, verifyTonSwap, PTON_V2_1_MASTER, TON_FEE_RECIPIENT, STONFI_TON_RESERVE, tonNeededForMessages } from './stonfi';
 import { checkSwapQuote } from './guard';
+import { setKalyxFeeBps } from './feeRate';
 
 /*
  * VECTEURS produits par le SDK OFFICIEL (@ston-fi/sdk 2.7, DEX v2.2, pTON v2.1),
@@ -38,6 +39,9 @@ const same = (m: { to: string; amount: bigint; payload: string }, ref: { to: str
 };
 
 describe('STON.fi : messages identiques au SDK officiel', () => {
+  // Vecteurs du SDK produits à 30 points de base : on encode au même taux.
+  beforeAll(() => setKalyxFeeBps(30));
+  afterAll(() => setKalyxFeeBps(null));
   it('TON → USDT (pTON)', () => {
     same(buildSwapMessage({ user: USER, router: ROUTER, offerIsTon: true, offerJettonWallet: PTON_W, askJettonWallet: USDT_W_ROUTER, askIsTon: false, offerAmount: 1_000_000_000n, minAskAmount: 1585968n, nowSeconds: NOW }), REF.tonToUsdt);
   });

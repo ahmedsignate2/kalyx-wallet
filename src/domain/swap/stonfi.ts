@@ -18,9 +18,10 @@
  *  - le portefeuille du jeton demandé chez le routeur : s'il était faux,
  *    l'échange échouerait et les fonds reviendraient à NOTRE adresse de
  *    remboursement.
- * Commission Kalyx : 0,3 % (30 points de base), programme de parrainage STON.fi.
+ * Commission Kalyx : 0,5 % (50 points de base), programme de parrainage STON.fi.
  */
 import { Address, beginCell, Cell } from '@ton/core';
+import { kalyxFeeBps } from './feeRate';
 import { withTimeout } from '../chains/net';
 import { SwapError } from './swapError';
 import type { SwapQuote, SwapTokenInfo } from './lifi';
@@ -32,8 +33,10 @@ const TIMEOUT = 15_000;
 export const STONFI_TON = 'EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c';
 /** Contrat pTON v2.1 (TON enveloppé) des routeurs v2. */
 export const PTON_V2_1_MASTER = '0:671963027f7f85659ab55b821671688601cdcf1ee674fc7fbbb1a776a18d34a3';
-/** Commission Kalyx, en points de base (30 = 0,3 %). */
-export const KALYX_TON_FEE_BPS = 30;
+/** Commission Kalyx, en points de base (50 = 0,5 %). */
+export const KALYX_TON_FEE_BPS = 50;
+/** Taux du wallet (parrainage) ; STON.fi exige au moins 1 point de base de commission de parrainage. */
+const tonFeeBps = () => Math.max(1, kalyxFeeBps());
 /**
  * Destinataire des commissions : variable d'environnement, sinon l'adresse de
  * kalyxwallet.ton. STON.fi les accumule dans un coffre, retirable sur son site.
@@ -189,7 +192,7 @@ export function buildSwapMessage(p: {
     minAskAmount: p.minAskAmount,
     deadline: p.nowSeconds + DEADLINE_SECONDS,
     referral: TON_FEE_RECIPIENT,
-    referralBps: KALYX_TON_FEE_BPS,
+    referralBps: tonFeeBps(),
   });
   if (p.offerIsTon) {
     const forward = GAS.tonToJetton.forward;
@@ -258,7 +261,7 @@ export async function getStonfiQuote(p: StonfiQuoteParams, fetchImpl: typeof fet
     slippage_tolerance: String(slippage),
     dex_v2: 'true',
     referral_address: TON_FEE_RECIPIENT,
-    referral_fee_bps: String(KALYX_TON_FEE_BPS),
+    referral_fee_bps: String(tonFeeBps()),
   });
   const res = await withTimeout(fetchImpl(`${API}/v1/swap/simulate?${qs}`, { method: 'POST' }), TIMEOUT, () => new SwapError('NETWORK', 'STON.fi : délai dépassé'));
   const j = (await res.json().catch(() => null)) as SimulateResponse | null;
@@ -312,7 +315,7 @@ export async function getStonfiQuote(p: StonfiQuoteParams, fetchImpl: typeof fet
     fromAmountUsd: 0,
     toAmountUsd: 0,
     slippage,
-    kalyxFeeApplied: KALYX_TON_FEE_BPS / 10_000,
+    kalyxFeeApplied: tonFeeBps() / 10_000,
     tx: { type: 'ton', messages: [msg], router, ptonWallet: offerIsTon ? raw(j.offer_jetton_wallet) : undefined },
   };
 }

@@ -11,6 +11,7 @@
  * erreur (bandeau), hors ligne (OfflineBanner global).
  */
 import { useNetwork } from '../../lib/networkStore';
+import { referralAddress, useReferral } from '../../lib/referral';
 import { useIsWatchOnly } from '../../ui/WatchOnlyGate';
 import { fill } from '../../lib/i18n';
 import React, { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
@@ -170,6 +171,11 @@ export default function Home() {
   const locale = LANG_LOCALES[language] || 'en-US';
   const unread = useNotifCenter((s) => unreadCount(s.items));
   const stored = accounts.find((a) => a.index === activeAccountIndex) ?? accounts[0];
+  // Parrainage : publie le code du wallet (pour ses amis) et applique son taux de commission aux swaps.
+  const refAddress = referralAddress(stored);
+  useEffect(() => {
+    if (refAddress) void useReferral.getState().sync(refAddress);
+  }, [refAddress]);
   const acct = useMemo(
     () => (stored ? { evmAddress: stored.evmAddress, solAddress: stored.solAddress, btcAddress: stored.btcAddress, tonPublicKey: stored.tonPublicKey, tonVersion: stored.tonVersion } : null),
     [stored],

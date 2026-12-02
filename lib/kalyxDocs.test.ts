@@ -15,7 +15,7 @@ describe('Documentation Kalyx de l’assistant', () => {
   });
 
   it('trouve les frais de swap, la mention de l’éditeur, et répond en anglais', () => {
-    expect(searchKalyxDocs('quels sont les frais sur un swap LI.FI ?', 'fr' as never).results[0].text).toMatch(/0,3 %/);
+    expect(searchKalyxDocs('quels sont les frais sur un swap LI.FI ?', 'fr' as never).results[0].text).toMatch(/0,5 %/);
     expect(searchKalyxDocs('SIREN de l’éditeur', 'fr' as never).results.some((d) => /130 046 865/.test(d.text))).toBe(true);
     expect(searchKalyxDocs('who is the publisher and where is the site hosted', 'en' as never).results.some((d) => /Cloudflare/.test(d.text))).toBe(true);
   });

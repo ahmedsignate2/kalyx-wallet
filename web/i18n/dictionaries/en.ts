@@ -208,8 +208,8 @@ const en: Dict = {
     lead: 'Free wallets often hide their price inside the route of a swap. Here is ours, number by number, as it is written in the code.',
     items: [
       { value: '€0', label: 'to send, receive, hold', note: 'Only network fees apply — they go to validators, not to us.' },
-      { value: '0.3%', label: 'on a swap via LI.FI', note: 'EVM and cross-chain. This is Kalyx’s only revenue.' },
-      { value: '0.3%', label: 'on a TON swap via STON.fi', note: 'Swaps on TON (TON, USD₮, jettons). Same rate as LI.FI.' },
+      { value: '0.5%', label: 'on a swap via LI.FI', note: 'EVM and cross-chain. This is Kalyx’s only revenue.' },
+      { value: '0.5%', label: 'on a TON swap via STON.fi', note: 'Swaps on TON (TON, USD₮, jettons). Same rate as LI.FI.' },
       { value: '0%', label: 'on a Solana swap via Jupiter', note: 'No commission added to the route.' },
       { value: '0%', label: 'on Earn', note: 'Aave, Lido, Rocket Pool, Benqi, Jito, Marinade, Tonstakers: nothing taken on deposit or withdrawal.' },
       { value: '€0', label: 'subscription, forever', note: 'No “pro” tier, no feature behind a paywall.' },

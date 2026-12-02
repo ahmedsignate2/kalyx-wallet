@@ -21,6 +21,7 @@ import { SuccessModal } from '../ui/SuccessModal';
 import { ConfirmUnlock } from '../ui/ConfirmUnlock';
 import { notifyAndLog } from '../lib/notificationCenter';
 import { watchConfirmation } from '../lib/txWatch';
+import { useReferral } from '../lib/referral';
 import { friendlyTxError } from '../lib/txError';
 import { Icon } from '../ui/icon';
 import { useTheme } from '../ui/theme';
@@ -569,7 +570,10 @@ function SwapInner() {
       else if (toFamily === 'evm') targetAddress = storedAccount?.evmAddress ?? account.address;
       else if (toFamily === 'ton') targetAddress = account.address; // TON → TON : même adresse
 
-      const q = await getBestQuote({
+      // Taux du parrainage (relais) ; un premier swap gratuit ne vaut que jusqu'à 100 $.
+      const ref = useReferral.getState();
+      const firstBps = ref.applyRate();
+      const ask = () => getBestQuote({
         fromChainId: activeChain,
         toChainId: toChain,
         fromToken: fromTok.address,
@@ -581,6 +585,8 @@ function SwapInner() {
         fromTokenInfo: { symbol: fromTok.symbol, decimals: fromTok.decimals, logo: fromTok.logo },
         toTokenInfo: { symbol: toTok.symbol, decimals: toTok.decimals, logo: toTok.logo },
       });
+      let q = await ask();
+      if (q && firstBps === 0 && q.fromAmountUsd > 100 && ref.applyRate(q.fromAmountUsd) > 0) q = await ask();
       if (!latest()) return; // devis d'un ancien montant/jeton : jamais affiché
       if (!q) {
         setError(t('noRoute'));
@@ -626,6 +632,8 @@ function SwapInner() {
     sound.send();
     try {
       const hash = await executeSwap(quote, unlock, (s) => setStep(t(STATUS_KEY[s])));
+      // Parrainage : le relais vérifie ce swap on-chain (amis actifs, montant économisé).
+      useReferral.getState().reportSwap({ address: account?.address ?? '', family: chain.family, chainId: chain.evmChainId, tx: hash, usd: quote.fromAmountUsd });
       usePortfolioStore.getState().invalidate();
       haptic.success();
       sound.success();

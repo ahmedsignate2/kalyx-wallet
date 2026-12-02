@@ -12,6 +12,8 @@ ALLOWED_EXTENSIONS = "*"
 MOONPAY_ENV = "sandbox"
 MOONPAY_PUBLISHABLE_KEY = "pk_test_XgnnCBDwWrZFRdyzEU47fYjA58PrbXw"
 MOONPAY_REDIRECT_URL = "https://kalyxwallet.com/buy/complete"
+# Commission Kalyx standard sur les swaps, en points de base (50 = 0,50 %). Doit égaler STANDARD_FEE_BPS de l'app.
+STANDARD_FEE_BPS = "50"
 
 # Lectures : 30 requêtes / 10 s par IP (le cache absorbe l'essentiel).
 [[ratelimits]]
@@ -33,3 +35,9 @@ namespace_id = "7302"
 #   npx wrangler secret put TONAPI_KEY
 #   npx wrangler secret put MOONPAY_SECRET_KEY   (sk_test_… en mode test)
 #   npx wrangler secret put STRIPE_SECRET_KEY    (sk_test_… en mode test, sk_live_… en réel)
+
+# Parrainage (remise sur la commission de swap) : tables créées au premier appel.
+[[d1_databases]]
+binding = "REF_DB"
+database_name = "kalyx-referral"
+database_id = "698065e6-48f9-4039-9b33-307d0b81ede7"

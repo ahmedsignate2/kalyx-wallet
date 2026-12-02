@@ -66,13 +66,11 @@ type Step = 'amount' | 'review' | 'widget' | 'processing' | 'success' | 'details
 
 /**
  * Ce que Stripe livre et que Kalyx sait recevoir : couples crypto / réseau
- * (même liste que l'extension, plus le BTC). Le relais vérifie le réseau et
+ * (Base retiré : refusé par Stripe en live, 2026-12). Le relais vérifie le réseau et
  * le format d'adresse ; la page Stripe verrouille la crypto et le réseau.
  */
 const STRIPE_ASSETS: (BuyAsset & { cg: string })[] = [
-  { code: 'usdc-base', symbol: 'USDC', name: 'USD Coin', chainId: 'base', contract: null, cg: 'usd-coin' },
   { code: 'eth-ethereum', symbol: 'ETH', name: 'Ethereum', chainId: 'ethereum', contract: null, cg: 'ethereum' },
-  { code: 'eth-base', symbol: 'ETH', name: 'Ethereum', chainId: 'base', contract: null, cg: 'ethereum' },
   { code: 'usdc-ethereum', symbol: 'USDC', name: 'USD Coin', chainId: 'ethereum', contract: null, cg: 'usd-coin' },
   { code: 'sol-solana', symbol: 'SOL', name: 'Solana', chainId: 'solana', contract: null, cg: 'solana' },
   { code: 'usdc-solana', symbol: 'USDC', name: 'USD Coin', chainId: 'solana', contract: null, cg: 'usd-coin' },
@@ -155,7 +153,7 @@ function BuyScreenInner() {
     setAsset(
       assets.find((a) => a.symbol === sym && (!ch || a.chainId === ch)) ??
         assets.find((a) => a.symbol === sym) ??
-        assets.find((a) => a.code === 'usdc-base') ??
+        assets.find((a) => a.code === 'usdc-ethereum') ??
         assets[0],
     );
   }, [assets, asset, params.symbol, params.chain]);

@@ -208,8 +208,8 @@ const it: Dict = {
     lead: 'I wallet gratuiti nascondono spesso il prezzo nella rotta di uno swap. Ecco il nostro, cifra per cifra, così com’è scritto nel codice.',
     items: [
       { value: '0 €', label: 'per inviare, ricevere, detenere', note: 'Si applicano solo le commissioni di rete — vanno ai validatori, non a noi.' },
-      { value: '0,3 %', label: 'su uno swap via LI.FI', note: 'EVM e tra chain. È l’unica entrata di Kalyx.' },
-      { value: '0,3 %', label: 'su uno swap TON tramite STON.fi', note: 'Scambi su TON (TON, USD₮, jetton). Stessa commissione di LI.FI.' },
+      { value: '0,5 %', label: 'su uno swap via LI.FI', note: 'EVM e tra chain. È l’unica entrata di Kalyx.' },
+      { value: '0,5 %', label: 'su uno swap TON tramite STON.fi', note: 'Scambi su TON (TON, USD₮, jetton). Stessa commissione di LI.FI.' },
       { value: '0 %', label: 'su uno swap Solana via Jupiter', note: 'Nessuna commissione aggiunta alla rotta.' },
       { value: '0 %', label: 'su Earn', note: 'Aave, Lido, Rocket Pool, Benqi, Jito, Marinade, Tonstakers: nulla trattenuto al deposito né al prelievo.' },
       { value: '0 €', label: 'di abbonamento, per sempre', note: 'Nessuna versione «pro», nessuna funzione dietro un pedaggio.' },

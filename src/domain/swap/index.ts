@@ -200,6 +200,7 @@ export async function getBestQuote(params: RouteParams): Promise<SwapQuote | nul
 export * from './swapError';
 export * from './guard';
 export * from './stonfi';
+export * from './feeRate';
 export * from './lifi';
 export * from './relay';
 export * from './jupiter';
