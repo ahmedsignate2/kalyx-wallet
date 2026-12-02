@@ -137,9 +137,8 @@ export function ToastHost() {
             paddingHorizontal: space[4],
           }}
         >
-          {/* Point de lumière : il DIT le type sans le crier (§12.2). */}
-          <View style={{ width: 8, height: 8, borderRadius: radius.round, backgroundColor: accent }} />
-          <Icon name={conf.icon} size={18} color={colors.textSecondary} />
+          {/* Le type se lit à la couleur de l'icône, sans point décoratif en plus. */}
+          <Icon name={conf.icon} size={18} color={accent} />
           <View style={{ flex: 1 }}>
             <Text variant="body" numberOfLines={1}>{current.title}</Text>
             {current.message ? (

@@ -160,7 +160,7 @@ export function NftDetailModal({
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing(1) }}>
                   {traits.map((tr, i) => (
                     <View key={`${tr.type}:${i}`} style={{ paddingHorizontal: spacing(1.25), paddingVertical: spacing(0.75), borderRadius: radii.md, backgroundColor: colors.surface2, minWidth: '30%', flexGrow: 1 }}>
-                      <Text numberOfLines={1} style={{ color: colors.textSecondary, fontFamily: fonts.medium, fontSize: 11, textTransform: 'uppercase' }}>{tr.type}</Text>
+                      <Text numberOfLines={1} style={{ color: colors.textSecondary, fontFamily: fonts.medium, fontSize: 12.5 }}>{tr.type}</Text>
                       <Text numberOfLines={1} style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: 14 }}>{tr.value}</Text>
                       {'prevalence' in tr && tr.prevalence !== undefined ? (
                         <Text style={{ color: tr.prevalence < 0.05 ? colors.primary : colors.textSecondary, fontFamily: fonts.medium, fontSize: 11 }}>{t('nftTraitShare').replace('{pct}', pct(tr.prevalence))}</Text>

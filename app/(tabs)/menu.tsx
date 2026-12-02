@@ -72,7 +72,7 @@ export default function Menu() {
       */}
       <Group>
         <Row left={<WalletAvatar size={40} />} title={activeWallet ? walletDisplayName(activeWallet, walletPosition(wallets, activeWallet.id), t) : (profileName || t('yourProfile'))} subtitle={`${t('profile')} · ${t('settings')}`} onPress={() => router.push('/settings')} onLeftPress={() => setPickAvatar(true)} />
-        <Row divider title={t('myWallets')} subtitle={t('myWalletsSub')} onPress={() => router.push('/wallets')} />
+        <Row divider title={t('myWallets')} onPress={() => router.push('/wallets')} />
         <Row divider title={t('importWalletT')} onPress={() => router.push('/import-wallet')} />
         <Row divider title={t('createWalletT')} onPress={() => router.push('/create-wallet')} />
       </Group>
@@ -101,7 +101,7 @@ export default function Menu() {
         <Row divider title={t('connectedSitesTitle')} subtitle={t('connectedSitesSub')} onPress={() => router.push('/connected-sites')} />
         <Row divider title={t('approvals')} subtitle={t('approvalsSub')} onPress={() => router.push('/approvals')} />
         <Row divider title={t('profileTitle')} subtitle={t('profileMenuSub')} onPress={() => router.push('/profile')} />
-        {aiEnabled ? <Row divider title={t('assistant')} subtitle={t('assistantSubtitle')} onPress={() => useAiStore.getState().openChat()} /> : null}
+        {aiEnabled ? <Row divider title={t('assistant')} onPress={() => useAiStore.getState().openChat()} /> : null}
       </Group>
 
       <Group>
@@ -113,7 +113,7 @@ export default function Menu() {
       </Group>
 
       <Group>
-        <Row title={t('security')} subtitle={t('securityCenter')} onPress={() => router.push('/security')} />
+        <Row title={t('security')} onPress={() => router.push('/security')} />
         <Row divider title={t('changePin')} onPress={() => router.push('/change-pin')} />
         <Row divider title={t('revealPhrase')} onPress={() => router.push('/reveal-phrase')} />
         <Row divider title={t('revealPrivateKey')} onPress={() => router.push('/reveal-private-key')} />
@@ -123,15 +123,15 @@ export default function Menu() {
       {expert ? (
         <Group>
           <Row title={t('developer')} subtitle={t('developerSub')} onPress={() => router.push('/developer')} />
-          <Row divider title={t('extensions')} subtitle={t('extensionsSub')} onPress={() => router.push('/extensions')} />
+          <Row divider title={t('extensions')} onPress={() => router.push('/extensions')} />
         </Group>
       ) : null}
 
       <Group>
-        <Row title={t('inviteFriends')} subtitle={t('inviteFriendsSub')} onPress={() => router.push('/invite')} />
+        <Row title={t('inviteFriends')} onPress={() => router.push('/invite')} />
         {/* Dons : absents sur iOS (App Store 3.1.1, pourboires hors achat intégré refusés) — cf. app/support.tsx. */}
-        {Platform.OS !== 'ios' ? <Row divider title={t('supportUs')} subtitle={t('supportUsSub')} onPress={() => router.push('/support')} /> : null}
-        <Row divider title={t('suggestFeature')} subtitle={t('suggestFeatureSub')} onPress={() => router.push('/feature-request')} />
+        {Platform.OS !== 'ios' ? <Row divider title={t('supportUs')} onPress={() => router.push('/support')} /> : null}
+        <Row divider title={t('suggestFeature')} onPress={() => router.push('/feature-request')} />
       </Group>
 
       <Group>

@@ -131,7 +131,7 @@ export default function WalletConnectScreen() {
           </KPressable>
         ) : (
           <KPressable onPress={onPaste} haptic="light" accessibilityRole="button" accessibilityLabel={t('paste')} style={{ height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontSize: 14, fontFamily: fontFamily.bold, letterSpacing: 0.6, color: colors.text }}>{t('chipPaste').toUpperCase()}</Text>
+            <Text style={{ fontSize: 14.5, fontFamily: fontFamily.bold, color: colors.text }}>{t('chipPaste')}</Text>
           </KPressable>
         )}
       </View>

@@ -1294,7 +1294,7 @@ function SendInner() {
                 <IconButton icon="close" label={t("keypadErase")} tone="ghost" onPress={() => setTo('')} />
               ) : (
                 <KPressable onPress={paste} haptic="light" accessibilityRole="button" accessibilityLabel={t("a11yPasteAddress")} style={{ height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ fontSize: 14, fontFamily: fontFamily.bold, letterSpacing: 0.6, color: colors.text }}>{t("chipPaste").toUpperCase()}</Text>
+                  <Text style={{ fontSize: 14.5, fontFamily: fontFamily.bold, color: colors.text }}>{t("chipPaste")}</Text>
                 </KPressable>
               )}
             </View>
@@ -1310,15 +1310,13 @@ function SendInner() {
               </View>
             ) : (
               <View style={{ gap: 4 }}>
-                {([['scan', t("chipScan"), t('sendScanSub'), () => { setRecipientOpen(false); router.push('/scan'); }], ['contacts', t("chipContacts"), t('sendContactsSub'), () => { setRecipientOpen(false); setPickContact(true); }]] as const).map(([icon, title, subtitle, onPress]) => (
-                  <KPressable key={icon} noScale onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72 }}>
-                    <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
-                      <Icon name={icon} size={22} color={colors.text} />
+                {([['scan', t("chipScan"), () => { setRecipientOpen(false); router.push('/scan'); }], ['contacts', t("chipContacts"), () => { setRecipientOpen(false); setPickContact(true); }]] as const).map(([icon, title, onPress]) => (
+                  <KPressable key={icon} noScale onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60 }}>
+                    <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                      <Icon name={icon} size={20} color={colors.text} />
                     </View>
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={{ fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{title}</Text>
-                      <Text numberOfLines={1} style={{ fontSize: 14, color: colors.textSecondary }}>{subtitle}</Text>
-                    </View>
+                    <Text style={{ flex: 1, fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{title}</Text>
+                    <Icon name="chevron" size={16} color={colors.textTertiary} />
                   </KPressable>
                 ))}
               </View>
