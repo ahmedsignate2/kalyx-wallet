@@ -853,10 +853,19 @@ export default function Home() {
         <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(260)} style={{ gap: GAP }}>
           {/* Titre de section (maquette A) : « Tokens » à gauche, « Tout afficher » à droite. */}
           <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
-            <Text style={{ fontSize: 20, lineHeight: 26, fontFamily: fontFamily.bold, letterSpacing: -0.3, color: colors.text }}>{t("tabTokens")}</Text>
-            <KPressable onPress={() => { haptic.selection(); setTokenLimit(Number.MAX_SAFE_INTEGER); if (!showSmall && small.length) toggleSmall(); }} hitSlop={8}>
-              <Text style={{ fontSize: 13, lineHeight: 18, fontFamily: fontFamily.semibold, color: colors.textSecondary }}>{t("homeShowAll")}</Text>
-            </KPressable>
+            {/* Tokens / NFT : deux titres, l'actif en blanc, l'autre en gris (le sélecteur avait disparu le 1er décembre). */}
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 18 }}>
+              {(['tokens', 'nft'] as const).map((k) => (
+                <KPressable key={k} onPress={() => { if (tab !== k) { haptic.selection(); setTab(k); } }} hitSlop={8} accessibilityRole="tab" accessibilityState={{ selected: tab === k }}>
+                  <Text style={{ fontSize: 20, lineHeight: 26, fontFamily: fontFamily.bold, letterSpacing: -0.3, color: tab === k ? colors.text : colors.textTertiary }}>{k === 'nft' ? t("tabNft") : t("tabTokens")}</Text>
+                </KPressable>
+              ))}
+            </View>
+            {tab === 'tokens' ? (
+              <KPressable onPress={() => { haptic.selection(); setTokenLimit(Number.MAX_SAFE_INTEGER); if (!showSmall && small.length) toggleSmall(); }} hitSlop={8}>
+                <Text style={{ fontSize: 13, lineHeight: 18, fontFamily: fontFamily.semibold, color: colors.textSecondary }}>{t("homeShowAll")}</Text>
+              </KPressable>
+            ) : null}
           </View>
 
           <Animated.View key={tab} entering={reduceMotion ? undefined : FadeInDown.duration(240)} style={{ gap: space[3] }}>
