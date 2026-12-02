@@ -50,10 +50,12 @@ export function Rise({ delay = 0, children, style }: { delay?: number; children:
   const p = useSharedValue(reduce ? 1 : 0);
   useEffect(() => {
     if (reduce) { p.value = 1; return; }
-    p.value = withDelay(delay, withSpring(1, springs.gentle));
+    // Vif : 240 ms, retards divisés par deux (100 ms au plus). L'ancien ressort
+    // « gentle » mettait plus d'une demi-seconde à se poser : l'écran semblait lent.
+    p.value = withDelay(Math.min(100, Math.round(delay / 2)), withTiming(1, { duration: 240, easing: Easing.out(Easing.cubic) }));
   }, [delay, reduce, p]);
-  const s = useAnimatedStyle(() => ({ opacity: Math.min(1, p.value * 1.4), transform: [{ translateY: (1 - p.value) * 18 }] }));
-  const done = useEntranceDone(delay + 1400, reduce, p);
+  const s = useAnimatedStyle(() => ({ opacity: Math.min(1, p.value * 1.6), transform: [{ translateY: (1 - p.value) * 10 }] }));
+  const done = useEntranceDone(Math.min(100, Math.round(delay / 2)) + 400, reduce, p);
   return <Animated.View style={[done ? null : s, style]}>{children}</Animated.View>;
 }
 
@@ -66,9 +68,11 @@ export function useScreenEntrance() {
   const p = useSharedValue(reduce ? 1 : 0);
   useEffect(() => {
     if (reduce) { p.value = 1; return; }
-    p.value = withTiming(1, { duration: 420, easing: Easing.out(Easing.cubic) });
+    // Court et déjà visible : l'écran arrive avec la transition de navigation,
+    // le contenu ne repart pas de zéro (opacité 0,5 au départ, 220 ms).
+    p.value = withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) });
   }, [reduce, p]);
-  const style = useAnimatedStyle(() => ({ opacity: p.value, transform: [{ translateY: (1 - p.value) * 14 }] }));
-  const done = useEntranceDone(900, reduce, p);
+  const style = useAnimatedStyle(() => ({ opacity: 0.5 + p.value * 0.5, transform: [{ translateY: (1 - p.value) * 8 }] }));
+  const done = useEntranceDone(450, reduce, p);
   return done ? undefined : style;
 }

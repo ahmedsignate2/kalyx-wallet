@@ -319,7 +319,7 @@ export default function RootLayout() {
             animation: 'ios_from_right',
             // 220 ms était sec ; 280 laisse le geste se terminer, en cohérence
             // avec l'ouverture de l'app qu'on vient d'allonger.
-            animationDuration: 280,
+            animationDuration: 240,
           }}
         >
           {/*
@@ -334,10 +334,10 @@ export default function RootLayout() {
             l'accueil (et y redescendent au retour) : on sent qu'on ouvre une
             action, pas qu'on change de page. Le balayage vers le bas les ferme.
           */}
-          <Stack.Screen name="send" options={{ animation: 'slide_from_bottom', animationDuration: 320, gestureDirection: 'vertical' }} />
-          <Stack.Screen name="receive" options={{ animation: 'slide_from_bottom', animationDuration: 320, gestureDirection: 'vertical' }} />
-          <Stack.Screen name="swap" options={{ animation: 'slide_from_bottom', animationDuration: 320, gestureDirection: 'vertical' }} />
-          <Stack.Screen name="buy" options={{ animation: 'slide_from_bottom', animationDuration: 320, gestureDirection: 'vertical' }} />
+          <Stack.Screen name="send" options={{ animation: 'slide_from_bottom', animationDuration: 280, gestureDirection: 'vertical' }} />
+          <Stack.Screen name="receive" options={{ animation: 'slide_from_bottom', animationDuration: 280, gestureDirection: 'vertical' }} />
+          <Stack.Screen name="swap" options={{ animation: 'slide_from_bottom', animationDuration: 280, gestureDirection: 'vertical' }} />
+          <Stack.Screen name="buy" options={{ animation: 'slide_from_bottom', animationDuration: 280, gestureDirection: 'vertical' }} />
         </Stack>
         <WalletConnectHost />
         <TonConnectHost />

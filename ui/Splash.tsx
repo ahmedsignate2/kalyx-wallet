@@ -92,6 +92,9 @@ function Particle({ p, progress }: { p: P; progress: Animated.Value }) {
   );
 }
 
+/** Séquence d'ouverture accélérée (×0,7) : ~1,1 s au lieu de ~1,6 s avant l'app. */
+const T = (ms: number) => Math.round(ms * 0.7);
+
 export function Splash({ onFinish }: { onFinish: () => void }) {
   const { mode, colors } = useTheme();
   const progress = useRef(new Animated.Value(0)).current; // convergence des particules
@@ -108,25 +111,25 @@ export function Splash({ onFinish }: { onFinish: () => void }) {
       // blocs. C'est ce qui distingue une séquence d'un diaporama.
       Animated.parallel([
         // 0 → 700 : les particules convergent vers le centre.
-        Animated.timing(progress, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }),
+        Animated.timing(progress, { toValue: 1, duration: T(700), easing: Easing.inOut(Easing.cubic), useNativeDriver: true }),
         // 260 → 960 : la traînée traverse.
-        Animated.timing(sweep, { toValue: 1, duration: 700, delay: 260, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.timing(sweep, { toValue: 1, duration: T(700), delay: T(260), easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
         // 380 → 1000 : le HALO naît d'un point exactement quand les rayons
         // s'allument. Le halo n'est pas le décor de l'écran suivant : il fait
         // partie de l'allumage, c'est la chaleur que dégage la marque.
-        Animated.timing(logoIn, { toValue: 1, duration: 780, delay: 380, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+        Animated.timing(logoIn, { toValue: 1, duration: T(780), delay: T(380), easing: Easing.out(Easing.cubic), useNativeDriver: true }),
         // 560 → 1020 : « KALYX » monte. Fondu + translation + échelle, et une
         // sortie cubique longue : le mot se dépose, il ne surgit pas.
         Animated.sequence([
-          Animated.delay(700),
+          Animated.delay(T(700)),
           Animated.parallel([
-            Animated.timing(wordOp, { toValue: 1, duration: 380, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-            Animated.timing(wordY, { toValue: 0, duration: 460, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+            Animated.timing(wordOp, { toValue: 1, duration: T(380), easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+            Animated.timing(wordY, { toValue: 0, duration: T(460), easing: Easing.out(Easing.cubic), useNativeDriver: true }),
           ]),
         ]),
       ]),
-      Animated.delay(160),
-      Animated.timing(screenOp, { toValue: 0, duration: 260, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+      Animated.delay(T(160)),
+      Animated.timing(screenOp, { toValue: 0, duration: T(260), easing: Easing.in(Easing.quad), useNativeDriver: true }),
     ]).start(({ finished }) => finished && onFinish());
   }, [progress, logoIn, wordOp, wordY, sweep, screenOp, onFinish]);
 
