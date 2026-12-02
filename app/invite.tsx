@@ -43,6 +43,7 @@ export default function Invite() {
   const savedUsd = status?.savedUsd ?? 0;
   const redeemed = status?.redeemed ?? null;
   const feeNow = status ? (status.firstFree && firstFreeUsed ? Math.min(status.lifetimeBps, status.discountUntil && Date.now() < status.discountUntil ? Math.round(status.standardBps / 2) : status.lifetimeBps) : status.bps) : STANDARD_FEE_BPS;
+  const firstFreePending = !!status && status.firstFree && !firstFreeUsed;
   const [busy, setBusy] = useState(false);
 
   const [info, setInfo] = useState(false);
@@ -151,7 +152,10 @@ export default function Invite() {
         <View style={{ flexDirection: 'row', gap: 12 }}>
           {[
             { label: t('refFriends'), value: String(activeFriends), sub: status?.pendingFriends ? fill(t('refPending'), { n: status.pendingFriends }) : null },
-            { label: t('refYourFee'), value: fmtBps(feeNow), sub: status?.discountUntil && Date.now() < status.discountUntil ? fill(t('refUntil'), { date: new Date(status.discountUntil).toLocaleDateString() }) : null },
+            { label: t('refYourFee'), value: fmtBps(feeNow), sub: firstFreePending
+              // 0 % ne vaut que pour le premier swap : on le dit, sinon on croit à un mois gratuit.
+              ? fill(t('refFeeFirstSwap'), { rate: fmtBps(Math.round(status.standardBps / 2)) })
+              : status?.discountUntil && Date.now() < status.discountUntil ? fill(t('refUntil'), { date: new Date(status.discountUntil).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) }) : null },
           ].map((c, i) => (
             <KPressable key={c.label} disabled={i !== 0 || friends.length === 0} onPress={() => setFriendsOpen(true)} noScale haptic="light" accessibilityRole={i === 0 && friends.length ? 'button' : undefined} style={{ flex: 1, borderRadius: 16, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, padding: 18, gap: 6 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
@@ -159,7 +163,7 @@ export default function Invite() {
                 {i === 0 && friends.length ? <Icon name="forward" size={15} color={colors.textTertiary} /> : null}
               </View>
               <Text style={{ fontSize: 28, fontFamily: fonts.bold, color: colors.text, fontVariant: ['tabular-nums'] }}>{c.value}</Text>
-              {c.sub ? <Text numberOfLines={1} style={{ fontSize: 13, color: colors.textSecondary }}>{c.sub}</Text> : null}
+              {c.sub ? <Text numberOfLines={2} style={{ fontSize: 13, lineHeight: 17, color: colors.textSecondary }}>{c.sub}</Text> : null}
             </KPressable>
           ))}
         </View>
