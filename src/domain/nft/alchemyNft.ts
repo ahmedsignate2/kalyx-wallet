@@ -21,6 +21,8 @@ export interface NftItem {
   image: string;
   /** Page de l'explorateur, quand la chaîne n'a pas le format `/token/{contrat}?a={id}` (TON). */
   url?: string;
+  /** Norme du contrat (EVM) : décide de l'appel de transfert. Absente : envoi non proposé. */
+  standard?: 'ERC721' | 'ERC1155';
   /**
    * Images de REPLI, dans l'ordre, si `image` ne se charge pas (lien mort,
    * format que le téléphone ne décode pas). L'écran passe à la suivante.
@@ -51,7 +53,8 @@ export interface NftFloor {
 }
 
 interface RawNft {
-  contract?: { address?: string; name?: string; isSpam?: boolean; openSeaMetadata?: { collectionName?: string; imageUrl?: string; floorPrice?: number | null; lastIngestedAt?: string | null; collectionSlug?: string | null } };
+  tokenType?: string;
+  contract?: { tokenType?: string; address?: string; name?: string; isSpam?: boolean; openSeaMetadata?: { collectionName?: string; imageUrl?: string; floorPrice?: number | null; lastIngestedAt?: string | null; collectionSlug?: string | null } };
   collection?: { name?: string };
   tokenId?: string;
   name?: string;
@@ -160,6 +163,7 @@ export function parseNfts(json: unknown): NftItem[] {
       return {
         contract: n?.contract?.address ?? '',
         tokenId: String(n?.tokenId ?? ''),
+        ...(/^ERC(721|1155)$/.test(String(n?.tokenType ?? n?.contract?.tokenType ?? '')) ? { standard: String(n?.tokenType ?? n?.contract?.tokenType) as 'ERC721' | 'ERC1155' } : {}),
         name,
         collection: n?.contract?.name || n?.collection?.name || n?.contract?.openSeaMetadata?.collectionName || '',
         image,

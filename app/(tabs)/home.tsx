@@ -42,6 +42,7 @@ import { LogoImage, Monogram, Button, Text, IconButton, Divider, TokenRow, Token
 import { KalyxLogo } from '../../ui/KalyxLogo';
 import { ActionTile, Pills, TextTabs } from '../../ui/nova';
 import { TonNftSendSheet } from '../../ui/TonNftSendSheet';
+import { EvmNftSendSheet } from '../../ui/EvmNftSendSheet';
 import { SolNftBurnSheet } from '../../ui/SolNftBurnSheet';
 import { useTokenPrefs, tokenKey } from '../../lib/tokenPrefsStore';
 import { useBrowserPresence, hostOf } from '../../lib/browserPresence';
@@ -1080,7 +1081,8 @@ export default function Home() {
         // Brûler ne rend du SOL que pour un NFT Solana ordinaire : un NFT compressé n'a pas de compte de jeton.
         onBurn={openNft && openNft.chainId === 'solana' && !openNft.compressed ? () => { setBurnNft(openNft); setOpenNft(null); } : undefined}
         onClose={() => setOpenNft(null)}
-        onSend={openNft && getAdapter(openNft.chainId).config.family === 'ton' ? () => { setSendNft(openNft); setOpenNft(null); } : undefined}
+        // Envoi : TON, et EVM quand la norme (ERC-721 / ERC-1155) est connue. Pas encore Solana.
+        onSend={openNft && (getAdapter(openNft.chainId).config.family === 'ton' || (getAdapter(openNft.chainId).config.family === 'evm' && openNft.standard)) ? () => { setSendNft(openNft); setOpenNft(null); } : undefined}
       />
       {burnNft ? (
         <SolNftBurnSheet
@@ -1094,7 +1096,17 @@ export default function Home() {
           }}
         />
       ) : null}
-      {sendNft ? (
+      {sendNft && getAdapter(sendNft.chainId).config.family === 'evm' && sendNft.standard ? (
+        <EvmNftSendSheet
+          chainId={sendNft.chainId}
+          contract={sendNft.contract}
+          tokenId={sendNft.tokenId}
+          standard={sendNft.standard}
+          name={sendNft.name}
+          onClose={() => setSendNft(null)}
+          onSent={() => { const gone = sendNft; setSendNft(null); setNfts((cur) => cur?.filter((x) => !(x.chainId === gone.chainId && x.contract === gone.contract && x.tokenId === gone.tokenId)) ?? cur); }}
+        />
+      ) : sendNft ? (
         <TonNftSendSheet
           chainId={sendNft.chainId}
           nftAddress={sendNft.tokenId}
