@@ -88,6 +88,9 @@ function isNativeTokenAddress(address?: string): boolean {
   );
 }
 
+/** Commission Kalyx en % (0,25 %, 0,05 %…) : deux décimales, zéros de fin retirés. */
+const fmtFeePct = (fraction: number) => (Math.round(fraction * 10_000) / 100).toFixed(2).replace(/\.?0+$/, '').replace('.', decimalSeparator());
+
 function SwapInner() {
   const { colors, mode, tints } = useTheme();
   const insets = useSafeAreaInsets();
@@ -833,7 +836,7 @@ function SwapInner() {
                 </View>
               ) : null}
               <RouteRow label={t('minReceived')} value={`${formatTokenAmount(quote.toAmountMin, quote.toToken.decimals)} ${toTok.symbol}`} />
-              <RouteRow label={t('kalyxFee')} value={`${((quote.kalyxFeeApplied ?? 0) * 100).toFixed(1).replace('.', decimalSeparator())} %`} />
+              <RouteRow label={t('kalyxFee')} value={`${fmtFeePct(quote.kalyxFeeApplied ?? 0)} %`} />
               <RouteRow label={t('networkFee')} value={quote.gasCostUsd > 0 ? `≈ ${formatFiat(quote.gasCostUsd)} $` : quote.gasCostNative > 0n && quote.gasToken ? `≈ ${formatTokenAmount(quote.gasCostNative, quote.gasToken.decimals)} ${quote.gasToken.symbol}` : '—'} />
               {impact != null && impactLevel !== 'none' ? <Text variant="caption" tone={impactLevel === 'danger' ? 'danger' : 'warning'} tabular>{t('priceImpact').replace('{impact}', impact.toFixed(2))}</Text> : null}
               {stale ? <Text variant="caption" tone="warning">{t('quoteStale')}</Text> : null}
@@ -883,7 +886,7 @@ function SwapInner() {
               <Divider />
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', padding: space[3] }}><Text variant="caption" tone="secondary">{t('networkFee')}</Text><Text variant="caption" tabular>{quote.gasCostNative > 0n && quote.gasToken ? `≈ ${formatTokenAmount(quote.gasCostNative, quote.gasToken.decimals)} ${quote.gasToken.symbol}` : ''}{quote.gasCostUsd > 0 ? ` (≈ ${formatFiat(quote.gasCostUsd)} $)` : quote.gasCostNative > 0n ? '' : '—'}</Text></View>
               <Divider />
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', padding: space[3] }}><Text variant="caption" tone="secondary">{t('kalyxFee')}</Text><Text variant="caption" tabular>{((quote.kalyxFeeApplied ?? 0) * 100).toFixed(1).replace('.', decimalSeparator())} %</Text></View>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', padding: space[3] }}><Text variant="caption" tone="secondary">{t('kalyxFee')}</Text><Text variant="caption" tabular>{fmtFeePct(quote.kalyxFeeApplied ?? 0)} %</Text></View>
             </Card>
             <Text variant="caption" tone="secondary">{routeSentence}{t("slippageTolerance")}{(quote.slippage * 100).toFixed(1).replace('.', decimalSeparator())} %.</Text>
             {stale ? (

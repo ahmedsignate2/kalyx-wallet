@@ -5,7 +5,7 @@
  * viennent du relais ; tant qu'il n'est pas branché, ils restent à zéro.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { View, Text, Share, TextInput, Platform } from 'react-native';
+import { View, Text, Share, TextInput, Platform, Linking, ScrollView } from 'react-native';
 import { Stack, router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import QRCode from 'react-native-qrcode-svg';
@@ -20,8 +20,11 @@ import { haptic } from '../lib/haptics';
 import { useT } from '../lib/settingsStore';
 import { fill } from '../lib/i18n';
 import { useWallet } from '../lib/walletStore';
-import { REF_TIERS, fmtBps, isReferralCode, nextTier, normalizeCode, referralAddress, referralCode, referralLink, useReferral, REF_CODE_LEN, type RedeemError } from '../lib/referral';
+import { AMBASSADOR_FRIENDS, BETA_FRIENDS, GOLD_FRIENDS, REF_TIERS, fmtBps, isReferralCode, nextTier, normalizeCode, referralAddress, referralCode, referralLink, useReferral, REF_CODE_LEN, type RedeemError } from '../lib/referral';
 import { STANDARD_FEE_BPS } from '../src/domain/swap/feeRate';
+
+/** Groupe Telegram des bêta-testeurs (même lien que l'écran Suggérer). */
+const TESTERS_GROUP_URL = 'https://t.me/+IDP5k2LI9G4wMjJk';
 
 export default function Invite() {
   const { colors } = useTheme();
@@ -48,6 +51,10 @@ export default function Invite() {
   const [input, setInput] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [thanks, setThanks] = useState<string | null>(null);
+  const [friendsOpen, setFriendsOpen] = useState(false);
+  const friends = status?.friends ?? [];
+  const canRedeem = !redeemed && status?.canRedeem !== false;
+  const badge = activeFriends >= GOLD_FRIENDS ? t('refBadgeGold') : activeFriends >= AMBASSADOR_FRIENDS ? t('refBadgeAmbassador') : null;
 
   const next = nextTier(activeFriends);
   const prevGoal = [...REF_TIERS].reverse().find((x) => activeFriends >= x.friends)?.friends ?? 0;
@@ -112,6 +119,12 @@ export default function Invite() {
         <View style={{ alignItems: 'center', gap: 10, paddingTop: 6 }}>
           <Text style={{ fontSize: 30, lineHeight: 36, fontFamily: fonts.bold, letterSpacing: -0.6, color: colors.text, textAlign: 'center' }}>{t('refHero')}</Text>
           <Text style={{ fontSize: 15.5, lineHeight: 22, color: colors.textSecondary, textAlign: 'center', maxWidth: 340 }}>{t('refSub')}</Text>
+          {badge ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 14, borderRadius: 16, backgroundColor: colors.text }}>
+              <Icon name="starFilled" size={14} color={colors.bg} />
+              <Text style={{ fontSize: 14, fontFamily: fonts.bold, color: colors.bg }}>{badge}</Text>
+            </View>
+          ) : null}
         </View>
 
         {/* Économisé : gros chiffre, estompé tant qu'il vaut zéro. */}
@@ -139,22 +152,39 @@ export default function Invite() {
           {[
             { label: t('refFriends'), value: String(activeFriends), sub: status?.pendingFriends ? fill(t('refPending'), { n: status.pendingFriends }) : null },
             { label: t('refYourFee'), value: fmtBps(feeNow), sub: status?.discountUntil && Date.now() < status.discountUntil ? fill(t('refUntil'), { date: new Date(status.discountUntil).toLocaleDateString() }) : null },
-          ].map((c) => (
-            <View key={c.label} style={{ flex: 1, borderRadius: 16, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, padding: 18, gap: 6 }}>
-              <Text numberOfLines={1} style={{ fontSize: 15, color: colors.textSecondary }}>{c.label}</Text>
+          ].map((c, i) => (
+            <KPressable key={c.label} disabled={i !== 0 || friends.length === 0} onPress={() => setFriendsOpen(true)} noScale haptic="light" accessibilityRole={i === 0 && friends.length ? 'button' : undefined} style={{ flex: 1, borderRadius: 16, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, padding: 18, gap: 6 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 15, color: colors.textSecondary }}>{c.label}</Text>
+                {i === 0 && friends.length ? <Icon name="forward" size={15} color={colors.textTertiary} /> : null}
+              </View>
               <Text style={{ fontSize: 28, fontFamily: fonts.bold, color: colors.text, fontVariant: ['tabular-nums'] }}>{c.value}</Text>
               {c.sub ? <Text numberOfLines={1} style={{ fontSize: 13, color: colors.textSecondary }}>{c.sub}</Text> : null}
-            </View>
+            </KPressable>
           ))}
         </View>
 
-        {/* Saisie du code (avant le premier swap) ; sinon, rappel du code utilisé. */}
+        {/* Avantage débloqué à 5 amis : le groupe des bêta-testeurs. */}
+        {activeFriends >= BETA_FRIENDS ? (
+          <KPressable onPress={() => Linking.openURL(TESTERS_GROUP_URL).catch(() => toast.error(t('cannotOpenLink')))} haptic="light" accessibilityRole="link" style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 16, backgroundColor: colors.text, padding: 16 }}>
+            <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="telegramLogo" size={20} color={colors.text} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 16, fontFamily: fonts.bold, color: colors.bg }}>{t('refBetaTitle')}</Text>
+              <Text style={{ fontSize: 13.5, lineHeight: 18, color: colors.bg, opacity: 0.7 }}>{t('refBetaSub')}</Text>
+            </View>
+            <Icon name="arrowUpRight" size={18} color={colors.bg} />
+          </KPressable>
+        ) : null}
+
+        {/* Saisie du code (tant qu'aucun parrain ni swap) ; sinon, rappel du code utilisé. */}
         {redeemed ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, justifyContent: 'center' }}>
             <Icon name="check" size={16} color={colors.textSecondary} />
             <Text style={{ fontSize: 14.5, color: colors.textSecondary }}>{fill(t('refUsedCode'), { code: redeemed })}</Text>
           </View>
-        ) : (
+        ) : !canRedeem ? null : (
           <KPressable onPress={() => { setInput(''); setError(null); setEntry(true); }} haptic="light" accessibilityRole="button" style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 18, borderRadius: 22, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
             <Icon name="gift" size={17} color={colors.text} />
             <Text style={{ fontSize: 15, fontFamily: fonts.semibold, color: colors.text }}>{t('refHaveCode')}</Text>
@@ -194,6 +224,28 @@ export default function Invite() {
             })}
           </View>
           <Text style={{ fontSize: 13, lineHeight: 19, color: colors.textSecondary }}>{t('refFine')}</Text>
+        </View>
+      </Sheet>
+
+      {/* Mes amis : adresses masquées par le relais, actif dès 20 $ de swaps. */}
+      <Sheet visible={friendsOpen} onClose={() => setFriendsOpen(false)}>
+        <View style={{ paddingHorizontal: 20, gap: 12 }}>
+          <Text style={{ fontSize: 22, fontFamily: fonts.bold, color: colors.text }}>{t('refFriendsTitle')}</Text>
+          <ScrollView style={{ maxHeight: 360 }}>
+            {friends.map((f, i) => (
+              <View key={`${f.address}-${f.since}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderTopWidth: i > 0 ? 1 : 0, borderTopColor: colors.border }}>
+                <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: f.active ? colors.text : colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name={f.active ? 'check' : 'profile'} size={16} color={f.active ? colors.bg : colors.textSecondary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 15.5, fontFamily: fonts.semibold, color: colors.text, fontVariant: ['tabular-nums'] }}>{f.address}</Text>
+                  <Text style={{ fontSize: 13, color: colors.textSecondary }}>{new Date(f.since).toLocaleDateString()}</Text>
+                </View>
+                <Text style={{ fontSize: 13.5, fontFamily: fonts.semibold, color: f.active ? colors.text : colors.textSecondary }}>{f.active ? t('refFriendActive') : t('refFriendPending')}</Text>
+              </View>
+            ))}
+          </ScrollView>
+          <Text style={{ fontSize: 13, lineHeight: 19, color: colors.textSecondary }}>{t('refFriendsHint')}</Text>
         </View>
       </Sheet>
 

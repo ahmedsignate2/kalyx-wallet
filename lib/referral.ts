@@ -20,7 +20,9 @@ import { create } from 'zustand';
 import { DOWNLOAD_URL } from './appLinks';
 import { TON_PROXY_URL } from '../src/domain/chains/ton/tonProxy';
 import { getRandomBytes } from '../src/crypto/random';
-import { setKalyxFeeBps, STANDARD_FEE_BPS } from '../src/domain/swap/feeRate';
+import { Platform } from 'react-native';
+import * as Application from 'expo-application';
+import { kalyxFeeBps, setKalyxFeeBps, STANDARD_FEE_BPS } from '../src/domain/swap/feeRate';
 
 const BASE = (process.env.EXPO_PUBLIC_KALYX_RELAY_URL || process.env.EXPO_PUBLIC_RAMP_PROXY_URL || TON_PROXY_URL || '').replace(/\/+$/, '');
 
@@ -57,10 +59,16 @@ export type RefTier = { friends: number; labelKey: 'refTier1' | 'refTier3' | 're
 export const REF_TIERS: RefTier[] = [
   { friends: 1, labelKey: 'refTier1', bps: Math.round(STANDARD_FEE_BPS / 2) },
   { friends: 3, labelKey: 'refTier3', bps: Math.round(STANDARD_FEE_BPS / 2) },
-  { friends: 5, labelKey: 'refTier5' },
+  { friends: 5, labelKey: 'refTier5', bps: Math.round(STANDARD_FEE_BPS / 2) },
   { friends: 10, labelKey: 'refTier10', bps: 10 },
   { friends: 25, labelKey: 'refTier25', bps: 5 },
 ];
+
+/** Avantages débloqués (affichés dans l'app, sans rien à vérifier côté relais). */
+export const AMBASSADOR_FRIENDS = 3;
+export const BETA_FRIENDS = 5;
+export const GOLD_FRIENDS = 10;
+export const PRIORITY_FRIENDS = 25;
 
 /** Palier suivant à atteindre (null quand tout est débloqué). */
 export const nextTier = (friends: number) => REF_TIERS.find((t) => friends < t.friends) ?? null;
@@ -80,6 +88,10 @@ export type RefStatus = {
   lifetimeBps: number;
   discountUntil: number | null;
   firstFree: boolean;
+  /** Le code d'un ami peut encore être saisi (pas de parrain, aucun swap compté). */
+  canRedeem?: boolean;
+  /** Filleuls, adresse masquée par le relais. */
+  friends?: { address: string; active: boolean; since: number }[];
 };
 
 export type RedeemError = 'unknown' | 'own' | 'used' | 'swapped' | 'network';
@@ -98,6 +110,25 @@ async function api<T>(path: string, init?: RequestInit): Promise<{ ok: true; dat
 
 const KEY = 'kalyx.referral.v2';
 const DEVICE_KEY = 'kalyx.device.v1';
+/** Dernier statut connu par adresse : rien ne « recommence » après une mise à jour,
+ * une OTA ou un relais injoignable (le relais reste la référence dès qu'il répond). */
+const STATUS_KEY = 'kalyx.referral.status.v1';
+
+async function readStatusCache(): Promise<Record<string, RefStatus>> {
+  try {
+    const v = JSON.parse((await AsyncStorage.getItem(STATUS_KEY)) ?? '{}');
+    return v && typeof v === 'object' ? (v as Record<string, RefStatus>) : {};
+  } catch {
+    return {};
+  }
+}
+async function writeStatusCache(address: string, st: RefStatus) {
+  const all = await readStatusCache();
+  all[address.toLowerCase()] = st;
+  const keys = Object.keys(all);
+  for (const k of keys.slice(0, Math.max(0, keys.length - 10))) delete all[k];
+  await AsyncStorage.setItem(STATUS_KEY, JSON.stringify(all)).catch(() => {});
+}
 type Persisted = { registered: string[]; firstFreeUsed: string[] };
 
 async function readPersisted(): Promise<Persisted> {
@@ -110,8 +141,14 @@ async function readPersisted(): Promise<Persisted> {
 }
 const writePersisted = (p: Persisted) => AsyncStorage.setItem(KEY, JSON.stringify(p)).catch(() => {});
 
-/** Identifiant de cette installation (aléatoire) : un code par appareil neuf. */
+/** Identifiant de l'appareil : un code par appareil neuf. Android ID / identifiant
+ * fournisseur iOS quand ils existent (ils survivent à une réinstallation), sinon
+ * un identifiant aléatoire gardé sur l'appareil. Jamais envoyé en clair : haché. */
 async function deviceId(): Promise<string> {
+  try {
+    const hw = Platform.OS === 'android' ? Application.getAndroidId() : Platform.OS === 'ios' ? await Application.getIosIdForVendorAsync() : null;
+    if (hw) return `h-${bytesToHex(sha256(utf8ToBytes(`kalyx-device:${hw}`))).slice(0, 40)}`;
+  } catch { /* module absent (web) : identifiant local */ }
   try {
     const have = await AsyncStorage.getItem(DEVICE_KEY);
     if (have && /^[A-Za-z0-9-]{16,64}$/.test(have)) return have;
@@ -142,6 +179,17 @@ function paidBps(s: RefStatus, now = Date.now()): number {
   return s.discountUntil && now < s.discountUntil ? Math.min(s.lifetimeBps, half) : s.lifetimeBps;
 }
 
+/** Signale au relais que la gratuité du premier swap est prise. */
+async function consume(address: string) {
+  const r = await api<RefStatus>('/referral/consume', { method: 'POST', body: JSON.stringify({ address }) });
+  if (!r.ok) return;
+  void writeStatusCache(address, r.data);
+  if (useReferral.getState().address === address) {
+    useReferral.setState({ status: r.data });
+    useReferral.getState().applyRate();
+  }
+}
+
 export const useReferral = create<State>((set, get) => ({
   address: '',
   status: null,
@@ -151,8 +199,10 @@ export const useReferral = create<State>((set, get) => ({
   sync: async (address) => {
     if (!address) return;
     if (get().address !== address) {
-      set({ address, status: null });
-      setKalyxFeeBps(null);
+      const cached = (await readStatusCache())[address.toLowerCase()] ?? null;
+      set({ address, status: cached });
+      if (cached) get().applyRate();
+      else setKalyxFeeBps(null);
     }
     set({ loading: true });
     const p = await readPersisted();
@@ -163,7 +213,13 @@ export const useReferral = create<State>((set, get) => ({
     }
     const r = await api<RefStatus>(`/referral/status?address=${encodeURIComponent(address)}`);
     if (get().address !== address) return; // compte changé entre-temps
-    set({ status: r.ok ? r.data : get().status, loading: false });
+    if (r.ok) {
+      set({ status: r.data });
+      void writeStatusCache(address, r.data);
+      // Gratuité déjà prise ici (réseau non vérifiable) mais pas encore notée par le relais.
+      if (r.data.firstFree && get().firstFreeUsed) void consume(address);
+    }
+    set({ loading: false });
     get().applyRate();
   },
 
@@ -173,6 +229,7 @@ export const useReferral = create<State>((set, get) => ({
     const r = await api<RefStatus>('/referral/redeem', { method: 'POST', body: JSON.stringify({ address, code, device: await deviceId() }) });
     if (r.ok) {
       set({ status: r.data });
+      void writeStatusCache(address, r.data);
       get().applyRate();
       return null;
     }
@@ -195,10 +252,12 @@ export const useReferral = create<State>((set, get) => ({
   reportSwap: ({ address, family, chainId, tx, usd }) => {
     const me = get().address;
     const s = get().status;
-    // Premier swap gratuit consommé, même si le relais ne peut pas vérifier ce réseau.
-    if (s?.firstFree && me) {
+    // Premier swap gratuit consommé (taux 0 appliqué), même sur un réseau que le relais
+    // ne vérifie pas : noté sur l'appareil ET au relais, pour qu'une réinstallation ne le rende pas.
+    if (s?.firstFree && me && kalyxFeeBps() === 0) {
       set({ firstFreeUsed: true });
       void readPersisted().then((p) => writePersisted({ ...p, firstFreeUsed: [...p.firstFreeUsed, me.toLowerCase()].slice(-20) }));
+      void consume(me);
     }
     // Le relais ne compte que les swaps signés par l'adresse du parrainage (EVM ou Solana).
     if (!me || address.toLowerCase() !== me.toLowerCase() || (family !== 'evm' && family !== 'solana')) return;
@@ -207,6 +266,7 @@ export const useReferral = create<State>((set, get) => ({
       const r = await api<RefStatus>('/referral/swap', { method: 'POST', body });
       if (r.ok) {
         if (get().address === me) set({ status: r.data });
+        void writeStatusCache(me, r.data);
         get().applyRate();
       } else if (r.status === 409 && n < 4) {
         setTimeout(() => void attempt(n + 1), 20_000 * (n + 1)); // pas encore confirmé

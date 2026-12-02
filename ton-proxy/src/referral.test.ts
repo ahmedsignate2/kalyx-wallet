@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { codeFor, DAY, isCode, MONTH, parseSwapReport, rateFor, referrerUntil, savedOn, lifetimeBps } from './referral.ts';
+import { codeFor, DAY, isCode, maskAddress, MONTH, parseSwapReport, rateFor, referrerUntil, savedOn, lifetimeBps } from './referral.ts';
+
+test('adresse raccourcie', () => {
+  assert.equal(maskAddress('0x2baea9c6b912964949770c1ca509de7edfde8244'), '0x2bae…8244');
+});
 
 const base = { standardBps: 50, redeemedAt: null, swapCount: 0, activations: [] as number[] };
 const now = 1_800_000_000_000;
@@ -22,6 +26,9 @@ test('filleul : premier swap gratuit jusqu’à 100 $, puis -50 % pendant 30 jou
   assert.equal(rateFor(f, now, 150).bps, 25);
   assert.equal(rateFor({ ...f, swapCount: 1 }, now, 50).bps, 25);
   assert.equal(rateFor({ ...f, swapCount: 1 }, now + 30 * DAY, 50).bps, 50);
+  // Gratuité déjà utilisée (swap non vérifiable) : plus de 0 %, la remise de 30 jours reste.
+  assert.equal(rateFor({ ...f, freeUsed: true }, now, 50).bps, 25);
+  assert.equal(rateFor({ ...f, freeUsed: true }, now, 50).firstFree, false);
 });
 
 test('parrain : un mois par ami actif, mis bout à bout, 12 au plus', () => {

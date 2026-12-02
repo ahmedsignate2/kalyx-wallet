@@ -18,6 +18,7 @@ import { toast } from '../lib/toast';
 import { haptic } from '../lib/haptics';
 import { useTicketHistoryStore, type StoredTicket } from '../lib/ticketHistoryStore';
 import { buildSupportTicketContent, openTelegramTicket } from '../lib/telegramSupport';
+import { PRIORITY_FRIENDS, useReferral } from '../lib/referral';
 import { exportDiagnosticReport } from '../src/services/support/diagnosticService';
 
 const fmtDate = (ts: number) => {
@@ -65,7 +66,9 @@ export default function SupportHistoryScreen() {
     if (body.length < 4 || sending) return;
     setSending(true);
     try {
-      const content = buildSupportTicketContent({ problem: body.split('\n')[0].slice(0, 80), userDescription: body });
+      // Parrainage : 25 amis actifs → ticket marqué prioritaire.
+      const priority = (useReferral.getState().status?.activeFriends ?? 0) >= PRIORITY_FRIENDS ? '[PRIORITY] ' : '';
+      const content = buildSupportTicketContent({ problem: `${priority}${body.split('\n')[0].slice(0, 80)}`, userDescription: body });
       await openTelegramTicket(content);
       haptic.success();
       setCompose(false);

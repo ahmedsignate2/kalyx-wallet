@@ -14,7 +14,7 @@ import { BROADCAST_FALLBACK, MAX_BODY_BYTES, resolve, sanitizeBody, UPSTREAM } f
 import { balancesBatch, CHAIN_ID_PROBE, chainIdMatches, extensionAllowed, nftUpstream, parsePriceRequest, parsePrices, pricesUpstream, resolveNft, solanaFallbackUrl, joinTokens, metadataBatch, nonZeroContracts, parseErc20Request, quotaPause, resolveRpc, sanitizeRpc, upstreamUrl, type Provider, type RelayToken } from './rpc';
 import { etherscanError, resolveApi, sanitizeJsonBody, type ApiKeys, type ApiRoute } from './apis';
 import { formBody, isSessionId, keyMode, sessionForm, stripeError, STRIPE_API, trimSession } from './stripe';
-import { ACTIVE_USD, addrKey, codeFor, isAddress, isCode, isDeviceId, parseSwapReport, rateFor, savedOn, SCHEMA, type RefFacts } from './referral';
+import { ACTIVE_USD, addrKey, codeFor, isAddress, isCode, isDeviceId, maskAddress, MIGRATIONS, parseSwapReport, rateFor, savedOn, SCHEMA, type RefFacts } from './referral';
 import { ALCHEMY_SLUGS } from './rpc';
 import { API_HOST, buyParams, canonicalIp, isTxId, quoteQuery, signedBuyUrl, trimCurrencies, trimQuote, trimRegion, trimTx, type MoonpayEnvName } from './moonpay';
 
@@ -610,6 +610,13 @@ async function referral(request: Request, url: URL, env: Env, corsHeaders: Recor
   }
   if (!refSchemaReady) {
     await db.batch(SCHEMA.map((q) => db.prepare(q)));
+    for (const m of MIGRATIONS) {
+      try {
+        await db.prepare(m).run();
+      } catch {
+        /* déjà appliquée */
+      }
+    }
     refSchemaReady = true;
   }
   const standardBps = Math.min(Math.max(Number(env.STANDARD_FEE_BPS ?? '50') || 50, 0), 100);
@@ -625,12 +632,12 @@ async function referral(request: Request, url: URL, env: Env, corsHeaders: Recor
     const key = addrKey(address);
     const code = await codeFor(address);
     const [link, swaps, friends] = await Promise.all([
-      db.prepare('SELECT code, created_at FROM ref_links WHERE address = ?').bind(key).first<{ code: string; created_at: number }>(),
+      db.prepare('SELECT code, created_at, free_used_at FROM ref_links WHERE address = ?').bind(key).first<{ code: string; created_at: number; free_used_at: number | null }>(),
       db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(usd * MAX(standard_bps - applied_bps, 0)) / 10000.0, 0) AS saved FROM ref_swaps WHERE address = ?').bind(key).first<{ n: number; saved: number }>(),
-      db.prepare('SELECT activated_at FROM ref_links WHERE referrer = ?').bind(key).all<{ activated_at: number | null }>(),
+      db.prepare('SELECT address, activated_at, created_at FROM ref_links WHERE referrer = ? ORDER BY created_at DESC').bind(key).all<{ address: string; activated_at: number | null; created_at: number }>(),
     ]);
     const activations = (friends.results ?? []).map((r) => r.activated_at).filter((t): t is number => typeof t === 'number');
-    const facts: RefFacts = { standardBps, redeemedAt: link?.created_at ?? null, swapCount: swaps?.n ?? 0, activations };
+    const facts: RefFacts = { standardBps, redeemedAt: link?.created_at ?? null, swapCount: swaps?.n ?? 0, activations, freeUsed: !!link?.free_used_at };
     const rate = rateFor(facts, now, usd);
     return {
       code,
@@ -638,6 +645,10 @@ async function referral(request: Request, url: URL, env: Env, corsHeaders: Recor
       activeFriends: activations.length,
       pendingFriends: (friends.results ?? []).length - activations.length,
       savedUsd: Math.round((swaps?.saved ?? 0) * 100) / 100,
+      // Saisie d'un code encore possible : pas déjà parrainé, aucun swap compté.
+      canRedeem: !link && (swaps?.n ?? 0) === 0,
+      // Amis (adresse raccourcie), les plus récents d'abord : 50 au plus.
+      friends: (friends.results ?? []).slice(0, 50).map((f) => ({ address: maskAddress(f.address), active: typeof f.activated_at === 'number', since: f.created_at })),
       ...rate,
       facts,
     };
@@ -678,6 +689,13 @@ async function referral(request: Request, url: URL, env: Env, corsHeaders: Recor
       // Pas de boucle : le parrain ne peut pas être un filleul de ce wallet.
       if (await db.prepare('SELECT 1 FROM ref_links WHERE address = ? AND referrer = ?').bind(owner.address, key).first()) return reply(409, { error: 'circular' });
       await db.prepare('INSERT INTO ref_links (address, code, referrer, device, created_at) VALUES (?, ?, ?, ?, ?)').bind(key, b.code, owner.address, b.device, now).run();
+      return reply(200, pub(await status(b.address)));
+    }
+
+    // Premier swap gratuit utilisé sur un réseau non vérifiable (TON, Bitcoin…) : retenu côté serveur.
+    if (url.pathname === '/referral/consume') {
+      if (!isAddress(b.address)) return reply(400, { error: 'bad address' });
+      await db.prepare('UPDATE ref_links SET free_used_at = COALESCE(free_used_at, ?) WHERE address = ?').bind(now, addrKey(b.address)).run();
       return reply(200, pub(await status(b.address)));
     }
 

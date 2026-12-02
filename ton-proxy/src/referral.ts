@@ -49,6 +49,8 @@ export type RefFacts = {
   /** Filleul : date de saisie du code, et nombre de swaps déjà comptés. */
   redeemedAt: number | null;
   swapCount: number;
+  /** Premier swap gratuit déjà utilisé (même sur un réseau que le relais ne vérifie pas). */
+  freeUsed?: boolean;
   /** Parrain : date d'activation de chacun de ses amis actifs. */
   activations: number[];
 };
@@ -89,7 +91,7 @@ export function rateFor(f: RefFacts, now: number, usd?: number): RefRate {
     bps = Math.min(bps, half);
     discountUntil = rUntil;
   }
-  const firstFree = f.redeemedAt !== null && f.swapCount === 0;
+  const firstFree = f.redeemedAt !== null && f.swapCount === 0 && !f.freeUsed;
   if (f.redeemedAt !== null) {
     const until = f.redeemedAt + REFEREE_DAYS * DAY;
     if (now < until) {
@@ -121,6 +123,12 @@ export function parseSwapReport(input: unknown): { ok: true; value: SwapReport }
   if (!Number.isFinite(usd) || usd < 0 || usd > 1_000_000) return { ok: false, error: 'bad usd' };
   return { ok: true, value: { address: i.address.trim(), chain, chainId, tx, usd: Math.round(usd * 100) / 100 } };
 }
+
+/** Adresse raccourcie pour la liste des amis (jamais l'adresse complète d'un tiers). */
+export const maskAddress = (a: string) => (a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a);
+
+/** Migrations ajoutées après coup : une erreur « duplicate column » veut dire déjà faite. */
+export const MIGRATIONS = [`ALTER TABLE ref_links ADD COLUMN free_used_at INTEGER`];
 
 /** Schéma D1 (idempotent). */
 export const SCHEMA = [
