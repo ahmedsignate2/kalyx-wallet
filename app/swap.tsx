@@ -15,7 +15,7 @@ import { availableFrom, freshRaw } from '../lib/swapBalance';
 import { beginSwap, useSwapBalances } from '../lib/useSwapBalances';
 import { CHAIN_LOGO_SVG } from '../src/domain/chains/chainLogos.generated';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { Text, Button, Divider, TokenIcon, AmountKeypad, Chip, Sheet, TickerCountdownRing, Skeleton, EmptyState, Pressable as KPressable, Card } from '../ui/kit';
+import { Text, Button, Divider, TokenIcon, AmountKeypad, useFitKeypad, Chip, Sheet, TickerCountdownRing, Skeleton, EmptyState, Pressable as KPressable, Card } from '../ui/kit';
 import { BridgeProgress } from '../ui/BridgeProgress';
 import { SuccessModal } from '../ui/SuccessModal';
 import { ConfirmUnlock } from '../ui/ConfirmUnlock';
@@ -94,6 +94,7 @@ const fmtFeePct = (fraction: number) => (Math.round(fraction * 10_000) / 100).to
 function SwapInner() {
   const { colors, mode, tints } = useTheme();
   const insets = useSafeAreaInsets();
+  const fitPad = useFitKeypad();
   const t = useT();
   const activeChain = useWallet((s) => s.activeChain);
   const setActiveChain = useWallet((s) => s.setActiveChain);
@@ -760,7 +761,7 @@ function SwapInner() {
       ) : !fromTok || !toTok ? (
         <View style={{ padding: SCREEN_MARGIN, gap: space[3] }}><Skeleton height={110} /><Skeleton height={110} /></View>
       ) : (
-        <ScrollView contentContainerStyle={{ flexGrow: 1, padding: SCREEN_MARGIN, paddingTop: space[3], paddingBottom: insets.bottom + space[4], gap: space[3] }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <ScrollView onLayout={fitPad.onLayout} onContentSizeChange={fitPad.onContentSizeChange} contentContainerStyle={{ flexGrow: 1, padding: SCREEN_MARGIN, paddingTop: space[3], paddingBottom: insets.bottom + space[4], gap: space[3] }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {advanced ? (
             <Rise style={{ flexDirection: 'row', gap: space[2] }}>
               {['0.001', '0.005', '0.01', '0.03'].map((v) => <Chip key={v} label={`${(Number(v) * 100).toFixed(1).replace('.', decimalSeparator())} %`} selected={slippage === v} onPress={() => { setSlippage(v); reset(); stopCountdown(); }} />)}
@@ -861,7 +862,7 @@ function SwapInner() {
               );
             })}
           </View>
-          <AmountKeypad value={amount} onChange={(v) => { setSliderPct(null); setAmount(v); reset(); stopCountdown(); }} maxDecimals={Math.min(fromTok.decimals, 8)} />
+          <AmountKeypad value={amount} onChange={(v) => { setSliderPct(null); setAmount(v); reset(); stopCountdown(); }} maxDecimals={Math.min(fromTok.decimals, 8)} keyHeight={fitPad.keyHeight} />
           {!quote ? (
             <Button label={t('getQuote')} onPress={() => onQuote()} loading={loading || awaitingTo} disabled={!amount || Number(amount) <= 0 || awaitingTo} />
           ) : stale ? (

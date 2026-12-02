@@ -15,7 +15,7 @@
  * L'haptique reste « sélection » : sur un pavé, on CHOISIT un chiffre (§5).
  * Le parent gère la chaîne (on n'impose ni longueur ni format ici).
  */
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { decimalSeparator } from '../../src';
 import { View, Platform, Pressable as RNPressable } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
@@ -83,7 +83,7 @@ function KeyBase({
 }
 
 export function AmountKeypad({
-  value, onChange, maxDecimals = 8, disabled, compact,
+  value, onChange, maxDecimals = 8, disabled, compact, keyHeight,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -91,6 +91,8 @@ export function AmountKeypad({
   disabled?: boolean;
   /** Touches basses (ordinateur : on tape surtout au clavier). */
   compact?: boolean;
+  /** Hauteur des touches imposée par l'écran (voir `useFitKeypad`) : tout tient sans défiler. */
+  keyHeight?: number;
 }) {
   const t = useT();
   // MÊME séparateur que tous les montants affichés (src : fixé selon la langue) — l'ancien, via Intl,
@@ -163,7 +165,7 @@ export function AmountKeypad({
   }, [disabled, press]);
 
   return (
-    <View style={{ gap: compact ? space[1] : space[2] }}>
+    <View style={{ gap: compact || (keyHeight ?? 60) < 54 ? space[1] : space[2] }}>
       {ROWS.map((row) => (
         <View key={row.join('')} style={{ flexDirection: 'row', gap: space[2] }}>
           {row.map((k) => (
@@ -175,7 +177,7 @@ export function AmountKeypad({
               onPressOut={k === '⌫' ? stopHold : undefined}
               disabled={disabled}
               // Hauteur FIXE : le chiffre plafonne à 1,2× (Dynamic Type) pour y tenir.
-              height={compact ? 44 : 60}
+              height={keyHeight ?? (compact ? 44 : 60)}
             >
               {k === '⌫' ? <Icon name="backspace" size={22} /> : <Text variant="title1" tabular maxFontSizeMultiplier={1.2}>{k === '.' ? sep : k}</Text>}
             </KeyBase>
@@ -184,4 +186,31 @@ export function AmountKeypad({
       ))}
     </View>
   );
+}
+
+/**
+ * Écran à clavier (Envoyer, Swap, Acheter) : si le contenu dépasse la hauteur
+ * visible, les touches rétrécissent (jusqu'à 42) pour que tout tienne sans
+ * défiler ni être coupé en bas. Brancher `onLayout` et `onContentSizeChange`
+ * sur le ScrollView de l'écran, puis passer `keyHeight` au clavier.
+ */
+export function useFitKeypad(base = 60, min = 42) {
+  const [keyHeight, setKeyHeight] = useState(base);
+  const view = useRef(0);
+  const content = useRef(0);
+  const fit = useCallback(() => {
+    if (!view.current || !content.current) return;
+    setKeyHeight((h) => {
+      const overflow = content.current - view.current;
+      if (overflow > 1) return Math.max(min, h - Math.ceil(overflow / 4));
+      // De la place en trop (rotation, clavier fermé) : on regrandit, sans dépasser la base.
+      if (overflow < -24 && h < base) return Math.min(base, h + Math.floor(-overflow / 4));
+      return h;
+    });
+  }, [base, min]);
+  return {
+    keyHeight,
+    onLayout: (e: { nativeEvent: { layout: { height: number } } }) => { view.current = e.nativeEvent.layout.height; fit(); },
+    onContentSizeChange: (_w: number, h: number) => { content.current = h; fit(); },
+  };
 }

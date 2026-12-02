@@ -23,7 +23,7 @@ export { MarketRow, Sparkline } from './MarketRow';
 export { Skeleton, SkeletonRow } from './Skeleton';
 export { EmptyState } from './EmptyState';
 export { Halo, HaloBackdrop } from './Halo';
-export { AmountKeypad } from './AmountKeypad';
+export { AmountKeypad, useFitKeypad } from './AmountKeypad';
 export { StepBar } from './StepBar';
 export { Sheet } from './Sheet';
 export { TxSteps, type TxStage } from './TxSteps';

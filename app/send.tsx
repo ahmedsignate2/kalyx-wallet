@@ -26,7 +26,7 @@ import { friendlyTxError } from '../lib/txError';
 const PRECHECK_BLOCKING = new Set(['SOL_RENT_SENDER', 'SOL_RENT_RECIPIENT', 'INSUFFICIENT_FUNDS', 'AMOUNT_TOO_SMALL', 'INSUFFICIENT_GAS', 'MEMO_REQUIRED', 'INVALID_ADDRESS', 'INVALID_AMOUNT', 'PREVIOUS_TX_PENDING']);
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
-import { LogoImage, Text, Button, IconButton, Divider, ListRow, AddressGlyph, AmountKeypad, TxSteps, TokenIcon, Sheet, Chip, Skeleton, Input, EmptyState, SegmentedControl, type TxStage, Pressable as KPressable, Card, Checkbox } from '../ui/kit';
+import { LogoImage, Text, Button, IconButton, Divider, ListRow, AddressGlyph, AmountKeypad, useFitKeypad, TxSteps, TokenIcon, Sheet, Chip, Skeleton, Input, EmptyState, SegmentedControl, type TxStage, Pressable as KPressable, Card, Checkbox } from '../ui/kit';
 import { Icon } from '../ui/icon';
 import { ConfirmUnlock } from '../ui/ConfirmUnlock';
 import { ContactPicker } from '../ui/ContactPicker';
@@ -112,6 +112,7 @@ function SendInner() {
   const t = useT();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const fitPad = useFitKeypad();
   const fiat = useSettings((s) => s.fiat);
   const showTestnets = useSettings((s) => s.showTestnets);
   const sym = fiatSymbol(fiat);
@@ -997,7 +998,7 @@ function SendInner() {
 
       {/* Le clavier ne recouvre plus l'adresse, le montant, le mémo ni « Continuer » (Android bord à bord). */}
       <KeyboardAvoid style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ padding: SCREEN_MARGIN, paddingBottom: insets.bottom + space[6], gap: space[5], flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+      <ScrollView onLayout={fitPad.onLayout} onContentSizeChange={fitPad.onContentSizeChange} contentContainerStyle={{ padding: SCREEN_MARGIN, paddingBottom: insets.bottom + space[4], gap: space[4], flexGrow: 1 }} keyboardShouldPersistTaps="handled">
         {/*
           CHAQUE ÉTAPE ENTRE EN FONDU. Les étapes s'échangeaient instantanément :
           le contenu changeait du tout au tout sans que rien ne relie l'avant à
@@ -1009,27 +1010,27 @@ function SendInner() {
         {step === 2 ? (
           <FadeInUp style={{ flex: 1, gap: space[5] }}>
             {/* Le token, qu'on change d'un appui, et les raccourcis de montant. */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 16, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
-              <KPressable noScale onPress={() => !presetToken && !isPrefilledPayment && setPickToken(true)} disabled={presetToken || isPrefilledPayment} accessibilityRole="button" accessibilityLabel={t('sendChooseToken')} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <TokenIcon symbol={symbol} logo={picked ? holdingIcon(picked, chain, chainIconUrl(chain.id)).logo : chainIconUrl(chain.id)} seed={picked?.contract ?? chain.id} size={52} badge={picked ? holdingIcon(picked, chain, chainIconUrl(chain.id)).badge : null} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 16, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
+              <KPressable noScale onPress={() => !presetToken && !isPrefilledPayment && setPickToken(true)} disabled={presetToken || isPrefilledPayment} accessibilityRole="button" accessibilityLabel={t('sendChooseToken')} style={{ flex: 1, minWidth: 96, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <TokenIcon symbol={symbol} logo={picked ? holdingIcon(picked, chain, chainIconUrl(chain.id)).logo : chainIconUrl(chain.id)} seed={picked?.contract ?? chain.id} size={44} badge={picked ? holdingIcon(picked, chain, chainIconUrl(chain.id)).badge : null} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{symbol}</Text>
+                    <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={{ flexShrink: 1, fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{symbol}</Text>
                     {!presetToken && !isPrefilledPayment ? <Icon name="chevron" size={14} color={colors.textSecondary} /> : null}
                   </View>
-                  {balance == null ? <Skeleton width={70} height={12} /> : <Text numberOfLines={1} tabular style={{ fontSize: 14, color: colors.textSecondary }}><Icon name="wallet" size={13} color={colors.textSecondary} /> {price > 0 ? `${formatFiat((Number(balance) / 10 ** decimals) * price)} ${sym}` : `${formatTokenAmount(balance, decimals)} ${symbol}`}</Text>}
+                  {balance == null ? <Skeleton width={70} height={12} /> : <Text numberOfLines={1} maxFontSizeMultiplier={1.15} tabular style={{ fontSize: 14, color: colors.textSecondary }}><Icon name="wallet" size={13} color={colors.textSecondary} /> {price > 0 ? ((Number(balance) / 10 ** decimals) * price > 0 && (Number(balance) / 10 ** decimals) * price < 0.01 ? `<${formatFiat(0.01)} ${sym}` : `${formatFiat((Number(balance) / 10 ** decimals) * price)} ${sym}`) : `${formatTokenAmount(balance, decimals)} ${symbol}`}</Text>}
                 </View>
               </KPressable>
               {price > 0 ? ['10', '25'].map((v) => (
-                <KPressable key={v} onPress={() => { setInFiat(true); setAmount(v); setAmountError(null); }} haptic="light" accessibilityRole="button" accessibilityLabel={`${v} ${sym}`} style={{ height: 38, paddingHorizontal: 12, borderRadius: 19, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ fontSize: 14, fontFamily: fontFamily.bold, color: colors.text }}>{v} {sym}</Text>
+                <KPressable key={v} onPress={() => { setInFiat(true); setAmount(v); setAmountError(null); }} haptic="light" accessibilityRole="button" accessibilityLabel={`${v} ${sym}`} style={{ height: 36, paddingHorizontal: 11, borderRadius: 18, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ fontSize: 13.5, fontFamily: fontFamily.bold, color: colors.text }}>{v} {sym}</Text>
                 </KPressable>
               )) : null}
-              <KPressable onPress={setMax} haptic="light" accessibilityRole="button" accessibilityLabel={t("chipMax")} style={{ height: 38, paddingHorizontal: 12, borderRadius: 19, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontSize: 14, fontFamily: fontFamily.bold, color: colors.text }}>{t("chipMax")}</Text>
+              <KPressable onPress={setMax} haptic="light" accessibilityRole="button" accessibilityLabel={t("chipMax")} style={{ height: 36, paddingHorizontal: 11, borderRadius: 18, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                <Text numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ fontSize: 13.5, fontFamily: fontFamily.bold, color: colors.text }}>{t("chipMax")}</Text>
               </KPressable>
             </View>
-            <View style={{ flex: 1, justifyContent: 'center', gap: space[3], minHeight: 200 }}>
+            <View style={{ flex: 1, justifyContent: 'center', gap: space[3], minHeight: 150 }}>
             {/* Montant en très grand, centré ; un appui bascule token ⇄ devise. */}
             <KPressable onPress={() => price > 0 && setInFiat((v) => !v)} accessibilityLabel={t("a11yToggleCurrency")} style={{ paddingVertical: space[3], alignItems: 'center', gap: 10 }}>
               <Text tabular numberOfLines={1} adjustsFontSizeToFit style={{ textAlign: 'center', fontSize: 76, lineHeight: 86, fontFamily: fontFamily.bold, letterSpacing: -2.5, color: overBalance ? colors.danger : colors.text }}>
@@ -1070,7 +1071,7 @@ function SendInner() {
               </View>
               {!isPrefilledPayment ? <Icon name="chevron" size={16} color={colors.textSecondary} /> : null}
             </KPressable>
-            <AmountKeypad value={amount} onChange={(v) => { setAmount(v); setAmountError(null); }} maxDecimals={inFiat ? 2 : Math.min(decimals, 8)} />
+            <AmountKeypad value={amount} onChange={(v) => { setAmount(v); setAmountError(null); }} maxDecimals={inFiat ? 2 : Math.min(decimals, 8)} keyHeight={fitPad.keyHeight} />
             {feeRaw > 0n && nativePrice > 0 ? (
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 }}>
                 {/* Total = montant + frais (en devise), comme Coinbase ; les frais seuls si le prix du token manque. */}

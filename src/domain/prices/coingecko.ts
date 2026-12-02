@@ -356,7 +356,10 @@ function url(path: string): string {
 async function cgFetch(u: string, init?: RequestInit): Promise<Response> {
   const direct = () => fetch(u, init);
   if (KEY || !u.startsWith(API)) return direct();
-  return (await relayOrDirect('coingecko', `/cg/api/v3${u.slice(API.length).replace(/[?&]$/, '')}`, direct, init))!;
+  const res = (await relayOrDirect('coingecko', `/cg/api/v3${u.slice(API.length).replace(/[?&]$/, '')}`, direct, init))!;
+  // Le relais refuse un paramètre qu'il ne connaît pas encore (ex. `category` du marché) :
+  // l'API publique répond, plutôt que d'afficher « Erreur réseau ».
+  return res.status === 400 ? direct() : res;
 }
 
 /** En-tête recommandé par CoinGecko pour une clé Demo (en plus du paramètre d'URL, gardé pour compat). */
