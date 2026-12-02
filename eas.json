@@ -60,7 +60,8 @@
       "extends": "preview",
       "env": {
         "APP_VARIANT": "test"
-      }
+      },
+      "channel": "test"
     }
   },
   "submit": {

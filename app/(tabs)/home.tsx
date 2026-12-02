@@ -828,7 +828,7 @@ export default function Home() {
           LA FEUILLE : les tuiles d'action sont à cheval sur le bord du ciel,
           puis tout le reste monte sur un fond plein aux coins arrondis.
         */}
-        <View style={{ marginHorizontal: -M, minHeight: windowH }} onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.y + 46); setHeroH((cur) => (cur === h ? cur : h)); }}>
+        <View style={{ marginHorizontal: -M }} onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.y + 46); setHeroH((cur) => (cur === h ? cur : h)); }}>
           {/* Refonte 2026-11 : plus de « feuille » à coins ronds ; le ciel se FOND dans le fond de l'app, sans ligne nette. */}
           <View style={{ paddingHorizontal: M, gap: GAP }}>
 

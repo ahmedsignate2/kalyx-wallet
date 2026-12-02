@@ -307,7 +307,9 @@ export function ConfirmUnlock({
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <KalyxLogo size={56} />
+          <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}>
+            <KalyxLogo size={38} color={colors.text} />
+          </View>
           <View style={{ alignItems: 'center', gap: 4, paddingHorizontal: spacing(3) }}>
             <Text style={[typography.title, { textAlign: 'center' }]}>{title}</Text>
             {subtitle ? <Text style={[typography.muted, { textAlign: 'center' }]}>{subtitle}</Text> : null}

@@ -246,8 +246,18 @@ export default function History({ inTab = false }: { inTab?: boolean } = {}) {
     </View>
   );
 
+  // Nombre d'opérations par type (réseau choisi, hors spam).
+  const counts = useMemo(() => {
+    const base = rows.filter((r) => !r.h.spam && (!onlyChain || r.tx.chain === onlyChain));
+    return {
+      all: base.length,
+      in: base.filter((r) => r.tx.direction === 'in').length,
+      out: base.filter((r) => r.tx.direction === 'out').length,
+      swap: base.filter((r) => (r.tx.type ?? '').toUpperCase() === 'SWAP').length,
+    } as Record<Filter, number>;
+  }, [rows, onlyChain]);
   const typeOptions: GlassOption<Filter>[] = [
-    { key: 'all', label: t('filterAll') },
+    { key: 'all', label: t('filterAll'), icon: 'history' },
     { key: 'in', label: t('filterReceived'), icon: 'receive' },
     { key: 'out', label: t('filterSent'), icon: 'send' },
     { key: 'swap', label: t('filterSwaps'), icon: 'swapVertical' },
@@ -266,13 +276,24 @@ export default function History({ inTab = false }: { inTab?: boolean } = {}) {
       ) : null}
       <Input icon="search" value={query} onChangeText={setQuery} placeholder={t('histSearch')} autoCapitalize="none" autoCorrect={false} right={query ? <IconButton icon="close" label={t('actionCancel')} tone="ghost" onPress={() => setQuery('')} /> : undefined} />
       {/* Filtres en pastilles liquid glass, comme au Marché : type d'opération, puis réseau. */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginHorizontal: -SCREEN_MARGIN }} contentContainerStyle={{ gap: 10, paddingHorizontal: SCREEN_MARGIN, paddingVertical: 4 }}>
-        <GlassPill icon="history" active={filter !== 'all'} label={typeOptions.find((o) => o.key === filter)?.label ?? ''} onPress={() => setMenu('type')} />
-        {presentChains.length > 1 ? (
+      {/* Type d'opération : quatre tuiles avec leur nombre, un appui filtre (comme un relevé bancaire). */}
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {typeOptions.map((o) => {
+          const on = o.key === filter;
+          return (
+            <Pressable key={o.key} onPress={() => { haptic.selection(); setFilter(o.key); }} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={o.label} style={{ flex: 1, borderRadius: 20, paddingVertical: 12, paddingHorizontal: 10, gap: 6, backgroundColor: on ? colors.text : colors.surface1, borderWidth: 1, borderColor: on ? colors.text : colors.border }}>
+              <Icon name={o.icon ?? 'history'} size={17} color={on ? colors.bg : colors.text} />
+              <Text tabular style={{ fontSize: 20, lineHeight: 24, fontFamily: fontFamily.bold, color: on ? colors.bg : colors.text }}>{counts[o.key]}</Text>
+              <Text numberOfLines={1} style={{ fontSize: 12.5, fontFamily: fontFamily.semibold, color: on ? colors.bg : colors.textSecondary }}>{o.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {presentChains.length > 1 ? (
+        <View style={{ flexDirection: 'row' }}>
           <GlassPill icon="networks" active={onlyChain !== null} label={onlyChain ? chainNameOf(onlyChain) ?? onlyChain : t('filterAllNetworks')} onPress={() => setMenu('net')} />
-        ) : null}
-      </ScrollView>
-      <GlassMenu visible={menu === 'type'} title={t('activity')} options={typeOptions} value={filter} onSelect={(k) => { haptic.selection(); setFilter(k); }} onClose={() => setMenu(null)} />
+        </View>
+      ) : null}
       <GlassMenu
         visible={menu === 'net'}
         title={t('network')}

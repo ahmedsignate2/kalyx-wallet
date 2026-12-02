@@ -6,8 +6,7 @@ import { SceneDunes } from '../ui/Landscape';
 import { IconDisc, Rise } from '../ui/nova';
 import { router, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PinPad } from '../ui/PinPad';
-import { KalyxRing } from '../ui/KalyxRing';
+import { PinPad, PinDots } from '../ui/PinPad';
 import { Icon } from '../ui/icon';
 import { Pressable as KPressable, Switch } from '../ui/kit';
 import { radius, space, fontSize } from '../ui/tokens';
@@ -15,7 +14,7 @@ import { fonts, spacing, useTheme } from '../ui/theme';
 import { useWallet } from '../lib/walletStore';
 import { toast } from '../lib/toast';
 import { useSettings, useT } from '../lib/settingsStore';
-import { checkPin, PIN_MAX, PIN_MIN } from '../src';
+import { checkPin, PIN_MIN } from '../src';
 import { isBiometricAvailable } from '../lib/biometrics';
 import { haptic } from '../lib/haptics';
 import { ensureInstallMarker } from '../lib/installMarker';
@@ -161,7 +160,6 @@ export default function SetPin() {
    *  - confirmation : calé sur la longueur choisie — il est plein au dernier
    *    chiffre attendu, et le pavé n'en accepte pas un de plus.
    */
-  const progress = pin.length === 0 ? 0.001 : Math.min(1, pin.length / (expected ?? PIN_MAX));
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: topPadding, justifyContent: 'space-between' }}>
@@ -220,7 +218,7 @@ export default function SetPin() {
         <Animated.View style={{ transform: [{ translateX: shake }] }}>
           <View pointerEvents="none" style={{ position: 'absolute', left: 52, top: 52 }}>
           </View>
-          <KalyxRing size={104} progress={progress} error={!!errSignal} />
+          <PinDots length={pin.length} count={expected} error={!!errSignal && pin.length === 0} />
         </Animated.View>
         <View style={{ height: 22, justifyContent: 'center', marginTop: 8 }}>
           {error ? <Text style={{ color: colors.danger, textAlign: 'center', fontFamily: fonts.medium, fontSize: fontSize.sm }}>{error}</Text> : null}

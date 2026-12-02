@@ -1,19 +1,17 @@
-import { radius, radii, fontSize } from '../ui/tokens';
-import { useSkyPhase } from '../ui/sky';
+import { radius, fontSize } from '../ui/tokens';
 import { isWalletError } from '../src';
 import { friendlyTxError } from '../lib/txError';
 import { Pressable as KPressable, Sheet, HoldButton, Button } from '../ui/kit';
-import { Landscape } from '../ui/Landscape';
-import { StatusBar } from 'expo-status-bar';
+import { KalyxLogo } from '../ui/KalyxLogo';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, Animated, StyleSheet, useWindowDimensions, BackHandler } from 'react-native';
+import { View, Text, Animated, StyleSheet, BackHandler } from 'react-native';
 import { Rise } from '../ui/nova';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useResetToHome } from '../lib/nav';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PinPad } from '../ui/PinPad';
 import { Icon } from '../ui/icon';
-import { fonts, spacing, useTheme, skyColors as sky } from '../ui/theme';
+import { fonts, spacing, useTheme } from '../ui/theme';
 import { useDriveFlow } from '../lib/googleDrive';
 import { useWallet, pinLockRemainingMs } from '../lib/walletStore';
 import { useSettings, useT } from '../lib/settingsStore';
@@ -40,7 +38,6 @@ export default function Unlock() {
   );
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { width: winW } = useWindowDimensions();
   const t = useT();
   const unlockWithPin = useWallet((s) => s.unlockWithPin);
   const unlockWithBiometrics = useWallet((s) => s.unlockWithBiometrics);
@@ -57,12 +54,6 @@ export default function Unlock() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   /** Haut de la feuille du clavier (mesuré) : le ciel s'arrête dessous. */
-  const [sheetY, setSheetY] = useState(0);
-  /** Le ciel du moment (lever et coucher réels), tenu à jour. */
-  const phase = useSkyPhase();
-  /* Barre d'état claire sur le ciel tant que l'écran est affiché (pas sous l'écran suivant). */
-  const [focused, setFocused] = useState(true);
-  useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
   const [bioAvailable, setBioAvailable] = useState(false);
   const [errSignal, setErrSignal] = useState(0);
   /*
@@ -260,13 +251,14 @@ export default function Unlock() {
         la porte, on voit déjà le paysage qu'on va retrouver. Barre d'état claire
         dessus ; le clavier du code est sur la feuille, en dessous.
       */}
-      <Landscape width={winW} height={(sheetY || insets.top + 210) + 32} phase={phase} />
-      {focused ? <StatusBar style="light" /> : null}
       <View style={{ flex: 1, paddingTop: insets.top + spacing(3), alignItems: 'center' }}>
         {/* En-tête compact, posé sur le ciel : titre, sous-titre, biométrie */}
-        <Rise style={{ alignItems: 'center', gap: spacing(1.25), paddingHorizontal: spacing(3), minHeight: 150 }}>
-          <Text style={{ color: sky.text, fontSize: fontSize.xxl, fontFamily: fonts.bold, textAlign: 'center' }}>{title}</Text>
-          <Text style={{ color: error && !locked ? sky.down : sky.textSecondary, fontSize: fontSize.md, textAlign: 'center' }}>{subtitle}</Text>
+        <Rise style={{ alignItems: 'center', gap: spacing(1.25), paddingHorizontal: spacing(3), paddingTop: spacing(4) }}>
+          <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', marginBottom: spacing(1.5) }}>
+            <KalyxLogo size={46} color={colors.text} />
+          </View>
+          <Text style={{ color: colors.text, fontSize: 28, lineHeight: 34, letterSpacing: -0.5, fontFamily: fonts.bold, textAlign: 'center' }}>{title}</Text>
+          <Text style={{ color: error && !locked ? colors.danger : colors.textSecondary, fontSize: fontSize.md, textAlign: 'center' }}>{subtitle}</Text>
           {/*
             Le retour d'appui était un changement d'OPACITÉ (0.6), ce que le
             §3.2 interdit explicitement : c'est le scale qui dit « touché ».
@@ -276,18 +268,17 @@ export default function Unlock() {
               onPress={() => tryBiometrics(true)}
               disabled={busy || locked}
               accessibilityLabel={t('biometrics')}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: spacing(0.5), paddingVertical: 8, paddingHorizontal: 14, borderRadius: radius.round, backgroundColor: sky.surface2, borderWidth: 1, borderColor: sky.border }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: spacing(0.5), paddingVertical: 8, paddingHorizontal: 14, borderRadius: radius.round, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}
             >
-              <Icon name="security" size={18} color={sky.text} />
-              <Text style={{ color: sky.text, fontSize: fontSize.sm, fontFamily: fonts.semibold }}>{t('biometrics')}</Text>
+              <Icon name="security" size={18} color={colors.text} />
+              <Text style={{ color: colors.text, fontSize: fontSize.sm, fontFamily: fonts.semibold }}>{t('biometrics')}</Text>
             </KPressable>
           ) : null}
         </Rise>
 
         {/* LA FEUILLE : coins arrondis sur le ciel, le clavier du code en bas. */}
         <View
-          onLayout={(e) => { const y = Math.round(e.nativeEvent.layout.y); setSheetY((c) => (c === y ? c : y)); }}
-          style={{ flex: 1, alignSelf: 'stretch', marginTop: spacing(2), paddingTop: spacing(2), paddingBottom: insets.bottom + spacing(2), backgroundColor: colors.bg, borderTopLeftRadius: radii.xxl, borderTopRightRadius: radii.xxl }}
+          style={{ flex: 1, alignSelf: 'stretch', paddingTop: spacing(2), paddingBottom: insets.bottom + spacing(2), backgroundColor: colors.bg }}
         >
         {/* Espace flexible : pousse le clavier vers le bas sans l'étirer */}
         <View style={{ flex: 1, minHeight: spacing(1) }} />
@@ -307,7 +298,7 @@ export default function Unlock() {
           <View style={{ height: 24, justifyContent: 'center' }}>
             {complete ? (
               <KPressable onPress={() => submit(pin)} disabled={busy || locked} hitSlop={8} haptic="light" accessibilityLabel={t('unlockBtn')}>
-                <Text style={{ color: colors.primary, fontSize: fontSize.lg, fontFamily: fonts.semibold }}>
+                <Text style={{ color: colors.text, fontSize: fontSize.lg, fontFamily: fonts.semibold }}>
                   {busy ? t('verifying') : t('unlockBtn')}
                 </Text>
               </KPressable>

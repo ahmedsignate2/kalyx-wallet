@@ -3,8 +3,7 @@ import { ScreenHeader, Pressable as KPressable, Screen } from '../ui/kit';
 import { useNoScreenCapture } from '../lib/useNoScreenCapture';
 import { useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
-import { PinPad, PIN_GAP, PIN_KEY } from '../ui/PinPad';
-import { KalyxRing } from '../ui/KalyxRing';
+import { PinPad, PinDots, PIN_GAP, PIN_KEY } from '../ui/PinPad';
 import { fonts, fontSize, space, spacing, useTheme } from '../ui/theme';
 import { Icon } from '../ui/icon';
 import { useWallet } from '../lib/walletStore';
@@ -146,7 +145,6 @@ export default function ChangePin() {
    */
   const knownOld = storedLength >= PIN_MIN && storedLength <= PIN_MAX ? storedLength : 0;
   const ringOf = step === 'confirm' ? newPin.length : step === 'old' ? knownOld || PIN_MAX : PIN_MAX;
-  const progress = pin.length === 0 ? 0.001 : Math.min(1, pin.length / ringOf);
   // Nouveau code trop simple (123456, 000000…) : dit tout de suite, pas après « Continuer ».
   const tooSimple = step === 'new' && pin.length >= PIN_MIN && !checkPin(pin).ok;
   const canNext = !busy && step !== 'confirm' && !(step === 'old' && knownOld) && pin.length >= PIN_MIN && !tooSimple;
@@ -156,7 +154,9 @@ export default function ChangePin() {
       <ScreenHeader fallback="/menu" right={<FlowDots step={step === 'old' ? 1 : step === 'new' ? 2 : 3} />} />
       {/* Héros Nova : le disque dans son orbite est l'anneau de saisie. Le titre remonte à chaque étape. */}
       <NovaHero key={step} title={title} subtitle={hint}>
-        <KalyxRing size={84} progress={progress} error={!!error || tooSimple} />
+        <View style={{ height: 84, justifyContent: 'center' }}>
+          <PinDots length={pin.length} count={ringOf === PIN_MAX ? undefined : ringOf} error={!!error || tooSimple} />
+        </View>
       </NovaHero>
 
       {/* Hauteur réservée : le message d'erreur ne décale pas le pavé en apparaissant. */}

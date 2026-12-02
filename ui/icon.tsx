@@ -259,6 +259,29 @@ const LINE: Partial<Record<IconName, (c: string) => ReactNode>> = {
   tabSettings: () => <><Path d="M18.86 10.61L21.13 10.9V13.1L18.86 13.39L17.83 15.87L19.24 17.68L17.68 19.24L15.87 17.83L13.39 18.86L13.1 21.13H10.9L10.61 18.86L8.13 17.83L6.32 19.24L4.76 17.68L6.17 15.87L5.14 13.39L2.87 13.1V10.9L5.14 10.61L6.17 8.13L4.76 6.32L6.32 4.76L8.13 6.17L10.61 5.14L10.9 2.87H13.1L13.39 5.14L15.87 6.17L17.68 4.76L19.24 6.32L17.83 8.13Z" /><Circle cx={12} cy={12} r={3} /></>,
 };
 
+/*
+ * TRAIT FIN (2026-12, planche fournie) : accueil, marché, swap, explorer, menu,
+ * bouclier, cloche, scanner, acheter, recevoir, envoyer, earn. Même grille de 24,
+ * trait plus léger (1,4), bouts et angles arrondis.
+ */
+const THIN_STROKE = 1.4;
+const THIN: Partial<Record<IconName, (c: string) => ReactNode>> = {
+  tabHome: () => <Path d="M2.75 11.25 12 3.5l9.25 7.75M5.25 9.25V20h4.5v-6.25h4.5V20h4.5V9.25" />,
+  home: () => <Path d="M2.75 11.25 12 3.5l9.25 7.75M5.25 9.25V20h4.5v-6.25h4.5V20h4.5V9.25" />,
+  market: () => <><Path d="M3.5 3.5v17h17M6.5 16.25l3-3.75M11 12.6l1.5.8M14.5 12.4l3.2-3.9" /><Circle cx={10.4} cy={11.4} r={1.35} /><Circle cx={13.7} cy={14} r={1.35} /><Circle cx={18.6} cy={7.4} r={1.35} /></>,
+  swapVertical: () => <Path d="M3.75 7.25 7 4l3.25 3.25M7 4v11.5a2.5 2.5 0 0 0 2.5 2.5M14.5 6a2.5 2.5 0 0 1 2.5 2.5V20M13.75 16.75 17 20l3.25-3.25" />,
+  tabExplore: (c) => <><Circle cx={12} cy={12} r={8.75} /><Path d="M12 3.25v1.75M15.75 8.25 13.2 13.2 8.25 15.75l2.55-4.95 4.95-2.55Z" /><Circle cx={12} cy={12} r={0.9} fill={c} stroke="none" /></>,
+  tabActivity: () => <Path d="M4.5 7h15M4.5 12h15M4.5 17h15" />,
+  menu: () => <Path d="M4.5 7h15M4.5 12h15M4.5 17h15" />,
+  security: () => <Path d="M12 3.25 19 5.75v5.5c0 4.4-2.9 7.9-7 9.5-4.1-1.6-7-5.1-7-9.5v-5.5L12 3.25ZM8.75 12.1l2.25 2.25 4.25-4.6" />,
+  bell: () => <Path d="M7 17V11.25a5 5 0 0 1 10 0V17l1.5 1.75h-13L7 17ZM10.25 18.75a1.75 1.75 0 0 0 3.5 0M5.25 5.5A8.5 8.5 0 0 0 3.5 9.75M18.75 5.5a8.5 8.5 0 0 1 1.75 4.25M12 4.25V3.5" />,
+  scan: () => <Path d="M3.75 8V5.25a1.5 1.5 0 0 1 1.5-1.5H8M16 3.75h2.75a1.5 1.5 0 0 1 1.5 1.5V8M20.25 16v2.75a1.5 1.5 0 0 1-1.5 1.5H16M8 20.25H5.25a1.5 1.5 0 0 1-1.5-1.5V16M7.25 7.25h3v3h-3zM13.75 7.25h3v3h-3zM7.25 13.75h3v3h-3zM13.75 13.75h1.25v1.25h-1.25zM16 16h.75v.75H16zM13.75 16.25h.5M16.5 13.75h.25" />,
+  buy: () => <><Circle cx={12} cy={12} r={8.75} /><Path d="M12 7.75v8.5M7.75 12h8.5" /></>,
+  receive: () => <Path d="M12 3.75v16.5M6.25 14.5 12 20.25l5.75-5.75" />,
+  send: () => <Path d="M12 20.25V3.75M6.25 9.5 12 3.75l5.75 5.75" />,
+  yield: () => <Path d="M5 6.25c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5-3.1-2.5-7-2.5-7 1.1-7 2.5ZM5 6.25v4c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-4M5 10.25v4c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-4M5 14.25v3.5c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-3.5" />,
+};
+
 export function Icon({
   name,
   size = 20,
@@ -277,6 +300,14 @@ export function Icon({
   const { colors } = useTheme();
   const toneColor = tone === 'muted' ? colors.textSecondary : tone === 'faint' ? colors.textTertiary : colors.text;
   const c = color ?? toneColor;
+  const thin = THIN[name];
+  if (thin) {
+    return (
+      <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={THIN_STROKE} strokeLinecap="round" strokeLinejoin="round">
+        {thin(c)}
+      </Svg>
+    );
+  }
   const line = LINE[name];
   if (line) {
     return (

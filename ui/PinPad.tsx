@@ -26,7 +26,6 @@ import React, { useCallback, useEffect, useRef } from 'react';
 import { Animated, Pressable, Text, View } from 'react-native';
 import Reanimated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { haptic } from '../lib/haptics';
-import { KalyxRing } from './KalyxRing';
 import { fonts, spacing, useTheme } from './theme';
 import { Icon } from './icon';
 import { useT } from '../lib/settingsStore';
@@ -133,8 +132,8 @@ export function PinPad({
     <View style={{ alignItems: 'center', gap: spacing(2) }}>
       {/* Anneau de progression (compact : le pavé complet doit tenir sans défiler) */}
       {hideRing ? null : (
-        <Animated.View style={{ transform: [{ translateX: shake }], alignItems: 'center', justifyContent: 'center', marginVertical: spacing(0.5) }}>
-          <KalyxRing size={ringSize} progress={value.length === 0 ? 0.001 : Math.min(1, value.length / (expectedLength || ringLength || cap))} error={!!errorSignal} />
+        <Animated.View style={{ transform: [{ translateX: shake }], marginVertical: spacing(1) }}>
+          <PinDots length={value.length} count={expectedLength || ringLength} error={!!errorSignal && value.length === 0} />
         </Animated.View>
       )}
 
@@ -160,6 +159,28 @@ export function PinPad({
   );
 }
 
+/**
+ * Points de saisie (comme Coinbase) : un point par chiffre, plein quand saisi.
+ * Longueur inconnue : au moins 6 points, puis un de plus par chiffre au-delà.
+ */
+export function PinDots({ length, count, error }: { length: number; count?: number; error?: boolean }) {
+  const { colors } = useTheme();
+  const n = Math.max(count || 6, length);
+  return (
+    <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: n, now: length }} style={{ flexDirection: 'row', gap: 16, height: 18, alignItems: 'center', justifyContent: 'center' }}>
+      {Array.from({ length: n }, (_, i) => {
+        const on = i < length;
+        return (
+          <View
+            key={i}
+            style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: on ? colors.text : 'transparent', borderWidth: on ? 0 : 1.5, borderColor: error ? colors.danger : colors.textTertiary }}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
 /** Touche du pavé : surface pleine, enfoncement au ressort. */
 function Key({ label, onPress, disabled, size = KEY }: { label: string; onPress: () => void; disabled?: boolean; size?: number }) {
   const { colors } = useTheme();
@@ -168,7 +189,7 @@ function Key({ label, onPress, disabled, size = KEY }: { label: string; onPress:
 
   const style = useAnimatedStyle(() => ({
     transform: [{ scale: reduced ? 1 : 1 - pressed.value * 0.06 }],
-    backgroundColor: pressed.value > 0.5 ? colors.surface3 : colors.surface2,
+    backgroundColor: pressed.value > 0.5 ? colors.surface2 : colors.surface1,
   }));
 
   return (
@@ -188,15 +209,13 @@ function Key({ label, onPress, disabled, size = KEY }: { label: string; onPress:
             borderRadius: radius.round,
             alignItems: 'center',
             justifyContent: 'center',
-            borderWidth: 1,
-            borderColor: colors.border,
           },
           style,
         ]}
       >
         {/* Touche de taille FIXE : sans plafond, le Dynamic Type maximal faisait
             déborder le chiffre du disque. 1,2 garde un gain lisible. */}
-        <Text maxFontSizeMultiplier={1.2} style={{ color: colors.text, fontSize: Math.round(size * 0.39), fontFamily: fonts.semibold }}>{label}</Text>
+        <Text maxFontSizeMultiplier={1.2} style={{ color: colors.text, fontSize: Math.round(size * 0.42), fontFamily: fonts.medium }}>{label}</Text>
       </Reanimated.View>
     </Pressable>
   );

@@ -62,7 +62,9 @@ export function Screen({
         flexGrow: 1,
         paddingTop: topPadding,
         paddingHorizontal: SCREEN_MARGIN,
-        paddingBottom: insets.bottom + (footer || tabBarSpace ? OVERLAY_SPACE : spaces.xxxl + spaces.sm),
+        // Un `footer` est posé SOUS la zone qui défile (il ne la recouvre pas) : pas de grande marge,
+        // sinon on défile dans le vide. Seule la barre d'onglets, flottante, demande de la place.
+        paddingBottom: footer ? spaces.xl : insets.bottom + (tabBarSpace ? OVERLAY_SPACE : spaces.xxxl + spaces.sm),
         gap: spaces.xl,
       };
   return (

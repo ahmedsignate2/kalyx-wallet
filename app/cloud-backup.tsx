@@ -18,20 +18,21 @@
  * l'activation » et redemande mot de passe puis PIN, sans repasser par Google.
  * Le flux manuel ci-dessus reste disponible tel quel.
  */
-import { NovaHero, ScreenDunes } from '../ui/nova';
+
 import { useNoScreenCapture } from '../lib/useNoScreenCapture';
 import { passwordStrength, MIN_BACKUP_LEVEL } from '../src/security/passwordStrength';
 import { useEffect, useState } from 'react';
 import { View, ScrollView, ActivityIndicator } from 'react-native';
 import { shareBackupFile, purgeStaleBackupFiles } from '../lib/backupFile';
 import { toast } from '../lib/toast';
-import { Stack } from 'expo-router';
+import { Stack, router } from 'expo-router';
+import { HeadRound } from '../ui/TabHeader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Text, Button, Input, ScreenHeader, Divider, Card, Switch, Pressable as KPressable } from '../ui/kit';
+import { Text, Button, Input, Divider, Card, Switch, Pressable as KPressable } from '../ui/kit';
 import { ConfirmUnlock } from '../ui/ConfirmUnlock';
 import { Icon } from '../ui/icon';
 import { useTheme } from '../ui/theme';
-import { space, SCREEN_MARGIN, radius, radii } from '../ui/tokens';
+import { space, SCREEN_MARGIN, radius, radii, fontFamily } from '../ui/tokens';
 import { useWallet, type Unlock } from '../lib/walletStore';
 import { useT, useSettings } from '../lib/settingsStore';
 import { createWalletsBackup } from '../src';
@@ -224,29 +225,35 @@ export default function CloudBackupScreen() {
   return (
     <>
       <Stack.Screen options={{ headerShown: false }} />
-      <ScreenDunes />
+
       <KeyboardAvoid style={{ flex: 1, backgroundColor: colors.bg }}>
         <ScrollView
           contentContainerStyle={{ paddingHorizontal: SCREEN_MARGIN, paddingTop: insets.top + space[3], paddingBottom: insets.bottom + space[8], gap: space[5] }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* 1. Héros + ce que la sauvegarde emporte */}
-          <View style={{ gap: space[2] }}>
-            <ScreenHeader />
-            <NovaHero icon="share" tone="gold" title={t('encBackup')} subtitle={t('backupOneLiner')} />
-            {/*
-              COMBIEN de portefeuilles la sauvegarde emporte. Elle n'en prenait
-              qu'un sans le dire ; annoncer le nombre est ce qui permet de repérer
-              une sauvegarde incomplète avant d'avoir besoin d'elle.
-            */}
-            <View style={{ alignSelf: 'center', paddingHorizontal: 14, height: 32, borderRadius: radii.full, justifyContent: 'center', backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
-              <Text variant="caption" tone="secondary">{coversLabel}</Text>
+          {/* 1. En-tête aligné à gauche, comme les réglages natifs. */}
+          <View style={{ gap: space[3] }}>
+            <HeadRound icon="back" label={t('back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/security'))} />
+            <View style={{ gap: 6 }}>
+              <Text style={{ fontSize: 30, lineHeight: 36, letterSpacing: -0.5, fontFamily: fontFamily.bold, color: colors.text }}>{t('encBackup')}</Text>
+              <Text style={{ fontSize: 15, lineHeight: 21, color: colors.textSecondary }}>{t('backupOneLiner')}</Text>
+              {/* COMBIEN de portefeuilles la sauvegarde emporte : repère une sauvegarde incomplète avant d'en avoir besoin. */}
+              <Text style={{ fontSize: 14, lineHeight: 20, fontFamily: fontFamily.semibold, color: colors.text }}>{coversLabel}</Text>
+            </View>
+            {/* Comment ça marche : trois lignes, sans cadre. */}
+            <View style={{ gap: 12, paddingTop: 4 }}>
+              {([['lock', 'bkStep1'], ['share', 'bkStep2'], ['import', 'bkStep3']] as const).map(([ic, k]) => (
+                <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <Icon name={ic} size={18} color={colors.textSecondary} />
+                  <Text style={{ flex: 1, fontSize: 15, lineHeight: 20, color: colors.text }}>{t(k)}</Text>
+                </View>
+              ))}
             </View>
           </View>
 
-          {/* 2. Formulaire */}
-          <Card style={{ gap: space[4], borderRadius: radii.xl }}>
+          {/* 2. Formulaire, posé directement sur le fond. */}
+          <View style={{ gap: space[4] }}>
             <View style={{ gap: space[2] }}>
               <Input
                 label={t('backupPassword')}
@@ -278,10 +285,10 @@ export default function CloudBackupScreen() {
               error={mismatch ? t('pwdMismatch') : null}
             />
             {error ? <Text variant="caption" tone="danger">{error}</Text> : null}
-          </Card>
+          </View>
 
-          {/* 3. Statut réel */}
-          <Card style={{ gap: space[3], borderRadius: radii.xl }}>
+          {/* 3. Statut réel : une ligne entre deux filets. */}
+          <View style={{ gap: space[3], paddingVertical: space[3], borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border }}>
             {driveBusy ? (
               <View style={{ gap: space[2] }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
@@ -317,7 +324,7 @@ export default function CloudBackupScreen() {
                 <Button label={checkBusy ? t('driveSearching') : t('driveCheck')} variant="ghost" onPress={() => flow.start({ kind: 'check' })} disabled={checkBusy} />
               </>
             ) : null}
-          </Card>
+          </View>
 
           {/* 4. Actions */}
           <View style={{ gap: space[3] }}>

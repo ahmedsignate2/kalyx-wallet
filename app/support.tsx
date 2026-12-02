@@ -16,8 +16,10 @@
  *
  * Aucun chiffre ni compteur : « où va ton don » reste qualitatif.
  */
-import { IconDisc, NovaHero, SectionLabel, SettingRow } from '../ui/nova';
-import { ScreenHeader, Pressable as KPressable, Card, RemoteIcon, Screen, Button, Chip } from '../ui/kit';
+import { SettingRow } from '../ui/nova';
+import { Pressable as KPressable, RemoteIcon, Screen, Button, Chip } from '../ui/kit';
+import { HeadRound } from '../ui/TabHeader';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useState } from 'react';
 import { View, Text, Alert, Linking, Platform } from 'react-native';
 import { Stack, router, Redirect } from 'expo-router';
@@ -25,7 +27,7 @@ import * as Clipboard from 'expo-clipboard';
 import QRCode from 'react-native-qrcode-svg';
 import { KalyxLogo } from '../ui/KalyxLogo';
 import { Icon, type IconName } from '../ui/icon';
-import { radii, spacing, useTheme } from '../ui/theme';
+import { fonts, useTheme } from '../ui/theme';
 import { toast } from '../lib/toast';
 import { fill } from '../lib/i18n';
 import { useT } from '../lib/settingsStore';
@@ -52,9 +54,9 @@ export default function SupportRoute() {
 }
 
 function Support() {
-  const { colors, typography } = useTheme();
+  const { colors } = useTheme();
   const t = useT();
-  const [openQr, setOpenQr] = useState<string | null>(null);
+  const insets = useSafeAreaInsets();
   /** Réseau choisi par carte (EVM : Base par défaut, frais bas). */
   const [chainOf, setChainOf] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -117,112 +119,101 @@ function Support() {
     );
   };
 
+  const [coin, setCoin] = useState(DONATIONS[0]?.key ?? '');
+  const c = DONATIONS.find((d) => d.key === coin) ?? DONATIONS[0];
+  const chain = c ? pickedChain(c) : '';
+  const symbol = c ? (c.chains.length > 1 ? getAdapter(chain).config.nativeSymbol : c.symbol) : '';
+  const card = { borderRadius: 24, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border } as const;
+  const rows = (list: { icon: IconName; title: string; text: string }[]) =>
+    list.map((r, i) => (
+      <View key={r.title} style={{ flexDirection: 'row', gap: 14, alignItems: 'center', paddingVertical: 14, paddingHorizontal: 16, borderTopWidth: i > 0 ? 1 : 0, borderTopColor: colors.border }}>
+        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={r.icon} size={20} color={colors.text} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 16, fontFamily: fonts.semibold, color: colors.text }}>{r.title}</Text>
+          <Text style={{ fontSize: 13.5, lineHeight: 18, color: colors.textSecondary }}>{r.text}</Text>
+        </View>
+      </View>
+    ));
+
   return (
-    <Screen scene="top">
-      <ScreenHeader />
-      {/* En-tête masqué → le dégradé remonte jusqu'en haut (pas de bandeau noir) */}
+    <>
       <Stack.Screen options={{ headerShown: false }} />
+      <Screen scene="none" footer={c ? (
+        <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: insets.bottom + 12, backgroundColor: colors.bg }}>
+          <Button label={fill(t('supDonateIn'), { symbol })} icon="send" loading={busy === c.key} onPress={() => void donate(c)} />
+        </View>
+      ) : undefined}>
+        <View style={{ height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <HeadRound icon="back" label={t('back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/menu'))} />
+          <Text numberOfLines={1} style={{ position: 'absolute', left: 60, right: 60, textAlign: 'center', fontSize: 21, lineHeight: 28, fontFamily: fonts.bold, color: colors.text }}>{t('supportKalyxHero')}</Text>
+          <View style={{ width: 48 }} />
+        </View>
 
-      <NovaHero title={t('supportKalyxHero')} subtitle={t('supportIntroHonest')}>
-        <KalyxLogo size={72} />
-      </NovaHero>
-
-      {/* Pourquoi nous soutenir */}
-      <Card rise delay={120}>
-        {REASONS.map((r, i) => (
-          <View key={r.title} style={{ flexDirection: 'row', gap: spacing(1.5), alignItems: 'flex-start', paddingVertical: spacing(1.25), borderTopWidth: i > 0 ? 1 : 0, borderTopColor: colors.border }}>
-            <IconDisc name={r.icon} tone="gold" />
-            <View style={{ flex: 1 }}>
-              <Text style={typography.bodyStrong}>{r.title}</Text>
-              <Text style={typography.muted}>{r.text}</Text>
-            </View>
+        {/* Héros : logo, phrase courte, l'honnêteté sur les frais. */}
+        <View style={{ alignItems: 'center', gap: 12, paddingTop: 4 }}>
+          <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center' }}>
+            <KalyxLogo size={48} color={colors.bg} />
           </View>
-        ))}
-      </Card>
+          <Text style={{ fontSize: 28, lineHeight: 34, letterSpacing: -0.5, fontFamily: fonts.bold, color: colors.text, textAlign: 'center' }}>{t('supHeadline')}</Text>
+          <Text style={{ fontSize: 15, lineHeight: 21, color: colors.textSecondary, textAlign: 'center', maxWidth: 340 }}>{t('supportIntroHonest')}</Text>
+        </View>
 
-      {/* Où va ton don — qualitatif, aucun chiffre */}
-      <SectionLabel>{t('supWhereTitle')}</SectionLabel>
-      <Card rise delay={160}>
-        {WHERE.map((r, i) => (
-          <View key={r.title} style={{ flexDirection: 'row', gap: spacing(1.5), alignItems: 'flex-start', paddingVertical: spacing(1.25), borderTopWidth: i > 0 ? 1 : 0, borderTopColor: colors.border }}>
-            <IconDisc name={r.icon} />
-            <View style={{ flex: 1 }}>
-              <Text style={typography.bodyStrong}>{r.title}</Text>
-              <Text style={typography.muted}>{r.text}</Text>
+        {/* Don : une crypto à la fois, QR et adresse dans une seule carte. */}
+        {c ? (
+          <View style={[card, { padding: 16, gap: 14 }]}>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {DONATIONS.map((d) => {
+                const on = d.key === c.key;
+                return (
+                  <KPressable key={d.key} onPress={() => setCoin(d.key)} haptic="light" accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={d.name} style={{ flex: 1, height: 64, borderRadius: 20, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: on ? colors.surface3 : colors.surface2, borderWidth: 1.5, borderColor: on ? colors.text : 'transparent' }}>
+                    <RemoteIcon uri={chainIconUrl(d.key)} label={d.symbol} size={26} />
+                    <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, color: colors.text }}>{d.symbol}</Text>
+                  </KPressable>
+                );
+              })}
             </View>
-          </View>
-        ))}
-      </Card>
 
-      {/* Don en crypto : un appui ouvre Envoyer pré-rempli */}
-      <SectionLabel>{t('inCrypto')}</SectionLabel>
-      <Text style={[typography.muted, { marginTop: -spacing(0.5) }]}>{t('supDonateHint')}</Text>
-      {DONATIONS.map((c, ci) => {
-        const qrOpen = openQr === c.key;
-        const chain = pickedChain(c);
-        return (
-          <Card rise key={c.key} delay={200 + ci * 50} style={{ gap: spacing(1.25) }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing(1.5) }}>
-              <RemoteIcon uri={chainIconUrl(c.key)} label={c.symbol} size={38} />
-              <View style={{ flex: 1 }}>
-                <Text style={typography.bodyStrong}>{c.name}</Text>
-                <Text style={typography.muted}>{c.domain ? `${c.symbol} · ${c.domain}` : c.symbol}</Text>
+            <View style={{ alignItems: 'center', paddingVertical: 4 }}>
+              <View style={{ padding: 14, backgroundColor: '#FFFFFF', borderRadius: 24 }}>
+                <QRCode value={c.address} size={176} ecl="M" backgroundColor="#FFFFFF" color="#000000" />
               </View>
             </View>
 
             {c.chains.length > 1 ? (
-              <View style={{ gap: spacing(0.75) }}>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing(1) }}>
-                  {c.chains.filter(hasChain).map((id) => (
-                    <Chip key={id} label={getAdapter(id).config.name} selected={id === chain} onPress={() => setChainOf((m) => ({ ...m, [c.key]: id }))} />
-                  ))}
-                </View>
-                <Text style={typography.muted}>{t('supEvmLowFees')}</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+                {c.chains.filter(hasChain).map((id) => (
+                  <Chip key={id} label={getAdapter(id).config.name} selected={id === chain} onPress={() => setChainOf((m) => ({ ...m, [c.key]: id }))} />
+                ))}
               </View>
             ) : null}
 
-            <Button
-              label={fill(t('supDonateIn'), { symbol: c.chains.length > 1 ? getAdapter(chain).config.nativeSymbol : c.symbol })}
-              icon="send"
-              loading={busy === c.key}
-              onPress={() => void donate(c)}
-            />
-
-            {/* Action secondaire : copier / QR, pour donner depuis un autre wallet */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing(1) }}>
-              <KPressable onPress={() => copy(c.address, `${t('addressLabel')} ${c.symbol}`)} accessibilityLabel={t('copyAddress')} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing(1), backgroundColor: colors.surface2, borderRadius: radii.md, padding: spacing(1.25), overflow: 'hidden' }}>
-                <Text selectable style={[typography.mono, { flex: 1, minWidth: 0 }]} numberOfLines={1} ellipsizeMode="middle">{c.address}</Text>
-                <Icon name="copy" size={16} color={colors.primary} />
-              </KPressable>
-              <KPressable onPress={() => setOpenQr(qrOpen ? null : c.key)} hitSlop={8} accessibilityLabel="QR">
-                <IconDisc name="scan" tone={qrOpen ? 'gold' : undefined} size={40} />
-              </KPressable>
-            </View>
-
-            {qrOpen ? (
-              <View style={{ alignItems: 'center', paddingVertical: spacing(1) }}>
-                <View style={{ backgroundColor: '#fff', padding: spacing(1.5), borderRadius: radii.md }}>
-                  <QRCode value={c.address} size={168} />
-                </View>
+            <KPressable onPress={() => copy(c.address, `${t('addressLabel')} ${c.symbol}`)} haptic="light" accessibilityLabel={t('copyAddress')} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, borderRadius: 18, backgroundColor: colors.surface2, paddingHorizontal: 16 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ fontSize: 12.5, color: colors.textSecondary }}>{c.domain ? `${c.name} · ${c.domain}` : c.name}</Text>
+                <Text selectable numberOfLines={1} ellipsizeMode="middle" style={{ fontSize: 14.5, fontFamily: fonts.semibold, color: colors.text }}>{c.address}</Text>
               </View>
-            ) : null}
-          </Card>
-        );
-      })}
+              <Icon name="copy" size={18} color={colors.text} />
+            </KPressable>
+            <Text style={{ fontSize: 13, lineHeight: 18, color: colors.textSecondary, textAlign: 'center' }}>{c.chains.length > 1 ? t('supEvmLowFees') : t('supDonateHint')}</Text>
+          </View>
+        ) : null}
 
-      {/* Communauté et code source */}
-      <SectionLabel>{t('supCommunityTitle')}</SectionLabel>
-      <Card rise delay={420}>
-        <SettingRow icon="githubLogo" title={t('supSourceCode')} hint={GITHUB_PAGE.replace(/^https:\/\//, '')} onPress={() => open(GITHUB_PAGE)} />
-        <SettingRow divider icon="telegramLogo" title={t('joinTelegram')} hint={LEGAL_CONSTANTS.TELEGRAM_URL.replace(/^https:\/\//, '')} onPress={() => open(LEGAL_CONSTANTS.TELEGRAM_URL)} />
-        <SettingRow divider icon="xLogo" title={t('followOnX')} hint="@kalyxntw" onPress={() => open(LEGAL_CONSTANTS.X_URL)} />
-        <SettingRow divider icon="bulb" title={t('suggestFeature')} hint={t('suggestFeatureSub')} onPress={() => router.push('/feature-request')} />
-        <SettingRow divider icon="gift" tone="gold" title={t('inviteFriends')} hint={t('inviteFriendsSub')} onPress={() => router.push('/invite')} />
-      </Card>
+        {/* Pourquoi, et où va l'argent. */}
+        <View style={[card, { paddingVertical: 4 }]}>{rows(REASONS)}</View>
+        <Text style={{ fontSize: 15, fontFamily: fonts.bold, color: colors.textSecondary, paddingHorizontal: 4, marginBottom: -6 }}>{t('supWhereTitle')}</Text>
+        <View style={[card, { paddingVertical: 4 }]}>{rows(WHERE)}</View>
 
-      <Text style={[typography.muted, { textAlign: 'center', marginTop: spacing(1), marginBottom: spacing(2) }]}>
-        {t('thanksHeartfelt')}
-      </Text>
-    </Screen>
+        {/* Communauté et code source. */}
+        <View style={[card, { paddingVertical: 4 }]}>
+          <SettingRow icon="githubLogo" title={t('supSourceCode')} hint={GITHUB_PAGE.replace(/^https:\/\//, '')} onPress={() => open(GITHUB_PAGE)} />
+          <SettingRow divider icon="telegramLogo" title={t('joinTelegram')} hint={LEGAL_CONSTANTS.TELEGRAM_URL.replace(/^https:\/\//, '')} onPress={() => open(LEGAL_CONSTANTS.TELEGRAM_URL)} />
+          <SettingRow divider icon="xLogo" title={t('followOnX')} hint="@kalyxntw" onPress={() => open(LEGAL_CONSTANTS.X_URL)} />
+        </View>
+
+        <Text style={{ fontSize: 14, color: colors.textSecondary, textAlign: 'center' }}>{t('thanksHeartfelt')}</Text>
+      </Screen>
+    </>
   );
 }

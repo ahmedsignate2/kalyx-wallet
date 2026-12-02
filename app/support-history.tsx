@@ -1,327 +1,234 @@
-import { IconDisc, NovaHero } from '../ui/nova';
+/**
+ * Mes tickets (2026-12) : créer un ticket, suivre ceux envoyés, exporter le
+ * diagnostic. Le support répond dans la conversation Telegram @kalyxntw : le
+ * suivi affiché est celui que l'app connaît (créé, envoyé), la réponse se lit
+ * dans Telegram. Aucune adresse ni secret ne part (contrôle dans telegramSupport).
+ */
 import { useState } from 'react';
-import { View, Text, Alert, ActivityIndicator } from 'react-native';
-import { Stack } from 'expo-router';
-import { ScreenHeader, Pressable as KPressable, Card, Screen } from '../ui/kit';
-import { Icon } from '../ui/icon';
-import { fonts, spacing, radii, useTheme, fontSize } from '../ui/theme';
+import { View, Text, Alert, ActivityIndicator, TextInput, Platform, Linking } from 'react-native';
+import { Stack, router } from 'expo-router';
+import * as Clipboard from 'expo-clipboard';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable as KPressable, Screen, Sheet, Button } from '../ui/kit';
+import { HeadRound } from '../ui/TabHeader';
+import { Icon, type IconName } from '../ui/icon';
+import { fonts, useTheme } from '../ui/theme';
 import { useT } from '../lib/settingsStore';
 import { toast } from '../lib/toast';
 import { haptic } from '../lib/haptics';
 import { useTicketHistoryStore, type StoredTicket } from '../lib/ticketHistoryStore';
+import { buildSupportTicketContent, openTelegramTicket } from '../lib/telegramSupport';
 import { exportDiagnosticReport } from '../src/services/support/diagnosticService';
 
-function getClipboard(): any {
+const fmtDate = (ts: number) => {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    return require('expo-clipboard');
+    const d = new Date(ts);
+    return `${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} · ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
   } catch {
-    return null;
+    return '';
   }
-}
+};
 
 export default function SupportHistoryScreen() {
-  const { colors, typography } = useTheme();
+  const { colors } = useTheme();
   const t = useT();
-
+  const insets = useSafeAreaInsets();
   const tickets = useTicketHistoryStore((s) => s.tickets);
   const clearTickets = useTicketHistoryStore((s) => s.clearTickets);
 
-  const [isExporting, setIsExporting] = useState(false);
-  const [copiedTicketId, setCopiedTicketId] = useState<string | null>(null);
-  const [expandedTicketId, setExpandedTicketId] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [compose, setCompose] = useState(false);
+  const [text, setText] = useState('');
+  const [sending, setSending] = useState(false);
+  const [open, setOpen] = useState<StoredTicket | null>(null);
 
-  const handleCopyId = async (id: string) => {
-    try {
-      const Clipboard = getClipboard();
-      if (Clipboard && typeof Clipboard.setStringAsync === 'function') {
-        await Clipboard.setStringAsync(id);
-      }
-      haptic.selection();
-      setCopiedTicketId(id);
-      toast.success(t('supportHistoryCopied'), id);
-      setTimeout(() => setCopiedTicketId(null), 2500);
-    } catch {
-      // Ignorer l'erreur presse-papier
-    }
-  };
+  const card = { borderRadius: 24, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border } as const;
 
-  const handleExportDiagnostic = async () => {
-    if (isExporting) return;
-    setIsExporting(true);
+  const exportDiag = async () => {
+    if (exporting) return;
+    setExporting(true);
     try {
-      const result = await exportDiagnosticReport();
-      if (result.success) {
+      const r = await exportDiagnosticReport();
+      if (r.success) {
         haptic.success();
-        const subtitle = result.method === 'clipboard' ? t('supportDiagnosticCopied') : undefined;
-        toast.success(t('diagnosticSuccess'), subtitle);
-      } else {
-        toast.error(t('diagnosticError'), result.error);
-      }
-    } catch (err) {
-      toast.error(t('diagnosticError'), err instanceof Error ? err.message : undefined);
+        toast.success(t('diagnosticSuccess'), r.method === 'clipboard' ? t('supportDiagnosticCopied') : undefined);
+      } else toast.error(t('diagnosticError'), r.error);
+    } catch (e) {
+      toast.error(t('diagnosticError'), e instanceof Error ? e.message : undefined);
     } finally {
-      setIsExporting(false);
+      setExporting(false);
     }
   };
 
-  const handleClearHistory = () => {
-    Alert.alert(
-      t('supportHistoryClear'),
-      t('supportHistoryEmpty'),
-      [
-        { text: t('cancelButton'), style: 'cancel' },
-        {
-          text: t('supportHistoryClear'),
-          style: 'destructive',
-          onPress: () => {
-            clearTickets();
-            haptic.success();
-          },
-        },
-      ]
-    );
-  };
-
-  const formatTicketDate = (timestamp: number) => {
+  const send = async () => {
+    const body = text.trim();
+    if (body.length < 4 || sending) return;
+    setSending(true);
     try {
-      const date = new Date(timestamp);
-      return `${date.toLocaleDateString()} ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
-    } catch {
-      return '';
+      const content = buildSupportTicketContent({ problem: body.split('\n')[0].slice(0, 80), userDescription: body });
+      await openTelegramTicket(content);
+      haptic.success();
+      setCompose(false);
+      setText('');
+    } catch (e) {
+      toast.error(t('tkBlocked'), e instanceof Error ? e.message : undefined);
+    } finally {
+      setSending(false);
     }
   };
+
+  const resend = async (tk: StoredTicket) => {
+    try {
+      await openTelegramTicket(tk.content);
+    } catch (e) {
+      toast.error(t('tkBlocked'), e instanceof Error ? e.message : undefined);
+    }
+  };
+
+  const clear = () =>
+    Alert.alert(t('supportHistoryClear'), t('tkClearBody'), [
+      { text: t('cancelButton'), style: 'cancel' },
+      { text: t('supportHistoryClear'), style: 'destructive', onPress: () => { clearTickets(); haptic.success(); } },
+    ]);
+
+  const Row = ({ icon, title, sub, onPress, right }: { icon: IconName; title: string; sub: string; onPress: () => void; right?: React.ReactNode }) => (
+    <KPressable onPress={onPress} noScale haptic="light" accessibilityRole="button" accessibilityLabel={title} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72, paddingHorizontal: 16 }}>
+      <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name={icon} size={20} color={colors.text} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={{ fontSize: 16, fontFamily: fonts.semibold, color: colors.text }}>{title}</Text>
+        <Text numberOfLines={2} style={{ fontSize: 13.5, lineHeight: 18, color: colors.textSecondary }}>{sub}</Text>
+      </View>
+      {right ?? <Icon name="chevron" size={18} color={colors.textTertiary} />}
+    </KPressable>
+  );
 
   return (
     <>
       <Stack.Screen options={{ headerShown: false }} />
-      <Screen>
-        <ScreenHeader />
-        <NovaHero align="left" title={t('supportHistoryTitle')} subtitle={t('supportDiagnosticSubtitle')} />
+      <Screen scene="none" footer={
+        <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: insets.bottom + 12, backgroundColor: colors.bg }}>
+          <Button label={t('tkNew')} icon="add" onPress={() => setCompose(true)} />
+        </View>
+      }>
+        <View style={{ height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <HeadRound icon="back" label={t('back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/menu'))} />
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ position: 'absolute', left: 60, right: 60, textAlign: 'center', fontSize: 21, lineHeight: 28, fontFamily: fonts.bold, color: colors.text }}>{t('supportHistoryTitle')}</Text>
+          {tickets.length ? <HeadRound icon="broom" label={t('supportHistoryClear')} onPress={clear} /> : <View style={{ width: 48 }} />}
+        </View>
 
-        {/* Action : Export Diagnostic Système */}
-        <Card rise delay={50} style={{ padding: spacing(1.75), overflow: 'hidden' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing(1.5) }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing(1.25), flex: 1, minWidth: 0 }}>
-              <IconDisc name="share" tone="gold" />
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ color: colors.text, fontSize: fontSize.base, fontFamily: fonts.bold }} numberOfLines={1}>
-                  {t('diagnosticExportButton')}
-                </Text>
-                <Text style={[typography.micro, { color: colors.textSecondary }]} numberOfLines={1}>
-                  {t('supportDiagnosticSubtitle')}
-                </Text>
-              </View>
+        {/* Où arrivent les réponses. */}
+        <View style={[card, { padding: 18, gap: 14 }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="telegramLogo" size={22} color={colors.bg} />
             </View>
-
-            <KPressable
-              onPress={handleExportDiagnostic}
-              disabled={isExporting}
-              hitSlop={8}
-              style={{
-                backgroundColor: colors.primary,
-                width: 38,
-                height: 38,
-                borderRadius: radii.md,
-                opacity: isExporting ? 0.7 : 1,
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}
-              accessibilityLabel={t('diagnosticExportButton')}
-            >
-              {isExporting ? (
-                <ActivityIndicator size="small" color="#fff" />
-              ) : (
-                <Icon name="share" size={18} color="#fff" />
-              )}
-            </KPressable>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 17, fontFamily: fonts.bold, color: colors.text }}>{t('tkRepliesTitle')}</Text>
+              <Text style={{ fontSize: 14, lineHeight: 19, color: colors.textSecondary }}>{t('tkReplies')}</Text>
+            </View>
           </View>
-        </Card>
+          <Button label={t('tkOpenChat')} variant="secondary" icon="forward" onPress={() => Linking.openURL('https://t.me/kalyxntw').catch(() => {})} />
+        </View>
 
-          {/* Liste des tickets ou État vide */}
-          {tickets.length === 0 ? (
-            <Card rise delay={100} style={{ padding: spacing(3), alignItems: 'center', gap: spacing(1) }}>
-              <Icon name="support" size={32} color={colors.textSecondary} />
-              <Text style={[typography.body, { color: colors.textSecondary, textAlign: 'center' }]}>
-                {t('supportHistoryEmpty')}
-              </Text>
-            </Card>
-          ) : (
-            <View style={{ gap: spacing(1.5) }}>
-              {tickets.map((ticket: StoredTicket) => {
-                const isCopied = copiedTicketId === ticket.id;
-                const isExpanded = expandedTicketId === ticket.id;
-
-                return (
-                  <Card rise delay={150}
-                    key={ticket.id}
-                    style={{
-                      padding: spacing(1.75),
-                      gap: spacing(1),
-                      borderColor: isCopied ? colors.primary : colors.border,
-                      borderWidth: 1,
-                      overflow: 'hidden',
-                    }}
-                  >
-                    {/* Header Ticket : ID + Bouton Copier en ligne 1, Date en ligne 2 */}
-                    <View style={{ gap: 4 }}>
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: spacing(1),
-                        }}
-                      >
-                        <View
-                          style={{
-                            paddingHorizontal: spacing(1),
-                            paddingVertical: 2,
-                            borderRadius: radii.sm,
-                            backgroundColor: colors.surface2,
-                            alignSelf: 'flex-start',
-                          }}
-                        >
-                          <Text style={{ color: colors.primary, fontFamily: fonts.bold, fontSize: fontSize.sm }}>
-                            {ticket.id}
-                          </Text>
-                        </View>
-
-                        <KPressable
-                          onPress={() => handleCopyId(ticket.id)}
-                          hitSlop={8}
-                          style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            gap: 4,
-                            paddingHorizontal: spacing(1),
-                            paddingVertical: 3,
-                            borderRadius: radii.sm,
-                            backgroundColor: colors.surface2,
-                            flexShrink: 0,
-                          }}
-                        >
-                          <Icon name={isCopied ? 'check' : 'copy'} size={14} color={isCopied ? colors.success : colors.primary} />
-                          <Text
-                            style={{
-                              color: isCopied ? colors.success : colors.primary,
-                              fontSize: fontSize.xxs,
-                              fontFamily: fonts.semibold,
-                            }}
-                          >
-                            {isCopied ? t('supportHistoryCopied') : t('aiSupportCopy')}
-                          </Text>
-                        </KPressable>
-                      </View>
-
-                      <Text style={{ color: colors.textSecondary, fontSize: fontSize.xxs, fontFamily: fonts.regular }}>
-                        {formatTicketDate(ticket.createdAt)}
-                      </Text>
-                    </View>
-
-                    {/* Ligne Problème */}
-                    <View style={{ gap: 2 }}>
-                      <Text style={{ color: colors.textSecondary, fontSize: fontSize.xs, fontFamily: fonts.medium }}>
-                        {t('supportHistoryProblem')}
-                      </Text>
-                      <Text style={{ color: colors.text, fontSize: fontSize.md, fontFamily: fonts.semibold }} numberOfLines={isExpanded ? undefined : 2}>
-                        {ticket.problem}
-                      </Text>
-                    </View>
-
-                    {/* Ligne Réseau */}
-                    {ticket.network ? (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing(1) }}>
-                        <Text style={{ color: colors.textSecondary, fontSize: fontSize.xs, fontFamily: fonts.medium }}>
-                          {t('supportHistoryNetwork')}
-                        </Text>
-                        <View
-                          style={{
-                            paddingHorizontal: spacing(0.75),
-                            paddingVertical: 1,
-                            borderRadius: radii.sm,
-                            backgroundColor: colors.surface2,
-                          }}
-                        >
-                          <Text style={{ color: colors.text, fontSize: fontSize.xs, fontFamily: fonts.medium }}>
-                            {ticket.network}
-                          </Text>
-                        </View>
-                      </View>
-                    ) : null}
-
-                    {/* Ligne Erreur détectée */}
-                    {ticket.detectedError && !/^(?:Non déterminée|Inconnue|N\/A|\.\.\.)$/i.test(ticket.detectedError) ? (
-                      <View style={{ gap: 2 }}>
-                        <Text style={{ color: colors.danger, fontSize: fontSize.xs, fontFamily: fonts.medium }}>
-                          {t('supportHistoryDetectedError')}
-                        </Text>
-                        <Text style={{ color: colors.danger, fontSize: fontSize.sm, fontFamily: fonts.medium }} numberOfLines={isExpanded ? undefined : 2}>
-                          {ticket.detectedError}
-                        </Text>
-                      </View>
-                    ) : null}
-
-                    {/* Logs ou contenu détaillé si déplié */}
-                    {isExpanded && ticket.content ? (
-                      <View
-                        style={{
-                          marginTop: spacing(0.5),
-                          padding: spacing(1.25),
-                          backgroundColor: colors.surface2,
-                          borderRadius: radii.sm,
-                        }}
-                      >
-                        <Text
-                          style={{
-                            color: colors.textSecondary,
-                            fontSize: fontSize.xxs,
-                            fontFamily: fonts.regular,
-                            lineHeight: 16,
-                          }}
-                        >
-                          {ticket.content}
-                        </Text>
-                      </View>
-                    ) : null}
-
-                    {/* Bouton pour plier/déplier les détails */}
-                    <KPressable
-                      onPress={() => setExpandedTicketId(isExpanded ? null : ticket.id)}
-                      style={{
-                        alignSelf: 'flex-start',
-                        marginTop: spacing(0.25),
-                        paddingVertical: 2,
-                      }}
-                    >
-                      <Text style={{ color: colors.primary, fontSize: fontSize.xs, fontFamily: fonts.medium }}>
-                        {isExpanded ? t('supportHistoryHideDetails') : t('supportHistoryDetails')}
-                      </Text>
-                    </KPressable>
-                  </Card>
-                );
-              })}
-
-              {/* Bouton Effacer l'historique */}
-              <KPressable
-                onPress={handleClearHistory}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: spacing(0.75),
-                  paddingVertical: spacing(1.5),
-                }}
-              >
-                <Icon name="broom" size={16} color={colors.textSecondary} />
-                <Text style={{ color: colors.textSecondary, fontSize: fontSize.sm, fontFamily: fonts.medium }}>
-                  {t('supportHistoryClear')}
-                </Text>
-              </KPressable>
+        {/* Tickets envoyés, ou état vide. */}
+        {tickets.length === 0 ? (
+          <View style={{ alignItems: 'center', gap: 10, paddingVertical: 28, paddingHorizontal: 20 }}>
+            <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="support" size={28} color={colors.text} />
             </View>
-          )}
+            <Text style={{ fontSize: 18, fontFamily: fonts.bold, color: colors.text }}>{t('tkEmptyTitle')}</Text>
+            <Text style={{ fontSize: 14.5, lineHeight: 20, color: colors.textSecondary, textAlign: 'center' }}>{t('tkEmptyBody')}</Text>
+          </View>
+        ) : (
+          <View style={{ gap: 10 }}>
+            <Text style={{ fontSize: 15, fontFamily: fonts.bold, color: colors.textSecondary, paddingHorizontal: 4 }}>{t('tkSentList')}</Text>
+            <View style={[card, { paddingVertical: 4 }]}>
+              {tickets.map((tk, i) => (
+                <KPressable key={tk.id} onPress={() => setOpen(tk)} noScale accessibilityRole="button" accessibilityLabel={tk.problem} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 72, paddingHorizontal: 16, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
+                  <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                    <Text numberOfLines={1} style={{ fontSize: 16, fontFamily: fonts.semibold, color: colors.text }}>{tk.problem}</Text>
+                    <Text numberOfLines={1} style={{ fontSize: 13, color: colors.textSecondary }}>{`${tk.id} · ${fmtDate(tk.createdAt)}`}</Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 28, paddingHorizontal: 10, borderRadius: 14, backgroundColor: colors.surface2 }}>
+                    <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.text }} />
+                    <Text style={{ fontSize: 12.5, fontFamily: fonts.semibold, color: colors.text }}>{t('tkSent')}</Text>
+                  </View>
+                </KPressable>
+              ))}
+            </View>
+          </View>
+        )}
+
+        {/* Outils. */}
+        <View style={[card, { paddingVertical: 4 }]}>
+          <Row icon="share" title={t('diagnosticExportButton')} sub={t('tkDiagSub')} onPress={() => void exportDiag()} right={exporting ? <ActivityIndicator color={colors.text} /> : undefined} />
+          <View style={{ height: 1, backgroundColor: colors.border, marginLeft: 74 }} />
+          <Row icon="faq" title={t('faq')} sub={t('tkFaqSub')} onPress={() => router.push('/faq')} />
+        </View>
       </Screen>
+
+      {/* Nouveau ticket. */}
+      <Sheet visible={compose} onClose={() => setCompose(false)}>
+        <View style={{ paddingHorizontal: 20, gap: 12 }}>
+          <Text style={{ fontSize: 22, fontFamily: fonts.bold, color: colors.text }}>{t('tkNew')}</Text>
+          <Text style={{ fontSize: 14.5, lineHeight: 20, color: colors.textSecondary }}>{t('tkNewSub')}</Text>
+          <TextInput
+            value={text}
+            onChangeText={setText}
+            multiline
+            autoFocus
+            placeholder={t('tkPlaceholder')}
+            placeholderTextColor={colors.textTertiary}
+            style={[{ minHeight: 120, maxHeight: 220, borderRadius: 20, backgroundColor: colors.surface2, padding: 16, fontSize: 16, lineHeight: 22, color: colors.text, textAlignVertical: 'top' }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null]}
+          />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Icon name="security" size={15} color={colors.textSecondary} />
+            <Text style={{ flex: 1, fontSize: 12.5, lineHeight: 17, color: colors.textSecondary }}>{t('tkPrivacy')}</Text>
+          </View>
+          <Button label={t('tkSend')} icon="telegramLogo" onPress={() => void send()} loading={sending} disabled={text.trim().length < 4 || sending} />
+        </View>
+      </Sheet>
+
+      {/* Détail et suivi d'un ticket. */}
+      <Sheet visible={!!open} onClose={() => setOpen(null)}>
+        {open ? (
+          <View style={{ paddingHorizontal: 20, gap: 14 }}>
+            <Text style={{ fontSize: 21, fontFamily: fonts.bold, color: colors.text }} numberOfLines={3}>{open.problem}</Text>
+            <KPressable onPress={() => { void Clipboard.setStringAsync(open.id); toast.success(t('supportHistoryCopied'), open.id); }} haptic="light" style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, height: 34, paddingHorizontal: 12, borderRadius: 17, backgroundColor: colors.surface2 }}>
+              <Text style={{ fontSize: 13.5, fontFamily: fonts.semibold, color: colors.text }}>{open.id}</Text>
+              <Icon name="copy" size={14} color={colors.textSecondary} />
+            </KPressable>
+            {/* Suivi : ce que l'app sait ; la réponse arrive dans Telegram. */}
+            <View style={{ borderRadius: 20, backgroundColor: colors.surface2, padding: 16 }}>
+              {[
+                { label: t('tkStepCreated'), sub: fmtDate(open.createdAt), done: true },
+                { label: t('tkStepSent'), sub: '@kalyxntw', done: true },
+                { label: t('tkStepReply'), sub: t('tkStepReplySub'), done: false },
+              ].map((s, i, arr) => (
+                <View key={s.label} style={{ flexDirection: 'row', gap: 12 }}>
+                  <View style={{ alignItems: 'center', width: 18 }}>
+                    <View style={{ width: 14, height: 14, borderRadius: 7, marginTop: 3, backgroundColor: s.done ? colors.text : 'transparent', borderWidth: s.done ? 0 : 1.5, borderColor: colors.textTertiary }} />
+                    {i < arr.length - 1 ? <View style={{ width: 2, flex: 1, minHeight: 22, backgroundColor: s.done ? colors.text : colors.border }} /> : null}
+                  </View>
+                  <View style={{ flex: 1, paddingBottom: i < arr.length - 1 ? 14 : 0 }}>
+                    <Text style={{ fontSize: 15, fontFamily: fonts.semibold, color: s.done ? colors.text : colors.textSecondary }}>{s.label}</Text>
+                    <Text style={{ fontSize: 13, color: colors.textSecondary }}>{s.sub}</Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+            {open.detectedError && !/^(?:Non déterminée|Inconnue|N\/A|\.\.\.)$/i.test(open.detectedError) ? (
+              <Text style={{ fontSize: 13.5, lineHeight: 19, color: colors.danger }}>{open.detectedError}</Text>
+            ) : null}
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Button label={t('tkResend')} variant="secondary" icon="refresh" style={{ flex: 1 }} onPress={() => void resend(open)} />
+              <Button label={t('tkOpenChat')} icon="telegramLogo" style={{ flex: 1 }} onPress={() => Linking.openURL('https://t.me/kalyxntw').catch(() => {})} />
+            </View>
+          </View>
+        ) : null}
+      </Sheet>
     </>
   );
 }

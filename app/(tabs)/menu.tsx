@@ -1,5 +1,7 @@
 import { Pressable as KPressable, Screen, SegmentedControl } from '../../ui/kit';
 import { TabHeader } from '../../ui/TabHeader';
+import { toast } from '../../lib/toast';
+import { otaAvailable, checkAndApplyOta } from '../../lib/otaUpdate';
 import { ConfirmUnlock } from '../../ui/ConfirmUnlock';
 import { useState } from 'react';
 import { View, Text, Alert, Platform } from 'react-native';
@@ -137,6 +139,14 @@ export default function Menu() {
         <Row divider title={t('supportHistoryTitle')} subtitle={t('supportDiagnosticSubtitle')} onPress={() => router.push('/support-history')} />
         <Row divider title={t('legalTitle')} onPress={() => router.push('/about')} />
         <Row divider title="Version" value={`v${Constants.expoConfig?.version ?? '0.0.1'}`} />
+        {otaAvailable() ? (
+          <Row divider title={t('otaCheck')} onPress={async () => {
+            const r = await checkAndApplyOta();
+            if (r === 'none') toast.success(t('otaNone'));
+            else if (r === 'applied') toast.success(t('otaFound'));
+            else toast.error(t('otaError'));
+          }} />
+        ) : null}
       </Group>
 
       <Group>

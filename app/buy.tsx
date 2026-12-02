@@ -363,9 +363,9 @@ function BuyScreenInner() {
     }
 
     if (step === 'amount') {
-      const big = amountText.length > 6 ? 60 : 76;
+      const big = amountText.length > 6 ? 52 : 64;
       return (
-        <View style={{ flex: 1, gap: space[4] }}>
+        <View style={{ flex: 1, gap: space[3] }}>
           {/* Le moyen de paiement (comme Coinbase « Debit Card »), avec les montants rapides. */}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 14, borderRadius: 28, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
             <KPressable noScale onPress={() => setMethodOpen(true)} accessibilityRole="button" accessibilityLabel={t('buyWith')} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -383,10 +383,10 @@ function BuyScreenInner() {
           </View>
 
           {/* Le montant et sa devise (EUR ⇄ USD), puis l'équivalent en crypto. */}
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: space[2], minHeight: 170 }}>
-            <KPressable noScale onPress={() => { setFiatCode((f) => (f === 'eur' ? 'usd' : 'eur')); }} accessibilityRole="button" accessibilityLabel={fiatCode.toUpperCase()} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: space[2], minHeight: 96 }}>
+            <KPressable noScale onPress={() => { setFiatCode((f) => (f === 'eur' ? 'usd' : 'eur')); }} accessibilityRole="button" accessibilityLabel={fiatCode.toUpperCase()} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10, maxWidth: '100%' }}>
               <AmountText label={amountText || '0'} empty={!amountText} size={big} />
-              <Text style={{ fontFamily: fontFamily.bold, fontSize: big, letterSpacing: -2, color: colors.textSecondary }}>{fiatCode.toUpperCase()}</Text>
+              <Text numberOfLines={1} style={{ fontFamily: fontFamily.bold, fontSize: Math.round(big * 0.62), lineHeight: Math.round(big * 0.78), letterSpacing: -1, color: colors.textSecondary }}>{fiatCode.toUpperCase()}</Text>
               <Icon name="caretDown" size={22} color={colors.textSecondary} />
             </KPressable>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -398,7 +398,7 @@ function BuyScreenInner() {
 
           {/* La crypto reçue (et son réseau) ; un appui ouvre le choix. */}
           <KPressable noScale onPress={() => setPickOpen(true)} accessibilityRole="button" accessibilityLabel={t('buyPickToken')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 28, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
-            <AssetIcon asset={asset} size={52} />
+            <AssetIcon asset={asset} size={44} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                 <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{asset.symbol}</Text>
@@ -546,11 +546,18 @@ function BuyScreenInner() {
         </View>
       </View>
 
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, padding: SCREEN_MARGIN, paddingTop: space[3], paddingBottom: insets.bottom + space[4] }}>
-        <Animated.View key={step} entering={FadeInDown.duration(240)} style={{ flexGrow: 1 }}>
+      {/* Saisie du montant : tout tient à l'écran, sans défilement (comme Coinbase). */}
+      {step === 'amount' ? (
+        <Animated.View key={step} entering={FadeInDown.duration(240)} style={{ flex: 1, padding: SCREEN_MARGIN, paddingTop: space[2], paddingBottom: insets.bottom + space[3] }}>
           {body}
         </Animated.View>
-      </ScrollView>
+      ) : (
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, padding: SCREEN_MARGIN, paddingTop: space[3], paddingBottom: insets.bottom + space[4] }}>
+          <Animated.View key={step} entering={FadeInDown.duration(240)} style={{ flexGrow: 1 }}>
+            {body}
+          </Animated.View>
+        </ScrollView>
+      )}
 
       {/* La crypto et son réseau (comme Coinbase) : recherche, filtre réseau, prix et variation. */}
       <Sheet visible={pickOpen} onClose={() => setPickOpen(false)}>
@@ -746,7 +753,7 @@ function AmountText({ label, empty, size = 44 }: { label: string; empty: boolean
   }, [label, reduce, k]);
   const st = useAnimatedStyle(() => ({ transform: [{ scale: k.value }] }));
   return (
-    <Animated.Text numberOfLines={1} adjustsFontSizeToFit style={[{ fontFamily: fontFamily.bold, fontSize: size, letterSpacing: -2, color: empty ? colors.textTertiary : colors.text, fontVariant: ['tabular-nums'] }, st]} accessibilityRole="text">
+    <Animated.Text numberOfLines={1} adjustsFontSizeToFit style={[{ fontFamily: fontFamily.bold, fontSize: size, lineHeight: Math.round(size * 1.18), letterSpacing: -2, color: empty ? colors.textTertiary : colors.text, fontVariant: ['tabular-nums'] }, st]} accessibilityRole="text">
       {label}
     </Animated.Text>
   );

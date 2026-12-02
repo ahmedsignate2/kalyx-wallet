@@ -290,7 +290,21 @@ const config: ExpoConfig = {
  * Variante de TEST (refonte visuelle) : `APP_VARIANT=test` installe une app à
  * côté de la vraie (autre nom, autre identifiant). Le wallet réel n'est pas touché.
  */
+/*
+ * MISE À JOUR À DISTANCE (OTA) : UNIQUEMENT pour la variante de test (décision du
+ * 02/12/2026). La vraie app reste sans OTA : seul le code de l'APK installé s'exécute
+ * (docs/05-SECURITE.md). Canal `test` côté EAS (eas.json, profil `test`).
+ */
+config.updates = { enabled: false };
+
 if (process.env.APP_VARIANT === 'test') {
+  config.updates = {
+    enabled: true,
+    url: 'https://u.expo.dev/47cb06bd-ee7d-442d-b000-05abb945b599',
+    checkAutomatically: 'ON_LOAD',
+    fallbackToCacheTimeout: 0,
+  };
+  config.runtimeVersion = { policy: 'appVersion' };
   config.name = 'Kalyx Test';
   if (config.android) config.android.package = 'com.kalyx.wallet.test';
   if (config.ios?.bundleIdentifier) config.ios.bundleIdentifier = `${config.ios.bundleIdentifier}.test`;
