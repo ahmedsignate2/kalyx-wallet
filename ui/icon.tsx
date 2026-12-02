@@ -56,7 +56,7 @@ import { TrashIcon } from 'phosphor-react-native/src/icons/Trash';
 import { LinkIcon } from 'phosphor-react-native/src/icons/Link';
 import { CpuIcon } from 'phosphor-react-native/src/icons/Cpu';
 import { DownloadSimpleIcon } from 'phosphor-react-native/src/icons/DownloadSimple';
-import { SparkleIcon } from 'phosphor-react-native/src/icons/Sparkle';
+import { ChatCircleTextIcon } from 'phosphor-react-native/src/icons/ChatCircleText';
 import { EyeIcon } from 'phosphor-react-native/src/icons/Eye';
 import { EyeSlashIcon } from 'phosphor-react-native/src/icons/EyeSlash';
 import { CaretRightIcon } from 'phosphor-react-native/src/icons/CaretRight';
@@ -167,7 +167,7 @@ const MAP: Record<IconName, { icon: PhosphorIcon; weight?: IconWeight }> = {
   ledger: { icon: CpuIcon },
   trezor: { icon: CpuIcon },
   import: { icon: DownloadSimpleIcon },
-  create: { icon: SparkleIcon },
+  create: { icon: PlusCircleIcon },
   eye: { icon: EyeIcon },
   eyeOff: { icon: EyeSlashIcon },
   chevron: { icon: CaretRightIcon },
@@ -197,7 +197,8 @@ const MAP: Record<IconName, { icon: PhosphorIcon; weight?: IconWeight }> = {
   card: { icon: CreditCardIcon },
   flash: { icon: FlashlightIcon, weight: 'fill' },
   flashOff: { icon: FlashlightIcon },
-  sparkles: { icon: SparkleIcon },
+  // Pas d'étincelles « IA » : l'assistant est une conversation.
+  sparkles: { icon: ChatCircleTextIcon },
   sign: { icon: PenNibIcon },
   back: { icon: ArrowLeftIcon },
   caretDown: { icon: CaretDownIcon },

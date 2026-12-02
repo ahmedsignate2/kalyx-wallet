@@ -18,7 +18,7 @@ describe('Notifications de suivi : langue de l’utilisateur', () => {
     mockState = { status: 'failed' };
     await watchConfirmation('base', '0x1', '1 ETH');
     expect(mockNotify.mock.calls.at(-1)?.[1]).toBe('거래 실패');
-    expect(mockNotify.mock.calls.at(-1)?.[2]).toMatch(/^1 ETH — /);
+    expect(mockNotify.mock.calls.at(-1)?.[2]).toMatch(/^1 ETH, /);
     mockLang = 'fr';
     mockState = { status: 'expired' };
     await watchConfirmation('base', '0x1', '1 ETH');

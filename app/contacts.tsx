@@ -218,7 +218,6 @@ export default function Contacts() {
             <EmptyState
               icon="contacts"
               title={t('noContactsYet')}
-              body={t('localAddressBook')}
               actionLabel={t('contactNew')}
               onAction={() => setForm({ name: '', address: '' })}
             />
