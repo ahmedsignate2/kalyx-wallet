@@ -22,7 +22,7 @@ import { space, SCREEN_MARGIN, fontFamily } from '../ui/tokens';
 import { ConfirmUnlock } from '../ui/ConfirmUnlock';
 import { usePay, payAmountText, buildCollectUrl, type PayOption } from '../lib/walletconnectPay';
 import { getPayInfo, savePayInfo, forgetPayInfo } from '../lib/payerProfile';
-import { prefillFields, prefillFor, prefillComplete, validField, type PrefillField } from '../src/domain/pay/payPrefill';
+import { prefillFields, prefillFor, prefillComplete, validField, formatDobInput, dobOrderFix, type PrefillField } from '../src/domain/pay/payPrefill';
 import { useT, useSettings, fiatSymbol } from '../lib/settingsStore';
 import { fill } from '../lib/i18n';
 import { toast } from '../lib/toast';
@@ -326,13 +326,19 @@ function PayScreenInner() {
     const labelOf = (f: PrefillField) =>
       f.key === 'fullName' ? t('payFieldFullName') : f.key === 'dob' ? t('payFieldDob') : f.key === 'pobAddress' ? t('payFieldPob') : f.title ?? f.key;
     const valid = infoFields.every((f) => validField(f, infoForm[f.key]));
+    // Date : rien tant que la saisie n'est pas complète ; si l'ordre est faux, on donne le bon.
+    const dobError = (f: PrefillField, v: string | undefined) => {
+      if (!v || validField(f, v)) return null;
+      if (f.kind === 'date' && v.replace(/\D/g, '').length < 8) return null;
+      const fix = f.kind === 'date' ? dobOrderFix(v) : null;
+      return fix ? fill(t('payDobOrder'), { fmt: t('payFieldDobHint'), date: fix }) : f.kind === 'date' ? fill(t('payDobFormat'), { fmt: t('payFieldDobHint') }) : t('payInfoInvalid');
+    };
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
         <Stack.Screen options={{ headerShown: false }} />
         <View style={{ height: 8 }} />
         <PayHeader title={t('payInfoTitle')} onBack={close} />
         <ScrollView contentContainerStyle={{ paddingHorizontal: SCREEN_MARGIN, gap: space[3], paddingBottom: insets.bottom + space[6] }} keyboardShouldPersistTaps="handled">
-          <Text variant="title2">{t('payInfoTitle')}</Text>
           <Text variant="caption" tone="secondary">{t('payInfoBody')}</Text>
           <Card style={{ gap: space[3] }}>
             {infoFields.map((f) => (
@@ -340,12 +346,13 @@ function PayScreenInner() {
                 key={f.key}
                 label={labelOf(f) + (f.required ? '' : ` (${t('optionalWord')})`)}
                 value={infoForm[f.key] ?? ''}
-                onChangeText={(v) => setInfoForm((cur) => (cur ? { ...cur, [f.key]: v } : cur))}
+                onChangeText={(v) => setInfoForm((cur) => (cur ? { ...cur, [f.key]: f.kind === 'date' ? formatDobInput(v) : v } : cur))}
+                maxLength={f.kind === 'date' ? 10 : undefined}
                 placeholder={f.kind === 'date' ? t('payFieldDobHint') : undefined}
-                keyboardType={f.kind === 'date' ? 'numbers-and-punctuation' : 'default'}
+                keyboardType={f.kind === 'date' ? 'number-pad' : 'default'}
                 autoCapitalize={f.kind === 'date' ? 'none' : 'words'}
                 autoCorrect={false}
-                error={infoForm[f.key] && !validField(f, infoForm[f.key]) ? t('payInfoInvalid') : null}
+                error={dobError(f, infoForm[f.key])}
               />
             ))}
             <Checkbox checked={rememberInfo} onChange={setRememberInfo} label={<Text variant="body">{t('payInfoRemember')}</Text>} />

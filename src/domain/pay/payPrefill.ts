@@ -54,6 +54,27 @@ export function isValidDob(v: string, now = new Date()): boolean {
   return y >= 1900 && dt.getTime() < now.getTime();
 }
 
+/** Saisie de date : chiffres seulement, tirets posés tout seuls (AAAA-MM-JJ). */
+export function formatDobInput(raw: string): string {
+  const d = raw.replace(/\D/g, '').slice(0, 8);
+  if (d.length <= 4) return d;
+  if (d.length <= 6) return `${d.slice(0, 4)}-${d.slice(4)}`;
+  return `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`;
+}
+
+/** Date tapée dans le mauvais ordre (JJ-MM-AAAA, MM-JJ-AAAA, AAAA-JJ-MM) :
+ * la date au bon format qu'elle donnerait, sinon null. */
+export function dobOrderFix(v: string, now = new Date()): string | null {
+  const d = v.replace(/\D/g, '');
+  if (d.length !== 8 || isValidDob(`${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`, now)) return null;
+  const tries = [
+    `${d.slice(4)}-${d.slice(2, 4)}-${d.slice(0, 2)}`, // JJ MM AAAA
+    `${d.slice(4)}-${d.slice(0, 2)}-${d.slice(2, 4)}`, // MM JJ AAAA
+    `${d.slice(0, 4)}-${d.slice(6)}-${d.slice(4, 6)}`, // AAAA JJ MM
+  ];
+  return tries.find((x) => isValidDob(x, now)) ?? null;
+}
+
 /** Valeur acceptable pour ce champ. */
 export function validField(f: PrefillField, v: string | undefined): boolean {
   const s = (v ?? '').trim();

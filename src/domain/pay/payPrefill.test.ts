@@ -42,3 +42,22 @@ describe('informations du payeur (WalletConnect Pay)', () => {
     expect(isValidEmail('ada@example')).toBe(false);
   });
 });
+
+describe('saisie de la date de naissance', () => {
+  const { formatDobInput, dobOrderFix } = require('./payPrefill');
+  const now = new Date('2026-12-02T00:00:00Z');
+  it('pose les tirets tout seuls', () => {
+    expect(formatDobInput('2007')).toBe('2007');
+    expect(formatDobInput('200707')).toBe('2007-07');
+    expect(formatDobInput('20070716')).toBe('2007-07-16');
+    expect(formatDobInput('2007-07-1699')).toBe('2007-07-16');
+    expect(formatDobInput('2007-')).toBe('2007');
+  });
+  it("donne le bon ordre quand la date est à l'envers", () => {
+    expect(dobOrderFix('1607-20-07', now)).toBe('2007-07-16');
+    expect(dobOrderFix('0716-20-07', now)).toBe('2007-07-16');
+    expect(dobOrderFix('2007-16-07', now)).toBe('2007-07-16');
+    expect(dobOrderFix('2007-07-16', now)).toBeNull();
+    expect(dobOrderFix('9999-99-99', now)).toBeNull();
+  });
+});

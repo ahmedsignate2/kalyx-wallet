@@ -5,7 +5,7 @@
  * la seed phrase et l'aide tiennent dans une feuille ; la roue ouvre les
  * réglages complets. Mise en page de la maquette de navigation (variante A).
  */
-import { View } from 'react-native';
+import { View, ScrollView } from 'react-native';
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { useT } from '../lib/settingsStore';
@@ -74,11 +74,13 @@ export function ProfileDrawer({ visible, onClose }: { visible: boolean; onClose:
         <KPressable noScale onPress={onClose} accessibilityLabel={t('close')} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 20 }}>
           <View />
         </KPressable>
-        <View style={{ flex: 1, backgroundColor: colors.surface1, borderRadius: 18, borderWidth: 1, borderColor: colors.border, padding: 16, gap: 14 }}>
+        <View style={{ flex: 1, backgroundColor: colors.surface1, borderRadius: 18, borderWidth: 1, borderColor: colors.border, padding: 16, gap: 14, overflow: 'hidden' }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Round icon="gear" label={t('settings')} onPress={go('/menu')} />
             <Round icon="close" label={t('close')} onPress={onClose} />
           </View>
+          {/* Le contenu défile quand il dépasse (petit écran, grande police) ; le bouton reste en bas. */}
+          <ScrollView style={{ flex: 1, marginHorizontal: -16 }} contentContainerStyle={{ gap: 14, paddingHorizontal: 16, paddingBottom: 4 }} showsVerticalScrollIndicator={false}>
           <View style={{ alignItems: 'center', gap: 6 }}>
             <WalletAvatar size={84} />
             <Text style={{ fontSize: 22, lineHeight: 28, fontFamily: fontFamily.bold, color: colors.text, marginTop: 4 }} numberOfLines={1}>{active ? nameOf(active.id) : 'Kalyx'}</Text>
@@ -117,7 +119,7 @@ export function ProfileDrawer({ visible, onClose }: { visible: boolean; onClose:
             <Row icon="lock" label={t('recoveryPhrase')} onPress={go('/reveal-phrase')} />
             <Row icon="support" label={t('menuSecHelp')} onPress={go('/faq')} />
           </View>
-          <View style={{ flex: 1 }} />
+          </ScrollView>
           <KPressable onPress={go('/wallets')} haptic="light" accessibilityRole="button" accessibilityLabel={t('drawerAddWallet')} style={{ height: 54, borderRadius: 27, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ fontSize: 16, fontFamily: fontFamily.bold, color: colors.onPrimary }}>{t('drawerAddWallet')}</Text>
           </KPressable>
