@@ -23,17 +23,17 @@
  * prévoit explicitement pour AmountKeypad et HoldButton.
  */
 import React, { useCallback, useEffect, useRef } from 'react';
-import { Animated, Pressable, Text, View } from 'react-native';
+import { Animated, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import Reanimated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { haptic } from '../lib/haptics';
 import { fonts, spacing, useTheme } from './theme';
 import { Icon } from './icon';
 import { useT } from '../lib/settingsStore';
-import { radius, springs, durations } from './tokens';
+import { springs, durations } from './tokens';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 /** Taille d'une touche et espacement : le pavé fait 4 rangées = 4×KEY + 3×GAP = 324 px. */
-export const PIN_KEY = 70;
+export const PIN_KEY = 82;
 export const PIN_GAP = spacing(1.5);
 const KEY = PIN_KEY;
 
@@ -83,6 +83,9 @@ export function PinPad({
 }) {
   const { colors } = useTheme();
   const t = useT();
+  const { width: winW } = useWindowDimensions();
+  // Touches LARGES sur toute la largeur (comme iOS / Coinbase), pas de petits disques.
+  const keyW = Math.max(keySize, Math.min(132, Math.floor((Math.min(winW, 480) - 32 - PIN_GAP * 2) / 3)));
   const shake = useRef(new Animated.Value(0)).current;
   const cap = expectedLength ? Math.min(expectedLength, maxLength) : maxLength;
 
@@ -138,19 +141,19 @@ export function PinPad({
       )}
 
       {/* Pavé numérique (3 colonnes ; effacement aligné sous le 0) */}
-      <View style={{ width: keySize * 3 + PIN_GAP * 2, flexDirection: 'row', flexWrap: 'wrap', gap: PIN_GAP, justifyContent: 'center' }}>
+      <View style={{ width: keyW * 3 + PIN_GAP * 2, flexDirection: 'row', flexWrap: 'wrap', gap: PIN_GAP, justifyContent: 'center' }}>
         {KEYS.map((k) => (
-          <Key key={k} label={k} onPress={() => press(k)} disabled={disabled} size={keySize} />
+          <Key key={k} label={k} onPress={() => press(k)} disabled={disabled} size={keySize} width={keyW} />
         ))}
-        <View style={{ width: keySize, height: keySize, alignItems: 'center', justifyContent: 'center' }}>{bottomLeft}</View>
-        <Key label="0" onPress={() => press('0')} disabled={disabled} size={keySize} />
+        <View style={{ width: keyW, height: keySize, alignItems: 'center', justifyContent: 'center' }}>{bottomLeft}</View>
+        <Key label="0" onPress={() => press('0')} disabled={disabled} size={keySize} width={keyW} />
         <Pressable
           onPress={back}
           disabled={disabled || !value.length}
           hitSlop={6}
           accessibilityRole="button"
           accessibilityLabel={t('keypadErase')}
-          style={({ pressed }) => ({ width: keySize, height: keySize, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : value.length ? 1 : 0.3 })}
+          style={({ pressed }) => ({ width: keyW, height: keySize, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : value.length ? 1 : 0.3 })}
         >
           <Icon name="backspace" size={30} color={colors.text} />
         </Pressable>
@@ -182,7 +185,7 @@ export function PinDots({ length, count, error }: { length: number; count?: numb
 }
 
 /** Touche du pavé : surface pleine, enfoncement au ressort. */
-function Key({ label, onPress, disabled, size = KEY }: { label: string; onPress: () => void; disabled?: boolean; size?: number }) {
+function Key({ label, onPress, disabled, size = KEY, width }: { label: string; onPress: () => void; disabled?: boolean; size?: number; width?: number }) {
   const { colors } = useTheme();
   const reduced = useReducedMotion();
   const pressed = useSharedValue(0);
@@ -204,9 +207,9 @@ function Key({ label, onPress, disabled, size = KEY }: { label: string; onPress:
       <Reanimated.View
         style={[
           {
-            width: size,
+            width: width ?? size,
             height: size,
-            borderRadius: radius.round,
+            borderRadius: Math.round(size * 0.32),
             alignItems: 'center',
             justifyContent: 'center',
           },
@@ -215,7 +218,7 @@ function Key({ label, onPress, disabled, size = KEY }: { label: string; onPress:
       >
         {/* Touche de taille FIXE : sans plafond, le Dynamic Type maximal faisait
             déborder le chiffre du disque. 1,2 garde un gain lisible. */}
-        <Text maxFontSizeMultiplier={1.2} style={{ color: colors.text, fontSize: Math.round(size * 0.42), fontFamily: fonts.medium }}>{label}</Text>
+        <Text maxFontSizeMultiplier={1.2} style={{ color: colors.text, fontSize: Math.round(size * 0.44), fontFamily: fonts.medium }}>{label}</Text>
       </Reanimated.View>
     </Pressable>
   );

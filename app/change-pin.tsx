@@ -153,11 +153,11 @@ export default function ChangePin() {
     <Screen scene="top" layout="form">
       <ScreenHeader fallback="/menu" right={<FlowDots step={step === 'old' ? 1 : step === 'new' ? 2 : 3} />} />
       {/* Héros Nova : le disque dans son orbite est l'anneau de saisie. Le titre remonte à chaque étape. */}
-      <NovaHero key={step} title={title} subtitle={hint}>
-        <View style={{ height: 84, justifyContent: 'center' }}>
-          <PinDots length={pin.length} count={ringOf === PIN_MAX ? undefined : ringOf} error={!!error || tooSimple} />
-        </View>
-      </NovaHero>
+      <NovaHero key={step} title={title} subtitle={hint} />
+      {/* Points de saisie sous le titre, au centre de l'espace libre (comme le déverrouillage). */}
+      <View style={{ height: 64, justifyContent: 'center' }}>
+        <PinDots length={pin.length} count={ringOf === PIN_MAX ? undefined : ringOf} error={!!error || tooSimple} />
+      </View>
 
       {/* Hauteur réservée : le message d'erreur ne décale pas le pavé en apparaissant. */}
       <Text numberOfLines={2} style={{ minHeight: 20, color: colors.danger, textAlign: 'center', fontFamily: fonts.medium }}>{error ?? (tooSimple ? t('newPinWeak') : '')}</Text>

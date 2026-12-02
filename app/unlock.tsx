@@ -253,7 +253,7 @@ export default function Unlock() {
       */}
       <View style={{ flex: 1, paddingTop: insets.top + spacing(3), alignItems: 'center' }}>
         {/* En-tête compact, posé sur le ciel : titre, sous-titre, biométrie */}
-        <Rise style={{ alignItems: 'center', gap: spacing(1.25), paddingHorizontal: spacing(3), paddingTop: spacing(4) }}>
+        <Rise style={{ alignItems: 'center', gap: spacing(1.25), paddingHorizontal: spacing(3), paddingTop: spacing(8) }}>
           <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', marginBottom: spacing(1.5) }}>
             <KalyxLogo size={46} color={colors.text} />
           </View>

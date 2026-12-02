@@ -1,0 +1,20 @@
+# Mise à jour à distance (OTA) de la version de TEST uniquement (Kalyx Test,
+# canal `test`). La vraie app n'a pas d'OTA (app.config.ts).
+#
+# Déclenchement à la main : npx eas-cli workflow:run ota-test.yml
+
+name: OTA Kalyx Test
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  ota_test:
+    name: Mise à jour Kalyx Test
+    type: update
+    environment: preview
+    env:
+      APP_VARIANT: test
+    params:
+      channel: test
+      platform: android
