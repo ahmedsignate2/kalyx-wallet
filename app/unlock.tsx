@@ -9,7 +9,7 @@ import { Rise } from '../ui/nova';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useResetToHome } from '../lib/nav';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PinPad } from '../ui/PinPad';
+import { PinPad, PIN_KEY, PIN_GAP } from '../ui/PinPad';
 import { Icon } from '../ui/icon';
 import { fonts, spacing, useTheme } from '../ui/theme';
 import { useDriveFlow } from '../lib/googleDrive';
@@ -51,6 +51,9 @@ export default function Unlock() {
   const setPinLength = useSettings((s) => s.setPinLength);
 
   const [pin, setPin] = useState('');
+  /* Hauteur réelle de la feuille du clavier : les touches rétrécissent pour que
+   * tout tienne (petit écran, grande police), au lieu de sortir en bas. */
+  const [sheetH, setSheetH] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   /** Haut de la feuille du clavier (mesuré) : le ciel s'arrête dessous. */
@@ -238,6 +241,9 @@ export default function Unlock() {
     ? t('tooManyAttempts').replace('{n}', String(Math.ceil(lockedMs / 1000)))
     : error ?? t('enterCodeToContinue');
 
+  // Hors touches, la feuille contient : marges, ronds, bouton Déverrouiller, « Code oublié ».
+  const keySize = sheetH ? Math.max(52, Math.min(PIN_KEY, Math.floor((sheetH - insets.bottom - 210 - PIN_GAP * 3) / 4))) : PIN_KEY;
+
   return (
     <Animated.View style={{ flex: 1, backgroundColor: colors.bg, opacity: screenOp }}>
       {/* Plein écran : pas de barre d'en-tête vide. */}
@@ -253,7 +259,7 @@ export default function Unlock() {
       */}
       <View style={{ flex: 1, paddingTop: insets.top + spacing(3), alignItems: 'center' }}>
         {/* En-tête compact, posé sur le ciel : titre, sous-titre, biométrie */}
-        <Rise style={{ alignItems: 'center', gap: spacing(1.25), paddingHorizontal: spacing(3), paddingTop: spacing(8) }}>
+        <Rise style={{ alignItems: 'center', gap: spacing(1.25), paddingHorizontal: spacing(3), paddingTop: spacing(5) }}>
           <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', marginBottom: spacing(1.5) }}>
             <KalyxLogo size={46} color={colors.text} />
           </View>
@@ -279,6 +285,7 @@ export default function Unlock() {
         {/* LA FEUILLE : coins arrondis sur le ciel, le clavier du code en bas. */}
         <View
           style={{ flex: 1, alignSelf: 'stretch', paddingTop: spacing(2), paddingBottom: insets.bottom + spacing(2), backgroundColor: colors.bg }}
+          onLayout={(e) => setSheetH(e.nativeEvent.layout.height)}
         >
         {/* Espace flexible : pousse le clavier vers le bas sans l'étirer */}
         <View style={{ flex: 1, minHeight: spacing(1) }} />
@@ -292,6 +299,7 @@ export default function Unlock() {
             errorSignal={errSignal}
             expectedLength={known}
             onComplete={submit}
+            keySize={keySize}
           />
           {/* Bouton visible uniquement quand le PIN est complet (auto-validation
               en mode longueur connue ; ici c'est le filet de sécurité). */}
