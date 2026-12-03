@@ -13,8 +13,16 @@ jobs:
     name: Mise à jour Kalyx Test
     type: update
     environment: preview
+    # Les OTA ne lisent PAS le `env` des profils d'eas.json (réservé aux compilations) :
+    # mêmes valeurs publiques que le profil `preview`, sinon l'app tourne sans relais
+    # (pas d'Alchemy, pas de NFT EVM, prix en direct) et sans adresses de commission.
     env:
       APP_VARIANT: test
+      EXPO_PUBLIC_KALYX_RELAY_URL: https://kalyx-ton-proxy.ahamedsignate2.workers.dev
+      EXPO_PUBLIC_FEE_RECIPIENT_EVM: '0x7411b6a0b4df0f3a0bab9fe2c5d5cb47ddbdb69b'
+      EXPO_PUBLIC_FEE_RECIPIENT_SOLANA: 46L3QPmk7daHeDgegZCPCTkXegotaoRpwoVpDMnxhpVP
+      EXPO_PUBLIC_GOOGLE_CLIENT_ID: 800218617528-bhm4gfbcggo3bvisgnebf4djj7d8r9jg.apps.googleusercontent.com
+      EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: 800218617528-g10f1ko6ssrtb3e3kt6tgsfog90rjkog.apps.googleusercontent.com
     params:
       channel: test
       platform: android
