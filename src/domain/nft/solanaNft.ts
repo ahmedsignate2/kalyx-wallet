@@ -68,7 +68,8 @@ export function parseDasNfts(json: unknown): NftItem[] {
 }
 
 export async function getSolanaNfts(chain: ChainConfig, address: string): Promise<NftItem[]> {
-  const rpc = chain.rpcUrls.find((u) => u.includes('helius-rpc.com'));
+  // Helius en direct (clé locale) ou par le relais Kalyx (`…/rpc/helius`, clé côté serveur, DAS autorisé).
+  const rpc = chain.rpcUrls.find((u) => u.includes('helius-rpc.com')) ?? chain.rpcUrls.find((u) => /\/rpc\/helius$/.test(u));
   if (!rpc) throw new NftUnavailableError(chain.id);
   const res = await withTimeout(
     fetch(rpc, {
