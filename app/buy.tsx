@@ -26,7 +26,7 @@ import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withRep
 import Svg, { Circle, SvgXml } from 'react-native-svg';
 import * as Clipboard from 'expo-clipboard';
 import { Text, Button, Sheet, TokenIcon, AmountKeypad, Input, Pressable as KPressable } from '../ui/kit';
-import { createStripeSession, isStripeSessionId, stripeOrMoonpayTx, stripeSession, StripeRampError } from '../lib/stripeOnramp';
+import { createStripeSession, isStripeSessionId, stripeAvailableCodes, STRIPE_EU_CODES, stripeOrMoonpayTx, stripeSession, StripeRampError } from '../lib/stripeOnramp';
 import { useBuyHistory, type BuyRecord } from '../lib/buyHistory';
 import { useFallbackLogo, nativeCoinLogo } from '../ui/kit/useFallbackLogo';
 import { useTheme } from '../ui/theme';
@@ -65,16 +65,24 @@ import {
 type Step = 'amount' | 'review' | 'widget' | 'processing' | 'success' | 'details' | 'failed';
 
 /**
- * Ce que Stripe livre et que Kalyx sait recevoir : couples crypto / réseau
- * (Base retiré : refusé par Stripe en live, 2026-12). Le relais vérifie le réseau et
- * le format d'adresse ; la page Stripe verrouille la crypto et le réseau.
+ * Ce que Stripe livre et que Kalyx sait recevoir : couples crypto / réseau.
+ * Les cinq premiers sont vendus partout ; les autres hors de l'UE seulement :
+ * le relais dit lesquels proposer selon le pays (`/stripe/assets`) et refuse
+ * une session interdite. Le relais vérifie aussi le réseau et l'adresse ; la
+ * page Stripe verrouille la crypto et le réseau.
  */
 const STRIPE_ASSETS: (BuyAsset & { cg: string })[] = [
   { code: 'eth-ethereum', symbol: 'ETH', name: 'Ethereum', chainId: 'ethereum', contract: null, cg: 'ethereum' },
   { code: 'usdc-ethereum', symbol: 'USDC', name: 'USD Coin', chainId: 'ethereum', contract: null, cg: 'usd-coin' },
   { code: 'sol-solana', symbol: 'SOL', name: 'Solana', chainId: 'solana', contract: null, cg: 'solana' },
-  { code: 'usdc-solana', symbol: 'USDC', name: 'USD Coin', chainId: 'solana', contract: null, cg: 'usd-coin' },
   { code: 'btc-bitcoin', symbol: 'BTC', name: 'Bitcoin', chainId: 'bitcoin', contract: null, cg: 'bitcoin' },
+  { code: 'pol-polygon', symbol: 'POL', name: 'Polygon', chainId: 'polygon', contract: null, cg: 'polygon-ecosystem-token' },
+  { code: 'usdc-solana', symbol: 'USDC', name: 'USD Coin', chainId: 'solana', contract: null, cg: 'usd-coin' },
+  { code: 'eth-base', symbol: 'ETH', name: 'Ethereum', chainId: 'base', contract: null, cg: 'ethereum' },
+  { code: 'usdc-base', symbol: 'USDC', name: 'USD Coin', chainId: 'base', contract: null, cg: 'usd-coin' },
+  { code: 'usdc-polygon', symbol: 'USDC', name: 'USD Coin', chainId: 'polygon', contract: null, cg: 'usd-coin' },
+  { code: 'avax-avalanche', symbol: 'AVAX', name: 'Avalanche', chainId: 'avalanche', contract: null, cg: 'avalanche-2' },
+  { code: 'usdc-avalanche', symbol: 'USDC', name: 'USD Coin', chainId: 'avalanche', contract: null, cg: 'usd-coin' },
 ];
 
 /** Badge « vérifié » (même bleu que le Marché). */
@@ -108,13 +116,24 @@ function BuyScreenInner() {
   const methodName = (m: PayMethod) => (m === 'card' ? t('pmCard') : m === 'applepay' ? t('pmApplePay') : m === 'googlepay' ? t('pmGooglePay') : fiatCode === 'eur' ? t('pmSepa') : t('pmBankTransfer'));
   const methodSub = (m: PayMethod) => (m === 'card' ? t('pmCardSub') : m === 'bank' ? t('pmTransferSub') : t('buyInstant'));
 
-  /** Seulement les couples pour lesquels CE compte a une adresse. */
+  // Ce que Stripe vend dans le pays de l'utilisateur ; liste de l'UE tant que le relais n'a pas répondu (ou s'il échoue).
+  const [available, setAvailable] = useState<{ codes: string[]; loaded: boolean }>({ codes: STRIPE_EU_CODES, loaded: false });
+  useEffect(() => {
+    let alive = true;
+    stripeAvailableCodes()
+      .then((codes) => alive && setAvailable({ codes, loaded: true }))
+      .catch(() => alive && setAvailable((a) => ({ ...a, loaded: true })));
+    return () => { alive = false; };
+  }, []);
+
+  /** Seulement ce que Stripe vend ici, et pour lequel CE compte a une adresse. */
   const assets = useMemo(
     () => STRIPE_ASSETS.filter((a) => {
+      if (!available.codes.includes(a.code)) return false;
       const cfg = chains.find((c) => c.id === a.chainId);
       return !!cfg && !!addressForChain(account, cfg);
     }),
-    [chains, account],
+    [chains, account, available.codes],
   );
 
   const [step, setStep] = useState<Step>('amount');
@@ -145,9 +164,9 @@ function BuyScreenInner() {
     void useBuyHistory.getState().load();
   }, []);
 
-  // Pré-sélection : la crypto demandée (fiche token), sinon l'USDC sur Base, sinon la première.
+  // Pré-sélection (une fois connue la liste du pays) : la crypto demandée (fiche token), sinon l'USDC sur Ethereum, sinon la première.
   useEffect(() => {
-    if (asset || assets.length === 0) return;
+    if (asset || assets.length === 0 || !available.loaded) return;
     const sym = String(params.symbol ?? '').toUpperCase();
     const ch = String(params.chain ?? '');
     setAsset(
@@ -156,7 +175,7 @@ function BuyScreenInner() {
         assets.find((a) => a.code === 'usdc-ethereum') ??
         assets[0],
     );
-  }, [assets, asset, params.symbol, params.chain]);
+  }, [assets, asset, params.symbol, params.chain, available.loaded]);
 
   // Prix du marché, pour l'estimation AVANT frais (Stripe donne le montant exact sur sa page).
   useEffect(() => {
@@ -687,7 +706,7 @@ function AssetIcon({ asset, size = 40, badge = true }: { asset: BuyAsset; size?:
   const fallback = useFallbackLogo(asset.chainId, asset.contract ?? undefined, asset.contract ? null : nativeCoinLogo(asset.chainId));
   const logo = embeddedTokenLogo(asset.symbol) ?? fallback;
   // Pastille du réseau, sauf sur la chaîne d'origine de la crypto (ETH sur Ethereum, SOL sur Solana, BTC sur Bitcoin).
-  const home = (asset.symbol === 'ETH' && asset.chainId === 'ethereum') || (asset.symbol === 'SOL' && asset.chainId === 'solana') || (asset.symbol === 'BTC' && asset.chainId === 'bitcoin');
+  const home = (asset.symbol === 'ETH' && asset.chainId === 'ethereum') || (asset.symbol === 'SOL' && asset.chainId === 'solana') || (asset.symbol === 'BTC' && asset.chainId === 'bitcoin') || (asset.symbol === 'POL' && asset.chainId === 'polygon') || (asset.symbol === 'AVAX' && asset.chainId === 'avalanche');
   return <TokenIcon symbol={asset.symbol} logo={logo} seed={asset.contract ?? asset.code} size={size} badge={badge && !home ? chainIconUrl(asset.chainId) : null} />;
 }
 

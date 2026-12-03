@@ -13,7 +13,7 @@
 import { BROADCAST_FALLBACK, MAX_BODY_BYTES, resolve, sanitizeBody, UPSTREAM } from './routes';
 import { balancesBatch, CHAIN_ID_PROBE, chainIdMatches, extensionAllowed, nftUpstream, parsePriceRequest, parsePrices, pricesUpstream, resolveNft, solanaFallbackUrl, joinTokens, metadataBatch, nonZeroContracts, parseErc20Request, quotaPause, resolveRpc, sanitizeRpc, upstreamUrl, type Provider, type RelayToken } from './rpc';
 import { etherscanError, resolveApi, sanitizeJsonBody, type ApiKeys, type ApiRoute } from './apis';
-import { formBody, isSessionId, keyMode, sessionForm, stripeError, STRIPE_API, trimSession } from './stripe';
+import { euRules, formBody, isSessionId, keyMode, pairsFor, sessionForm, stripeError, STRIPE_API, trimSession } from './stripe';
 import { ACTIVE_USD, addrKey, codeFor, isAddress, isCode, isDeviceId, maskAddress, MIGRATIONS, parseSwapReport, rateFor, savedOn, SCHEMA, type RefFacts } from './referral';
 import { ALCHEMY_SLUGS } from './rpc';
 import { ambassadorVerdict, claimMessage, NFT_SCHEMA, COLLECTIONS, CORE_PROGRAM, compileMessage, freshSigner, importSigner, inLaunchWindow, isBetaCode, isNftKind, isSolAddress, launchVerdict, mintIx, NFT_DESCRIPTIONS, NFT_NAMES, PENDING_MS, serializeTx, sign, toBase64, LAUNCH_CAP, LAUNCH_START, type NftKind, type Verdict } from './nft';
@@ -85,6 +85,11 @@ export default {
     if (url.pathname === '/health') return json(200, { ok: true }, corsHeaders);
     if (url.pathname.startsWith('/moonpay/')) return moonpay(request, url, env, ctx, corsHeaders);
     if (url.pathname === '/stripe/session') return stripe(request, url, env, corsHeaders);
+    if (url.pathname === '/stripe/assets' && request.method === 'GET') {
+      // Ce que Stripe vend dans le pays de l'appelant (déduit par Cloudflare, jamais conservé).
+      const country = (request as unknown as { cf?: { country?: string } }).cf?.country ?? null;
+      return json(200, { eu: euRules(country), pairs: pairsFor(country) }, { ...corsHeaders, 'cache-control': 'private, max-age=3600' });
+    }
     if (url.pathname.startsWith('/referral/')) return referral(request, url, env, corsHeaders);
     if (url.pathname.startsWith('/kalyx-nft/')) return kalyxNft(request, url, env, corsHeaders);
     if (url.pathname.startsWith('/rpc/')) return rpc(request, url, env, ctx, corsHeaders);
@@ -286,7 +291,7 @@ async function stripe(request: Request, url: URL, env: Env, corsHeaders: Record<
     if (request.method === 'POST') {
       const len = Number(request.headers.get('content-length') ?? '0');
       if (len > 2048) return reply(413, { error: 'body too large' });
-      const f = sessionForm(await request.json().catch(() => null), ip, mode);
+      const f = sessionForm(await request.json().catch(() => null), ip, mode, (request as unknown as { cf?: { country?: string } }).cf?.country ?? null);
       if (!f.ok) return reply(400, { error: f.error });
       const r = await call('/crypto/onramp_sessions', { method: 'POST', body: formBody(f.value) });
       if (r.status !== 200) return reply(r.status === 400 || r.status === 402 ? 400 : 502, { error: stripeError(r.body) });

@@ -1,7 +1,7 @@
 // node --experimental-strip-types --test src/stripe.test.ts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formBody, isSessionId, keyMode, sessionForm, stripeError, trimSession } from './stripe.ts';
+import { formBody, isSessionId, keyMode, sessionForm, stripeError, trimSession, pairsFor, euRules } from './stripe.ts';
 
 const EVM = '0x9858EfFD232B4033E47d90003D41EC34EcaEda94';
 const SOL = 'HAgk14JpMQLgt6rVgv7cBQFJWFto5Dqxi472uT3DKpqk';
@@ -15,7 +15,7 @@ test('mode suivi de la clé : test ou réel, rien d’autre', () => {
 });
 
 test('formulaire : adresse, réseau et crypto verrouillés, montant arrondi, IP transmise', () => {
-  const f = sessionForm({ network: 'base', currency: 'USDC', address: EVM, sourceCurrency: 'EUR', sourceAmount: '25.456' }, '203.0.113.7');
+  const f = sessionForm({ network: 'base', currency: 'USDC', address: EVM, sourceCurrency: 'EUR', sourceAmount: '25.456' }, '203.0.113.7', 'live', 'US');
   assert.ok(f.ok);
   assert.deepEqual(f.value, [
     ['wallet_addresses[base]', EVM],
@@ -79,4 +79,18 @@ test('session : réduite, lien hébergé Stripe seulement', () => {
   assert.ok(!isSessionId('cos_../x'));
   assert.equal(stripeError({ error: { code: 'crypto_onramp_unsupported_country', message: 'x' } }), 'crypto_onramp_unsupported_country');
   assert.equal(stripeError(null), 'stripe error');
+});
+
+test('pays : hors UE tout est proposé, dans l\'UE ou pays inconnu seulement ce que Stripe y vend', () => {
+  const us = pairsFor('US').map((p) => `${p.currency}-${p.network}`);
+  const fr = pairsFor('FR').map((p) => `${p.currency}-${p.network}`);
+  assert.ok(us.includes('usdc-base') && us.includes('avax-avalanche') && us.includes('pol-polygon'));
+  assert.deepEqual(fr, ['eth-ethereum', 'usdc-ethereum', 'sol-solana', 'btc-bitcoin', 'pol-polygon']);
+  assert.deepEqual(pairsFor(null).map((p) => `${p.currency}-${p.network}`), fr);
+  assert.deepEqual(pairsFor('NO').map((p) => `${p.currency}-${p.network}`), fr);
+  assert.equal(euRules('GB'), false);
+  const eu = sessionForm({ network: 'solana', currency: 'usdc', address: SOL }, null, 'live', 'DE');
+  assert.deepEqual(eu, { ok: false, error: 'unavailable in region' });
+  assert.ok(sessionForm({ network: 'solana', currency: 'usdc', address: SOL }, null, 'live', 'US').ok);
+  assert.deepEqual(sessionForm({ network: 'ethereum', currency: 'doge', address: EVM }, null, 'live', 'US'), { ok: false, error: 'unsupported asset' });
 });

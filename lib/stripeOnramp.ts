@@ -57,6 +57,14 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   }
 }
 
+/** Ce que Stripe vend dans le pays de l'utilisateur (décidé par le relais), en codes « crypto-réseau ». */
+export const STRIPE_EU_CODES = ['eth-ethereum', 'usdc-ethereum', 'sol-solana', 'btc-bitcoin', 'pol-polygon'];
+export async function stripeAvailableCodes(): Promise<string[]> {
+  const r = await call<{ pairs?: { currency?: string; network?: string }[] }>('/stripe/assets');
+  const codes = (r.pairs ?? []).map((p) => `${p.currency}-${p.network}`);
+  return codes.length ? codes : STRIPE_EU_CODES;
+}
+
 /** Session d'achat pour CETTE adresse, sur CE réseau, pour CETTE crypto (verrouillés). */
 export function createStripeSession(p: { chainId: string; symbol: string; address: string; fiat: string; amount: number }): Promise<StripeSession> {
   const network = stripeNetworkOf(p.chainId);

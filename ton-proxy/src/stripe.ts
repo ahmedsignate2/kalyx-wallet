@@ -35,6 +35,34 @@ export const NETWORKS: Record<string, RegExp> = {
 };
 
 const CURRENCY = /^[a-z0-9]{2,12}$/;
+
+/**
+ * Ce que Stripe vend (docs.stripe.com/crypto/onramp/stripe-hosted, 2026-12)
+ * et que Kalyx sait recevoir. `eu: false` : Stripe ne le vend pas dans l'UE
+ * (ni l'EEE). XLM et l'USDC Stellar sont absents : Kalyx ne gère pas Stellar.
+ */
+export const STRIPE_PAIRS: { currency: string; network: string; eu: boolean }[] = [
+  { currency: 'eth', network: 'ethereum', eu: true },
+  { currency: 'usdc', network: 'ethereum', eu: true },
+  { currency: 'sol', network: 'solana', eu: true },
+  { currency: 'btc', network: 'bitcoin', eu: true },
+  { currency: 'pol', network: 'polygon', eu: true },
+  { currency: 'usdc', network: 'solana', eu: false },
+  { currency: 'eth', network: 'base', eu: false },
+  { currency: 'usdc', network: 'base', eu: false },
+  { currency: 'usdc', network: 'polygon', eu: false },
+  { currency: 'avax', network: 'avalanche', eu: false },
+  { currency: 'usdc', network: 'avalanche', eu: false },
+];
+
+/** UE + EEE (Islande, Liechtenstein, Norvège). */
+const EU_COUNTRIES = new Set(['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'IS', 'LI', 'NO']);
+
+/** Pays inconnu : règles de l'UE (les plus strictes), jamais une offre que Stripe refuserait. */
+export const euRules = (country: string | null | undefined) => !country || !/^[A-Z]{2}$/.test(country) || country === 'XX' || country === 'T1' || EU_COUNTRIES.has(country);
+
+/** Couples crypto / réseau proposables à un utilisateur de ce pays. */
+export const pairsFor = (country: string | null | undefined) => STRIPE_PAIRS.filter((p) => p.eu || !euRules(country)).map(({ currency, network }) => ({ currency, network }));
 const FIAT = new Set(['usd', 'eur']);
 
 export type Checked<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -52,7 +80,7 @@ export function keyMode(key: string | undefined): 'test' | 'live' | null {
  * finit en « erreur inconnue ». On force donc l'USD en test ; en réel, la
  * devise demandée est gardée.
  */
-export function sessionForm(input: unknown, clientIp: string | null, mode: 'test' | 'live' = 'live'): Checked<[string, string][]> {
+export function sessionForm(input: unknown, clientIp: string | null, mode: 'test' | 'live' = 'live', country?: string | null): Checked<[string, string][]> {
   if (!input || typeof input !== 'object') return { ok: false, error: 'bad body' };
   const i = input as Record<string, unknown>;
   const str = (k: string) => (typeof i[k] === 'string' ? (i[k] as string).trim() : undefined);
@@ -63,6 +91,9 @@ export function sessionForm(input: unknown, clientIp: string | null, mode: 'test
   if (!address || !NETWORKS[network].test(address)) return { ok: false, error: 'bad address' };
   const currency = str('currency')?.toLowerCase();
   if (!currency || !CURRENCY.test(currency)) return { ok: false, error: 'bad currency' };
+  const pair = STRIPE_PAIRS.find((p) => p.currency === currency && p.network === network);
+  if (!pair) return { ok: false, error: 'unsupported asset' };
+  if (!pair.eu && euRules(country)) return { ok: false, error: 'unavailable in region' };
 
   const out: [string, string][] = [
     [`wallet_addresses[${network}]`, address],
