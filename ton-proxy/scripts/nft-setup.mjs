@@ -8,6 +8,7 @@
  *    NFT_AUTHORITY_KEY du relais). Relancé, le script réutilise ces clés.
  * 2. Crée les 3 collections (launch, ambassador, beta) : autorité de mise à jour =
  *    le fondateur (il garde la main), délégué = la clé du relais (ajoute des NFT, rien d'autre).
+ *    Royalties : 5 % de chaque revente pour le fondateur.
  * 3. Frappe le NFT Founder (1 sur 1) directement sur l'adresse du fondateur.
  *
  * Écrit l'avancement dans <dossier>/state.json : relancé après une coupure, il reprend.
@@ -38,7 +39,7 @@ const state = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, '
 const save = () => fs.writeFileSync(stateFile, JSON.stringify(state, null, 2));
 
 const conn = new Connection(RPC, 'confirmed');
-const need = 12_000_000; // 0,012 SOL : 3 collections + Founder + frais, avec une marge
+const need = 13_000_000; // 0,013 SOL : 3 collections (avec royalties) + Founder ≈ 0,0119, et le payeur doit garder 0,00089 SOL (loyer minimum)
 const bal = await conn.getBalance(payer.publicKey);
 console.log(`payeur ${payer.publicKey.toBase58()} : ${bal / 1e9} SOL`);
 console.log(`relais (délégué) ${relay.publicKey.toBase58()}`);
@@ -72,7 +73,7 @@ for (const kind of N.NFT_KINDS) {
       { key: payer.publicKey.toBase58(), signer: true, writable: true },
       { key: N.SYSTEM_PROGRAM, signer: false, writable: false },
     ],
-    data: N.createCollectionData(N.NFT_NAMES[kind].replace('Kalyx · ', 'Kalyx '), `${META}${kind}-collection.json`, relay.publicKey.toBase58()),
+    data: N.createCollectionData(N.NFT_NAMES[kind].replace('Kalyx · ', 'Kalyx '), `${META}${kind}-collection.json`, relay.publicKey.toBase58(), { creator: founder, bps: N.ROYALTY_BPS }),
   };
   console.log(`collection ${kind} : ${await run(ix, c)}`);
   state.collections[kind] = c.address;

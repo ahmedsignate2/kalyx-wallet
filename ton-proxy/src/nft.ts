@@ -154,12 +154,22 @@ function shortvec(n: number): Uint8Array {
 /** Core `CreateV1` : discriminant 0, état « compte », nom, URI, sans plugin. */
 export const createAssetData = (name: string, uri: string) => concat(new Uint8Array([0, 0]), str(name), str(uri), new Uint8Array([0]));
 
-/** Core `CreateCollectionV1` avec un plugin UpdateDelegate tenu par `delegate`. */
-export function createCollectionData(name: string, uri: string, delegate: string | null): Uint8Array {
-  if (!delegate) return concat(new Uint8Array([1]), str(name), str(uri), new Uint8Array([0]));
-  // Some(vec![ PluginAuthorityPair { plugin: UpdateDelegate { additional_delegates: [] }, authority: Some(Address { delegate }) } ])
-  return concat(new Uint8Array([1]), str(name), str(uri), new Uint8Array([1]), u32(1), new Uint8Array([4]), u32(0), new Uint8Array([1, 3]), b58decode(delegate));
+/**
+ * Core `CreateCollectionV1`. Plugins optionnels : UpdateDelegate tenu par `delegate`
+ * (la clé du relais ajoute des NFT), Royalties (part de chaque revente pour `creator`).
+ */
+export function createCollectionData(name: string, uri: string, delegate: string | null, royalty?: { creator: string; bps: number }): Uint8Array {
+  const plugins: Uint8Array[] = [];
+  // PluginAuthorityPair { plugin: Royalties { basis_points, creators: [{ address, 100 % }], rule_set: None }, authority: Some(UpdateAuthority) }
+  if (royalty) plugins.push(concat(new Uint8Array([0, royalty.bps & 0xff, royalty.bps >> 8]), u32(1), b58decode(royalty.creator), new Uint8Array([100, 0]), new Uint8Array([1, 2])));
+  // PluginAuthorityPair { plugin: UpdateDelegate { additional_delegates: [] }, authority: Some(Address { delegate }) }
+  if (delegate) plugins.push(concat(new Uint8Array([4]), u32(0), new Uint8Array([1, 3]), b58decode(delegate)));
+  const opt = plugins.length ? concat(new Uint8Array([1]), u32(plugins.length), ...plugins) : new Uint8Array([0]);
+  return concat(new Uint8Array([1]), str(name), str(uri), opt);
 }
+
+/** Royalties des collections Kalyx : 5 % de chaque revente. */
+export const ROYALTY_BPS = 500;
 
 export type Meta = { key: string; signer: boolean; writable: boolean };
 export type Ix = { program: string; keys: Meta[]; data: Uint8Array };
