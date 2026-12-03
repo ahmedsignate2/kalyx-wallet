@@ -129,6 +129,7 @@ export default function Menu() {
 
       <Group>
         <Row title={t('inviteFriends')} onPress={() => router.push('/invite')} />
+        <Row divider title={t('pkTitle')} subtitle={t('pkMenuSub')} onPress={() => router.push('/perks')} />
         {/* Dons : absents sur iOS (App Store 3.1.1, pourboires hors achat intégré refusés) — cf. app/support.tsx. */}
         {Platform.OS !== 'ios' ? <Row divider title={t('supportUs')} onPress={() => router.push('/support')} /> : null}
         <Row divider title={t('suggestFeature')} onPress={() => router.push('/feature-request')} />

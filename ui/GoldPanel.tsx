@@ -142,7 +142,7 @@ export function GoldPanel() {
 }
 
 /** Pépite d'or facettée (dessin Kalyx), en SVG : nette à toute taille, sans image à charger. */
-function GoldNugget({ size }: { size: number }) {
+export function GoldNugget({ size }: { size: number }) {
   const { colors } = useTheme();
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>

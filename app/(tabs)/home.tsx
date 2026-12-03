@@ -27,7 +27,8 @@ import { MarketPanel } from '../../ui/MarketPanel';
 import { Allocation } from '../../ui/Allocation';
 import { HomeNudge } from '../../ui/HomeNudge';
 import { NftImage } from '../../ui/NftImage';
-import { GoldPanel } from '../../ui/GoldPanel';
+import { GoldPanel, GoldNugget } from '../../ui/GoldPanel';
+import { HomeBanners } from '../../ui/HomeBanners';
 import { NftDetailModal } from '../../ui/NftDetailModal';
 import { InteractiveChart } from '../../ui/InteractiveChart';
 import { Icon, type IconName } from '../../ui/icon';
@@ -851,6 +852,9 @@ export default function Home() {
         {/* Une seule alerte à la fois : le rappel de sauvegarde passe avant les autres conseils. */}
         {backupVerified || watchOnly ? <HomeNudge /> : null}
 
+        {/* Ce que Kalyx propose (or, parrainage, NFT, rendement) : bannières refermables. */}
+        {!watchOnly ? <HomeBanners margin={M} onGold={() => { haptic.selection(); setTab('gold'); }} /> : null}
+
         {/* ── Tokens · NFT · Activité ── */}
         <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(260)} style={{ gap: GAP }}>
           {/* Titre de section (maquette A) : « Tokens » à gauche, « Tout afficher » à droite. */}
@@ -863,7 +867,7 @@ export default function Home() {
                 </KPressable>
               ))}
             </View>
-            {tab === 'tokens' ? (
+            {tab === 'tokens' && pf.holdings.length > 0 ? (
               <KPressable onPress={() => { haptic.selection(); setTokenLimit(Number.MAX_SAFE_INTEGER); if (!showSmall && small.length) toggleSmall(); }} hitSlop={8}>
                 <Text style={{ fontSize: 13, lineHeight: 18, fontFamily: fontFamily.semibold, color: colors.textSecondary }}>{t("homeShowAll")}</Text>
               </KPressable>
@@ -886,21 +890,51 @@ export default function Home() {
             ) : pf.holdings.length === 0 ? (
               <>
               <View>
-                {/* Plus de grand vide : trois façons d'alimenter le wallet, tout de suite. */}
-                <Text variant="bodyStrong" style={{ marginBottom: space[2] }}>{t("emptyTokensTitle")}</Text>
-                <View style={{ backgroundColor: colors.surface1, borderRadius: radii.xl, overflow: 'hidden' }}>
-                  {([
-                    ['card', t("buyCrypto"), () => router.push('/buy')],
-                    ['receive', t("actionReceive"), () => router.push('/receive')],
-                    ['copy', t("copyAddress"), async () => { if (!evmAddress) return; await Clipboard.setStringAsync(evmAddress); haptic.light(); toast.success(t("addressCopied")); }],
-                  ] as const).map(([ic, label, go], i) => (
-                    <KPressable key={ic} onPress={go} noScale accessibilityRole="button" accessibilityLabel={label} style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 60, paddingHorizontal: space[4], borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
-                      <View style={{ width: 36, height: 36, borderRadius: radii.md, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}><Icon name={ic} size={20} color={colors.text} /></View>
-                      <Text variant="body" style={{ flex: 1 }}>{label}</Text>
-                      <Icon name="chevron" size={14} tone="muted" />
-                    </KPressable>
-                  ))}
-                </View>
+                {/* Wallet vide : un démarrage guidé en 3 étapes (sécuriser, alimenter, découvrir l'or). */}
+                {(() => {
+                  const steps = [
+                    { key: 'secure', done: !!backupVerified, ic: 'security' as const, title: t('startSecureTitle'), body: t('startSecureBody'), go: () => router.push('/backup') },
+                    { key: 'fund', done: false, ic: 'card' as const, title: t('startFundTitle'), body: t('startFundBody'), go: () => router.push('/buy') },
+                    { key: 'gold', done: false, ic: 'star' as const, title: t('startGoldTitle'), body: t('startGoldBody'), go: () => { haptic.selection(); setTab('gold'); } },
+                  ];
+                  const done = steps.filter((x) => x.done).length;
+                  return (
+                    <View style={{ backgroundColor: colors.surface1, borderRadius: radii.xl, borderWidth: 1, borderColor: colors.border, padding: space[4], gap: space[3] }}>
+                      <View style={{ gap: 8 }}>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                          <Text variant="bodyStrong" style={{ fontSize: 17 }}>{t('startTitle')}</Text>
+                          <Text variant="caption" tone="secondary">{t('startProgress').replace('{n}', String(done))}</Text>
+                        </View>
+                        <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.surface2, overflow: 'hidden' }}>
+                          <View style={{ width: `${Math.max(4, (done / steps.length) * 100)}%`, height: 6, borderRadius: 3, backgroundColor: colors.text }} />
+                        </View>
+                      </View>
+                      {steps.map((st, i) => (
+                        <KPressable key={st.key} onPress={st.go} noScale accessibilityRole="button" accessibilityLabel={st.title} style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: 6 }}>
+                          <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: st.done ? colors.text : colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                            {st.done ? <Icon name="check" size={18} color={colors.bg} /> : st.key === 'gold' ? <GoldNugget size={40} /> : <Icon name={st.ic} size={19} color={colors.text} />}
+                          </View>
+                          <View style={{ flex: 1, gap: 2 }}>
+                            <Text variant="bodyStrong" style={{ textDecorationLine: st.done ? 'line-through' : 'none', color: st.done ? colors.textTertiary : colors.text }}>{`${i + 1}. ${st.title}`}</Text>
+                            <Text variant="caption" tone="secondary" numberOfLines={2}>{st.body}</Text>
+                          </View>
+                          {!st.done ? <Icon name="chevron" size={14} tone="muted" /> : null}
+                        </KPressable>
+                      ))}
+                      <View style={{ flexDirection: 'row', gap: space[2] }}>
+                        {([
+                          ['receive', t('actionReceive'), () => router.push('/receive')],
+                          ['copy', t('copyAddress'), async () => { if (!evmAddress) return; await Clipboard.setStringAsync(evmAddress); haptic.light(); toast.success(t('addressCopied')); }],
+                        ] as const).map(([ic, label, go]) => (
+                          <KPressable key={ic} onPress={go} accessibilityRole="button" accessibilityLabel={label} style={{ flex: 1, height: 40, borderRadius: 20, backgroundColor: colors.surface2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                            <Icon name={ic} size={15} color={colors.text} />
+                            <Text variant="caption" style={{ fontFamily: fontFamily.semibold, color: colors.text }} numberOfLines={1}>{label}</Text>
+                          </KPressable>
+                        ))}
+                      </View>
+                    </View>
+                  );
+                })()}
                 {/* Hors ligne → « réseau injoignable » ; sinon un échec de lecture (RPC, chaîne) : ne pas accuser le réseau. */}
               </View>
               {testnetSection}

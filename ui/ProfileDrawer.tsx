@@ -119,6 +119,7 @@ export function ProfileDrawer({ visible, onClose }: { visible: boolean; onClose:
           <View style={{ backgroundColor: colors.surface2, borderRadius: 14, paddingHorizontal: 14 }}>
             <Row first icon="security" label={t('security')} onPress={go('/security')} />
             <Row icon="lock" label={t('recoveryPhrase')} onPress={go('/reveal-phrase')} />
+            <Row icon="gift" label={t('pkTitle')} onPress={go('/perks')} />
             <Row icon="support" label={t('menuSecHelp')} onPress={go('/faq')} />
           </View>
           </ScrollView>

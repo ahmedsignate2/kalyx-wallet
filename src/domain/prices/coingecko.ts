@@ -89,7 +89,8 @@ export function parseSimplePrices(json: unknown, vs: string): Record<string, Coi
 export function parseMarkets(json: unknown): MarketCoin[] {
   if (!Array.isArray(json)) return [];
   return json
-    .filter((c) => c && typeof c.id === 'string')
+    // Symboles à tiret bas (FIGR_HELOC…) : prêts ou titres tokenisés, pas des cryptos qu'on échange ici.
+    .filter((c) => c && typeof c.id === 'string' && !(typeof c.symbol === 'string' && c.symbol.includes('_')))
     .map((c) => ({
       id: c.id,
       symbol: typeof c.symbol === 'string' ? c.symbol.toUpperCase() : '',
