@@ -637,7 +637,7 @@ function SwapInner() {
     try {
       const hash = await executeSwap(quote, unlock, (s) => setStep(t(STATUS_KEY[s])));
       // Parrainage : le relais vérifie ce swap on-chain (amis actifs, montant économisé).
-      useReferral.getState().reportSwap({ address: account?.address ?? '', family: chain.family, chainId: chain.evmChainId, tx: hash, usd: quote.fromAmountUsd });
+      useReferral.getState().reportSwap({ address: account?.address ?? '', family: chain.family, chainId: chain.evmChainId, tx: hash, usd: quote.fromAmountUsd, feeApplied: quote.kalyxFeeApplied ?? 0 });
       usePortfolioStore.getState().invalidate();
       haptic.success();
       sound.success();

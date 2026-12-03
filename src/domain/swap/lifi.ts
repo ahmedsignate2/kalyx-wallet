@@ -190,6 +190,10 @@ export interface QuoteParams {
   slippage?: number;
   /** Earn : 0 % de frais Kalyx. */
   isEarn?: boolean;
+  /** Commission imposée (or, ETH, BTC : voir premium.ts), prioritaire sur le taux du parrainage. */
+  feeBps?: number;
+  /** Échange d'or : Jupiter complète le coût du marché jusqu'à 2 % (premium.ts). */
+  goldFee?: boolean;
 }
 
 /**
@@ -283,7 +287,7 @@ async function fetchQuote(params: QuoteParams, withFee: boolean): Promise<SwapQu
 
   const isEarn = params.isEarn === true;
   const EARN_FEE = '0'; // 0% pour le Staking/Earn
-  const feeToSet = isEarn ? EARN_FEE : String(kalyxFeeFraction());
+  const feeToSet = isEarn ? EARN_FEE : params.feeBps !== undefined ? String(params.feeBps / 10_000) : String(kalyxFeeFraction());
   const feeRequested = withFee && feeToSet !== '0';
   if (feeRequested) {
     qs.set('fee', feeToSet);

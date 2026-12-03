@@ -1,0 +1,52 @@
+jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
+jest.mock('./swapBalance', () => ({ readSwapBalance: jest.fn() }));
+jest.mock('../src', () => ({ GOLD_MINT_SOLANA: 'AymATz4TCL9sWNEEV9Kvyz45CHVhDZ6kUgjTJPzLpU9P', NATIVE_TOKEN: '0x0000000000000000000000000000000000000000', getBestQuote: jest.fn(), getMarketsByIds: jest.fn() }));
+
+import { OZ_IN_G, SOL_RESERVE, gramsOf, pendingSource, pickGoldSource, rawOfGrams, readGoldPending, writeGoldPending } from './gold';
+
+const prices = { usdc: 0.95, sol: 60 };
+
+describe('grammes', () => {
+  it('1 jeton = 1 once', () => {
+    expect(gramsOf(1_000_000n)).toBeCloseTo(OZ_IN_G, 6);
+    expect(rawOfGrams(OZ_IN_G)).toBe(1_000_000n);
+    expect(rawOfGrams(-1)).toBe(0n);
+  });
+});
+
+describe('pickGoldSource', () => {
+  it('USDC d’abord', () => {
+    expect(pickGoldSource(10, { usdc: 20_000_000n, sol: 10n ** 9n }, prices)).toEqual({ token: 'usdc', amount: 10_526_316n });
+  });
+  it('sinon SOL, en gardant la réserve', () => {
+    const s = pickGoldSource(30, { usdc: 0n, sol: 10n ** 9n }, prices);
+    expect(s).toEqual({ token: 'sol', amount: 500_000_000n });
+    expect(pickGoldSource(60, { usdc: 0n, sol: 10n ** 9n }, prices)).toBeNull(); // 1 SOL pile : la réserve manque
+  });
+  it('montant nul : rien', () => {
+    expect(pickGoldSource(0, { usdc: 10n ** 9n, sol: 10n ** 9n }, prices)).toBeNull();
+  });
+});
+
+describe('achat par carte en attente', () => {
+  const p = { owner: 'me', fiatAmount: 50, fiat: 'eur', at: Date.now() };
+  it('montant exact si possible', () => {
+    expect(pendingSource(p, { usdc: 0n, sol: 2n * 10n ** 9n }, prices)?.token).toBe('sol');
+  });
+  it('cours qui a bougé : tout le SOL arrivé, moins la réserve', () => {
+    const sol = 800_000_000n; // 48 € : un peu moins que voulu
+    expect(pendingSource(p, { usdc: 0n, sol }, prices)).toEqual({ token: 'sol', amount: sol - SOL_RESERVE });
+  });
+  it('rien d’arrivé : null', () => {
+    expect(pendingSource(p, { usdc: 0n, sol: 20_000_000n }, prices)).toBeNull();
+  });
+  it('stockage : par compte, oublié après 24 h', async () => {
+    await writeGoldPending(p);
+    expect(await readGoldPending('me')).toEqual(p);
+    expect(await readGoldPending('other')).toBeNull();
+    await writeGoldPending({ ...p, at: Date.now() - 25 * 3600_000 });
+    expect(await readGoldPending('me')).toBeNull();
+    await writeGoldPending(null);
+    expect(await readGoldPending('me')).toBeNull();
+  });
+});

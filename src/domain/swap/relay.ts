@@ -27,6 +27,8 @@ export interface RelayQuoteParams {
   /** Adresse de réception sur la chaîne cible (format de la VM cible). */
   toAddress: string;
   slippage?: number;
+  /** Commission imposée (or, ETH, BTC), prioritaire sur le taux du parrainage. */
+  feeBps?: number;
 }
 
 const RELAY_API = 'https://api.relay.link';
@@ -67,7 +69,7 @@ export async function getRelayQuote(params: RelayQuoteParams): Promise<SwapQuote
   const isDestSolana = params.toChainId === RELAY_SOLANA || params.toChainId === 'solana';
   if (isOriginSolana) return null; // instructions non assemblées — voir en-tête
 
-  const feeBps = kalyxFeeBps();
+  const feeBps = params.feeBps ?? kalyxFeeBps();
   const body = {
     user: params.fromAddress,
     originChainId: Number(params.fromChainId),

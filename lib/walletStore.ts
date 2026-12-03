@@ -322,7 +322,8 @@ interface WalletState {
   deriveSigner: (adapter: ChainAdapterV2, unlock: Unlock) => Promise<ChainSigner>;
   /** Accélère une transaction Bitcoin en attente (remplacement BIP-125). */
   bumpBitcoin: (txid: string, unlock: Unlock, speed?: FeeSpeed) => Promise<string>;
-  executeSwap: (quote: SwapQuote, unlock: Unlock, onStatus?: (s: SwapStatus) => void) => Promise<string>;
+  /** `chainId` : réseau de l'échange s'il diffère du réseau affiché (l'or passe toujours par Solana). */
+  executeSwap: (quote: SwapQuote, unlock: Unlock, onStatus?: (s: SwapStatus) => void, chainId?: string) => Promise<string>;
 
   signSolanaTransaction: (unlock: Unlock, txStr: string, refreshBlockhash?: boolean, opts?: { appFlow?: boolean }) => Promise<string>;
   signSolanaTransactions: (unlock: Unlock, txStrArray: string[]) => Promise<string[]>;
@@ -2369,8 +2370,9 @@ export const useWallet = create<WalletState>((set, get) => ({
     return outcome.txid;
   },
 
-  executeSwap: async (quote, unlock, onStatus) => {
-    const { account, activeChain, activeWalletId, wallets } = get();
+  executeSwap: async (quote, unlock, onStatus, chainId) => {
+    const { account, activeWalletId, wallets } = get();
+    const activeChain = chainId ?? get().activeChain;
     if (!account) throw new Error('Aucun compte');
     const adapter = getAdapter(activeChain);
 

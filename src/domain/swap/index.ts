@@ -19,6 +19,7 @@ import type { SwapQuote, SwapTokenInfo } from './lifi';
 import { checkSwapQuote } from './guard';
 import { getStonfiQuote, isTonNative } from './stonfi';
 import { getAdapterV2 } from '../chains/v2/registry';
+import { premiumFee } from './premium';
 
 const LIFI_SOLANA = 1151111081099710;
 const SOL_NATIVE = '11111111111111111111111111111111';
@@ -115,6 +116,13 @@ export async function getBestQuote(params: RouteParams): Promise<SwapQuote | nul
   const toLifiToken = (addr: string, family: string) => (addr === EVM_ZERO && family === 'solana' ? SOL_NATIVE : addr);
   const lifiChainId = (family: string, evmId?: number) => (family === 'solana' ? LIFI_SOLANA : evmId ?? 1);
 
+  // Or, ETH, BTC : commission imposée, sans réduction de parrainage (premium.ts).
+  const premium = premiumFee(
+    { token: params.fromToken, nativeSymbol: fromChain.nativeSymbol, symbol: params.fromTokenInfo?.symbol },
+    { token: params.toToken, nativeSymbol: toChain.nativeSymbol, symbol: params.toTokenInfo?.symbol },
+  );
+  const fee = premium ? { feeBps: premium.bps, goldFee: premium.gold } : {};
+
   const errors: SwapError[] = [];
   const tasks: Promise<SwapQuote | null>[] = [];
   const run = (fn: () => Promise<SwapQuote | null>) =>
@@ -136,6 +144,7 @@ export async function getBestQuote(params: RouteParams): Promise<SwapQuote | nul
       fromAddress: params.fromAddress,
       toAddress: params.toAddress,
       slippage: params.slippage,
+      ...fee,
     }),
   );
 
@@ -150,6 +159,7 @@ export async function getBestQuote(params: RouteParams): Promise<SwapQuote | nul
         fromAmount: amount,
         fromAddress: params.fromAddress,
         slippage: params.slippage,
+        ...fee,
       }),
     );
   }
@@ -166,6 +176,7 @@ export async function getBestQuote(params: RouteParams): Promise<SwapQuote | nul
         fromAddress: params.fromAddress,
         toAddress: params.toAddress,
         slippage: params.slippage,
+        feeBps: premium?.bps,
       }),
     );
   }
@@ -201,6 +212,7 @@ export * from './swapError';
 export * from './guard';
 export * from './stonfi';
 export * from './feeRate';
+export * from './premium';
 export * from './lifi';
 export * from './relay';
 export * from './jupiter';

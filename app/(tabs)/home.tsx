@@ -27,6 +27,7 @@ import { MarketPanel } from '../../ui/MarketPanel';
 import { Allocation } from '../../ui/Allocation';
 import { HomeNudge } from '../../ui/HomeNudge';
 import { NftImage } from '../../ui/NftImage';
+import { GoldPanel } from '../../ui/GoldPanel';
 import { NftDetailModal } from '../../ui/NftDetailModal';
 import { InteractiveChart } from '../../ui/InteractiveChart';
 import { Icon, type IconName } from '../../ui/icon';
@@ -76,7 +77,7 @@ import { useShallow } from 'zustand/react/shallow';
 
 const HIDE_KEY = 'kalyx.hideBalance';
 const SMALL_KEY = 'kalyx.showSmallBalances';
-type Tab = 'tokens' | 'nft' | 'activity';
+type Tab = 'tokens' | 'nft' | 'gold' | 'activity';
 
 const LANG_LOCALES: Record<string, string> = {
   en: 'en-US',
@@ -856,9 +857,9 @@ export default function Home() {
           <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
             {/* Tokens / NFT : deux titres, l'actif en blanc, l'autre en gris (le sélecteur avait disparu le 1er décembre). */}
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 18 }}>
-              {(['tokens', 'nft'] as const).map((k) => (
+              {(['tokens', 'nft', 'gold'] as const).map((k) => (
                 <KPressable key={k} onPress={() => { if (tab !== k) { haptic.selection(); setTab(k); } }} hitSlop={8} accessibilityRole="tab" accessibilityState={{ selected: tab === k }}>
-                  <Text style={{ fontSize: 20, lineHeight: 26, fontFamily: fontFamily.bold, letterSpacing: -0.3, color: tab === k ? colors.text : colors.textTertiary }}>{k === 'nft' ? t("tabNft") : t("tabTokens")}</Text>
+                  <Text style={{ fontSize: 20, lineHeight: 26, fontFamily: fontFamily.bold, letterSpacing: -0.3, color: tab === k ? colors.text : colors.textTertiary }}>{k === 'nft' ? t("tabNft") : k === 'gold' ? t("tabGold") : t("tabTokens")}</Text>
                 </KPressable>
               ))}
             </View>
@@ -976,6 +977,8 @@ export default function Home() {
               </>
             )}
             </>
+          ) : tab === 'gold' ? (
+            <GoldPanel />
           ) : tab === 'nft' ? (
             <View style={{ gap: space[3] }}>
             {nfts === null ? (

@@ -104,7 +104,7 @@ function BuyScreenInner() {
   const t = useT();
   const { colors, mode } = useTheme();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ symbol?: string; chain?: string }>();
+  const params = useLocalSearchParams<{ symbol?: string; chain?: string; amount?: string }>();
   const fiatPref = useSettings((s) => s.fiat);
   const account = useWallet((s) => s.accounts.find((a) => a.index === s.activeAccountIndex) ?? s.accounts[0]);
   const chains = useMemo(() => listChains({ includeTestnets: false }), []);
@@ -147,7 +147,8 @@ function BuyScreenInner() {
   /** Prix et variation 24 h de chaque crypto proposée (feuille de choix). */
   const [quotes, setQuotes] = useState<Record<string, { price: number; change24h: number }>>({});
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [amountText, setAmountText] = useState('');
+  // Montant pré-rempli (achat d'or par carte : ui/GoldPanel.tsx).
+  const [amountText, setAmountText] = useState(/^\d{1,6}$/.test(String(params.amount ?? '')) ? String(params.amount) : '');
   const [price, setPrice] = useState<number | null>(null);
   const [opening, setOpening] = useState(false);
   const [widgetUrl, setWidgetUrl] = useState<string | null>(null);

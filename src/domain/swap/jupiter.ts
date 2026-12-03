@@ -11,6 +11,7 @@ import { withTimeout } from '../chains/net';
 import { SwapError } from './swapError';
 import { type SwapQuote, type QuoteParams, NATIVE_TOKEN } from './lifi';
 import { kalyxFeeBps } from './feeRate';
+import { goldFeeBps } from './premium';
 import { getAssociatedTokenAddress } from '../../crypto/solPda';
 import { getAdapter } from '../chains/registry';
 import type { SolanaChainAdapter } from '../chains/SolanaChainAdapter';
@@ -89,24 +90,74 @@ export function parseJupiterError(status: number, json: unknown): SwapError {
   return new SwapError('NO_ROUTE', msg || `Jupiter ${status}`);
 }
 
+/** Prix Jupiter (USD, décimales) gardés 15 s : le devis d'or en fait deux de suite. */
+const PRICE_TTL = 15_000;
+export interface JupiterPrice { usdPrice: number; decimals: number; change24h: number | null }
+const priceCache = new Map<string, JupiterPrice & { at: number }>();
+export async function jupiterPrices(mints: string[]): Promise<Record<string, JupiterPrice>> {
+  const now = Date.now();
+  const out: Record<string, JupiterPrice> = {};
+  const missing = mints.filter((m) => {
+    const c = priceCache.get(m);
+    if (c && now - c.at < PRICE_TTL) out[m] = c;
+    return !out[m];
+  });
+  if (missing.length === 0) return out;
+  try {
+    const res = await withTimeout(fetch(`https://lite-api.jup.ag/price/v3?ids=${missing.join(',')}`), 8_000, () => new Error('timeout'));
+    if (!res.ok) return out;
+    const data = (await res.json()) as Record<string, { usdPrice?: number; decimals?: number; priceChange24h?: number }>;
+    for (const m of missing) {
+      const p = data?.[m];
+      if (p && typeof p.usdPrice === 'number' && p.usdPrice > 0 && typeof p.decimals === 'number') {
+        const v = { at: now, usdPrice: p.usdPrice, decimals: p.decimals, change24h: p.priceChange24h ?? null };
+        priceCache.set(m, v);
+        out[m] = v;
+      }
+    }
+  } catch {
+    // Prix indisponible : l'appelant prend son taux de repli.
+  }
+  return out;
+}
+
 export async function getJupiterQuote(params: QuoteParams): Promise<SwapQuote | null> {
   const slippageBps = Math.round((params.slippage && params.slippage > 0 ? params.slippage : 0.005) * 10_000);
   const inputMint = toMint(params.fromToken);
   const outputMint = toMint(params.toToken);
-  const feeBps = kalyxFeeBps();
-  const feeAccount = params.isEarn || feeBps === 0 ? null : await feeAccountFor(inputMint, outputMint);
-  const url = new URL(`${JUPITER_API}/quote`);
-  url.searchParams.set('inputMint', inputMint);
-  url.searchParams.set('outputMint', outputMint);
-  url.searchParams.set('amount', params.fromAmount.toString());
-  url.searchParams.set('slippageBps', String(slippageBps));
-  if (feeAccount) url.searchParams.set('platformFeeBps', String(feeBps));
-
-  try {
-    const res = await withTimeout(fetch(url.toString()), TIMEOUT, () => new Error('timeout'));
+  const quoteUrl = (feeBps: number) => {
+    const url = new URL(`${JUPITER_API}/quote`);
+    url.searchParams.set('inputMint', inputMint);
+    url.searchParams.set('outputMint', outputMint);
+    url.searchParams.set('amount', params.fromAmount.toString());
+    url.searchParams.set('slippageBps', String(slippageBps));
+    if (feeBps > 0) url.searchParams.set('platformFeeBps', String(feeBps));
+    return url.toString();
+  };
+  const fetchQuote = async (feeBps: number) => {
+    const res = await withTimeout(fetch(quoteUrl(feeBps)), TIMEOUT, () => new Error('timeout'));
     if (!res.ok) throw parseJupiterError(res.status, await res.json().catch(() => ({})));
     const data = await res.json();
     if (!data?.outAmount) throw new SwapError('NO_ROUTE', 'Jupiter: devis vide');
+    return data;
+  };
+
+  try {
+    let feeBps = params.isEarn ? 0 : params.feeBps ?? kalyxFeeBps();
+    // Or : devis sans commission pour mesurer le coût du marché, puis commission qui complète jusqu'à 2 %.
+    if (params.goldFee && !params.isEarn) {
+      const [bare, prices] = await Promise.all([fetchQuote(0), jupiterPrices([inputMint, outputMint])]);
+      feeBps = goldFeeBps({
+        inAmount: params.fromAmount,
+        outAmount: BigInt(bare.outAmount),
+        inDecimals: prices[inputMint]?.decimals ?? 0,
+        outDecimals: prices[outputMint]?.decimals ?? 0,
+        inUsd: prices[inputMint]?.usdPrice ?? null,
+        outUsd: prices[outputMint]?.usdPrice ?? null,
+      });
+    }
+    const feeAccount = feeBps === 0 ? null : await feeAccountFor(inputMint, outputMint);
+    const data = await fetchQuote(feeAccount ? feeBps : 0);
     // Le fee n'est réellement appliqué que si Jupiter le confirme dans sa réponse.
     const appliedFeeBps = feeAccount ? Number(data.platformFee?.feeBps ?? 0) : 0;
 

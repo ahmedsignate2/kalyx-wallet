@@ -171,7 +171,7 @@ type State = {
   /** Taux à appliquer à un swap de ce montant (USD, s'il est connu), et l'applique. */
   applyRate: (usd?: number) => number;
   /** Déclare un swap envoyé (vérifié on-chain par le relais), sans jamais bloquer l'app. */
-  reportSwap: (s: { address: string; family: string; chainId?: number; tx: string; usd: number }) => void;
+  reportSwap: (s: { address: string; family: string; chainId?: number; tx: string; usd: number; feeApplied?: number }) => void;
 };
 
 /** Taux payé hors premier swap gratuit (même règle que le relais). */
@@ -250,12 +250,13 @@ export const useReferral = create<State>((set, get) => ({
     return bps;
   },
 
-  reportSwap: ({ address, family, chainId, tx, usd }) => {
+  reportSwap: ({ address, family, chainId, tx, usd, feeApplied }) => {
     const me = get().address;
     const s = get().status;
     // Premier swap gratuit consommé (taux 0 appliqué), même sur un réseau que le relais
     // ne vérifie pas : noté sur l'appareil ET au relais, pour qu'une réinstallation ne le rende pas.
-    if (s?.firstFree && me && kalyxFeeBps() === 0) {
+    // Un échange or/ETH/BTC paie sa commission (premium.ts) : il ne consomme pas la gratuité.
+    if (s?.firstFree && me && kalyxFeeBps() === 0 && !(feeApplied && feeApplied > 0)) {
       set({ firstFreeUsed: true });
       void readPersisted().then((p) => writePersisted({ ...p, firstFreeUsed: [...p.firstFreeUsed, me.toLowerCase()].slice(-20) }));
       void consume(me);
