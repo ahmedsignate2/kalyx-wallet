@@ -46,6 +46,8 @@ export interface GoldPrices {
   sol: number;
   /** Variation de l'or sur 24 h, en %. */
   change24h: number | null;
+  /** Prix de l'once sur 7 jours (courbe de l'onglet Or). */
+  spark: number[];
 }
 
 export async function readGoldPrices(fiat: string): Promise<GoldPrices | null> {
@@ -53,7 +55,7 @@ export async function readGoldPrices(fiat: string): Promise<GoldPrices | null> {
   const p = (id: string) => list.find((c) => c.id === id);
   const g = p(GOLD_COINGECKO_ID), u = p('usd-coin'), s = p('solana');
   if (!g?.price || !u?.price || !s?.price) return null;
-  return { goldOz: g.price, usdc: u.price, sol: s.price, change24h: Number.isFinite(g.change24h) ? g.change24h : null };
+  return { goldOz: g.price, usdc: u.price, sol: s.price, change24h: Number.isFinite(g.change24h) ? g.change24h : null, spark: (g.sparkline ?? []).filter((n) => n > 0) };
 }
 
 export type GoldSource = { token: 'usdc' | 'sol'; amount: bigint };

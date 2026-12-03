@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text } from 'react-native';
 import { router } from 'expo-router';
+import Svg, { Defs, LinearGradient as SvgGradient, Path, Polygon, Stop } from 'react-native-svg';
 import { Button, Card, Sheet, AmountKeypad, Pressable as KPressable } from './kit';
 import { ConfirmUnlock } from './ConfirmUnlock';
 import { fonts, useTheme } from './theme';
@@ -35,12 +36,16 @@ export function GoldPanel() {
   const [pending, setPending] = useState<GoldPending | null>(null);
   const [side, setSide] = useState<'buy' | 'sell' | null>(null);
   const [finishing, setFinishing] = useState<GoldSource | null>(null);
+  /** Lecture du solde ou du prix en échec (réseau) : on le dit, avec « Réessayer », au lieu de « … » sans fin. */
+  const [failed, setFailed] = useState(false);
+  const [retrying, setRetrying] = useState(false);
 
   const load = useCallback(async () => {
     if (!owner) return;
     const [b, p, pend] = await Promise.all([readGoldBalances(owner).catch(() => null), readGoldPrices(fiat).catch(() => null), readGoldPending(owner)]);
     if (b) setBal(b);
     if (p) setPrices(p);
+    setFailed(!b || !p);
     setPending(pend);
   }, [owner, fiat]);
   useEffect(() => {
@@ -58,28 +63,50 @@ export function GoldPanel() {
   return (
     <View style={{ gap: 12 }}>
       <Card>
-        <View style={{ gap: 14 }}>
+        <View style={{ gap: 16 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
-              <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: GOLD }} />
-            </View>
+            <GoldNugget size={52} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={{ fontSize: 17, fontFamily: fonts.bold, color: colors.text }}>{t('tabGold')}</Text>
-              <Text style={{ fontSize: 13.5, color: colors.textSecondary }}>
-                {perGram ? fill(t('goldPerGram'), { price: `${formatFiat(perGram)} ${sym}` }) : '…'}
-                {prices?.change24h != null ? `  ${prices.change24h >= 0 ? '+' : ''}${prices.change24h.toFixed(2).replace('.', ',')} %` : ''}
-              </Text>
+              <Text style={{ fontSize: 13, color: colors.textTertiary }}>XAUt0 · Tether</Text>
             </View>
-            <View style={{ alignItems: 'flex-end', gap: 2 }}>
-              <Text style={{ fontSize: 17, fontFamily: fonts.bold, color: colors.text }}>{grams === null ? '…' : `${fmtG(grams)} g`}</Text>
-              <Text style={{ fontSize: 13.5, color: colors.textSecondary }}>{grams !== null && perGram ? `${formatFiat(grams * perGram)} ${sym}` : ''}</Text>
-            </View>
+            {prices?.change24h != null ? (
+              <View style={{ paddingHorizontal: 10, height: 28, borderRadius: 14, justifyContent: 'center', backgroundColor: colors.surface2 }}>
+                <Text style={{ fontSize: 13.5, fontFamily: fonts.semibold, color: prices.change24h >= 0 ? colors.up : colors.down }}>
+                  {`${prices.change24h >= 0 ? '+' : '−'}${Math.abs(prices.change24h).toFixed(2).replace('.', ',')} %`}
+                </Text>
+              </View>
+            ) : null}
           </View>
-          <Text style={{ fontSize: 13, lineHeight: 18, color: colors.textTertiary }}>{t('goldSub')}</Text>
+
+          <View style={{ gap: 2 }}>
+            <Text style={{ fontSize: 34, lineHeight: 40, fontFamily: fonts.bold, letterSpacing: -0.8, color: colors.text }}>{grams === null ? '…' : `${fmtG(grams)} g`}</Text>
+            <Text style={{ fontSize: 15, color: colors.textSecondary }}>{grams !== null && perGram ? `≈ ${formatFiat(grams * perGram)} ${sym}` : ' '}</Text>
+          </View>
+
+          {prices && prices.spark.length > 1 ? (
+            <View style={{ gap: 6 }}>
+              <GoldSpark points={prices.spark} height={84} />
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={{ fontSize: 12.5, color: colors.textTertiary }}>{t('goldChart7d')}</Text>
+                <Text style={{ fontSize: 12.5, fontFamily: fonts.semibold, color: colors.textSecondary }}>{perGram ? fill(t('goldPerGram'), { price: `${formatFiat(perGram)} ${sym}` }) : ''}</Text>
+              </View>
+            </View>
+          ) : (
+            <Text style={{ fontSize: 13.5, color: colors.textSecondary }}>{perGram ? fill(t('goldPerGram'), { price: `${formatFiat(perGram)} ${sym}` }) : '…'}</Text>
+          )}
+
+          {failed && (!bal || !prices) ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Text style={{ flex: 1, fontSize: 13.5, lineHeight: 19, color: colors.textSecondary }}>{t('goldLoadFailed')}</Text>
+              <Button label={t('retry')} variant="secondary" size="sm" loading={retrying} onPress={() => { setRetrying(true); void load().finally(() => setRetrying(false)); }} />
+            </View>
+          ) : null}
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <View style={{ flex: 1 }}><Button label={t('goldBuy')} onPress={() => setSide('buy')} disabled={!prices || !bal} /></View>
             <View style={{ flex: 1 }}><Button label={t('goldSell')} variant="secondary" onPress={() => setSide('sell')} disabled={!prices || !bal || bal.gold === 0n} /></View>
           </View>
+          <Text style={{ fontSize: 12.5, lineHeight: 17, color: colors.textTertiary }}>{t('goldSub')}</Text>
         </View>
       </Card>
 
@@ -110,6 +137,52 @@ export function GoldPanel() {
         onDone={() => setFinishing(null)}
         onCancel={() => setFinishing(null)}
       />
+    </View>
+  );
+}
+
+/** Pépite d'or facettée (dessin Kalyx), en SVG : nette à toute taille, sans image à charger. */
+function GoldNugget({ size }: { size: number }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={size * 0.66} height={size * 0.66} viewBox="0 0 64 64">
+        <Defs>
+          <SvgGradient id="gA" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#FFF1B8" /><Stop offset="1" stopColor="#E2B33C" /></SvgGradient>
+          <SvgGradient id="gB" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#E9BE4A" /><Stop offset="1" stopColor="#A87A12" /></SvgGradient>
+          <SvgGradient id="gC" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#B8891C" /><Stop offset="1" stopColor="#6E4E08" /></SvgGradient>
+        </Defs>
+        <Polygon points="14,26 30,8 46,14 54,32 46,50 26,56 10,42" fill="url(#gB)" />
+        <Polygon points="14,26 30,8 46,14 34,30" fill="url(#gA)" />
+        <Polygon points="34,30 46,14 54,32 46,50" fill="url(#gB)" />
+        <Polygon points="10,42 14,26 34,30 26,56" fill="url(#gC)" />
+        <Polygon points="26,56 34,30 46,50" fill="#8C6410" />
+        <Polygon points="22,20 30,12 34,16 26,24" fill="#FFFBEA" opacity={0.75} />
+      </Svg>
+    </View>
+  );
+}
+
+/** Courbe du prix sur 7 jours, trait doré et dégradé dessous. */
+function GoldSpark({ points: raw, height }: { points: number[]; height: number }) {
+  const [w, setW] = useState(0);
+  // 168 points horaires : moyennés par paquets (~40 points), courbe lisible et sans dents.
+  const step = Math.max(1, Math.floor(raw.length / 40));
+  const points = raw.reduce<number[]>((acc, _, i) => (i % step === 0 ? [...acc, raw.slice(i, i + step).reduce((a, b) => a + b, 0) / raw.slice(i, i + step).length] : acc), []);
+  const min = Math.min(...points), max = Math.max(...points), span = max - min || 1;
+  const xy = points.map((v, i) => [(i / (points.length - 1)) * w, 4 + (1 - (v - min) / span) * (height - 8)] as const);
+  const line = xy.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+  return (
+    <View style={{ height }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+      {w > 0 ? (
+        <Svg width={w} height={height}>
+          <Defs>
+            <SvgGradient id="gs" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={GOLD} stopOpacity={0.28} /><Stop offset="1" stopColor={GOLD} stopOpacity={0} /></SvgGradient>
+          </Defs>
+          <Path d={`${line} L${w} ${height} L0 ${height} Z`} fill="url(#gs)" />
+          <Path d={line} stroke={GOLD} strokeWidth={2.2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+        </Svg>
+      ) : null}
     </View>
   );
 }
@@ -190,8 +263,8 @@ function GoldSheet({ side, owner, bal, prices, onClose, onDone }: { side: 'buy' 
       </Text>
       <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }}>
         {(side === 'buy' ? [10, 50, 100] : [10, 50]).map((v) => (
-          <KPressable key={v} onPress={() => { haptic.selection(); setAll(false); setText(String(v)); }} style={{ paddingHorizontal: 14, height: 34, borderRadius: 17, backgroundColor: colors.surface2, justifyContent: 'center' }}>
-            <Text style={{ fontSize: 14, fontFamily: fonts.semibold, color: colors.text }}>{`${v} ${sym}`}</Text>
+          <KPressable key={v} onPress={() => { haptic.selection(); setAll(false); setText(String(v)); }} accessibilityState={{ selected: !all && text === String(v) }} style={{ paddingHorizontal: 14, height: 34, borderRadius: 17, backgroundColor: !all && text === String(v) ? colors.text : colors.surface2, justifyContent: 'center' }}>
+            <Text style={{ fontSize: 14, fontFamily: fonts.semibold, color: !all && text === String(v) ? colors.bg : colors.text }}>{`${v} ${sym}`}</Text>
           </KPressable>
         ))}
         {side === 'sell' ? (
