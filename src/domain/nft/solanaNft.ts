@@ -29,18 +29,22 @@ export class NftUnavailableError extends Error {
 
 interface DasAsset {
   id?: string;
+  /** `MplCoreCollection`, `V1_COLLECTION`… : une collection n'est pas un NFT à afficher. */
+  interface?: string;
   burnt?: boolean;
   compression?: { compressed?: boolean };
   grouping?: { group_key?: string; group_value?: string; collection_metadata?: { name?: string | null } }[];
-  content?: { metadata?: { name?: string | null; attributes?: unknown }; links?: { image?: string | null }; files?: { uri?: string; cdn_uri?: string; mime?: string }[] };
+  content?: { json_uri?: string; metadata?: { name?: string | null; attributes?: unknown }; links?: { image?: string | null }; files?: { uri?: string; cdn_uri?: string; mime?: string }[] };
 }
+
+const isCollection = (a: DasAsset) => /collection/i.test(a.interface ?? '');
 
 export function parseDasNfts(json: unknown): NftItem[] {
   const items = (json as { result?: { items?: DasAsset[] } } | null)?.result?.items;
   if (!Array.isArray(items)) return [];
   const out: NftItem[] = [];
   for (const a of items) {
-    if (!a?.id || a.burnt) continue;
+    if (!a?.id || a.burnt || isCollection(a)) continue;
     const name = (a.content?.metadata?.name ?? '').trim();
     const group = a.grouping?.find((g) => g.group_key === 'collection');
     const collection = (group?.collection_metadata?.name ?? '').trim();
@@ -87,5 +91,29 @@ export async function getSolanaNfts(chain: ChainConfig, address: string): Promis
   );
   const json = (await res.json()) as { result?: unknown; error?: { message?: string } };
   if (!json?.result) throw new Error(`DAS: ${json?.error?.message ?? res.status}`);
-  return parseDasNfts(json);
+  const nfts = parseDasNfts(json);
+  await fillMissingImages(nfts, json);
+  return nfts;
+}
+
+/**
+ * Image absente côté DAS : l'indexeur n'a pas (encore) relu les métadonnées,
+ * par exemple un NFT frappé quand son serveur ne répondait pas. On lit
+ * nous-mêmes le JSON (HTTPS seulement, 12 au plus, 5 s chacun).
+ */
+export async function fillMissingImages(nfts: NftItem[], json: unknown): Promise<void> {
+  const items = (json as { result?: { items?: DasAsset[] } } | null)?.result?.items ?? [];
+  const uri = new Map(items.map((a) => [a.id, a.content?.json_uri ?? ''] as const));
+  const todo = nfts.filter((n) => !n.image && /^https:\/\//.test(uri.get(n.tokenId) ?? '')).slice(0, 12);
+  await Promise.all(
+    todo.map(async (n) => {
+      try {
+        const res = await withTimeout(fetch(uri.get(n.tokenId)!), 5_000, () => new Error('timeout'));
+        const meta = (await res.json()) as { image?: unknown };
+        if (typeof meta?.image === 'string' && /^(https|ipfs|ar):\/\//.test(meta.image)) n.image = displayableImage(meta.image, /\.svg($|\?)/i.test(meta.image));
+      } catch {
+        /* reste sans image : la carte affiche le nom */
+      }
+    }),
+  );
 }
