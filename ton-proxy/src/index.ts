@@ -16,6 +16,9 @@ import { etherscanError, resolveApi, sanitizeJsonBody, type ApiKeys, type ApiRou
 import { formBody, isSessionId, keyMode, sessionForm, stripeError, STRIPE_API, trimSession } from './stripe';
 import { ACTIVE_USD, addrKey, codeFor, isAddress, isCode, isDeviceId, maskAddress, MIGRATIONS, parseSwapReport, rateFor, savedOn, SCHEMA, type RefFacts } from './referral';
 import { ALCHEMY_SLUGS } from './rpc';
+import { ambassadorVerdict, claimMessage, NFT_SCHEMA, COLLECTIONS, CORE_PROGRAM, compileMessage, freshSigner, importSigner, inLaunchWindow, isBetaCode, isNftKind, isSolAddress, launchVerdict, mintIx, NFT_DESCRIPTIONS, NFT_NAMES, PENDING_MS, serializeTx, sign, toBase64, LAUNCH_CAP, LAUNCH_START, type NftKind, type Verdict } from './nft';
+import { NFT_ART } from './nftArt';
+import { recoverSigner } from './evmSig';
 import { API_HOST, buyParams, canonicalIp, isTxId, quoteQuery, signedBuyUrl, trimCurrencies, trimQuote, trimRegion, trimTx, type MoonpayEnvName } from './moonpay';
 
 export interface Env {
@@ -53,6 +56,8 @@ export interface Env {
   REF_DB?: D1Database;
   /** Commission standard Kalyx, en points de base (défaut 50 = 0,50 %). */
   STANDARD_FEE_BPS?: string;
+  /** NFT Kalyx : clé déléguée des collections (base58) — SECRET : `wrangler secret put NFT_AUTHORITY_KEY`. */
+  NFT_AUTHORITY_KEY?: string;
 }
 
 const json = (status: number, body: unknown, extra: Record<string, string> = {}) =>
@@ -82,6 +87,7 @@ export default {
     if (url.pathname.startsWith('/moonpay/')) return moonpay(request, url, env, ctx, corsHeaders);
     if (url.pathname === '/stripe/session') return stripe(request, url, env, corsHeaders);
     if (url.pathname.startsWith('/referral/')) return referral(request, url, env, corsHeaders);
+    if (url.pathname.startsWith('/kalyx-nft/')) return kalyxNft(request, url, env, corsHeaders);
     if (url.pathname.startsWith('/rpc/')) return rpc(request, url, env, ctx, corsHeaders);
     if (url.pathname === '/v1/erc20') return erc20(request, env, ctx, corsHeaders);
     if (url.pathname.startsWith('/nft/')) return nft(request, url, env, ctx, corsHeaders);
@@ -742,4 +748,176 @@ async function verifySwap(s: { address: string; chain: 'evm' | 'solana'; chainId
   if (!tx) return 'pending';
   if (tx.meta?.err) return 'tx failed';
   return tx.transaction?.message?.accountKeys?.[0] === s.address ? 'ok' : 'not sender';
+}
+
+/* ── NFT Kalyx : visuels, métadonnées et frappe autorisée, voir src/nft.ts ─── */
+let nftSchemaReady = false;
+
+async function kalyxNft(request: Request, url: URL, env: Env, corsHeaders: Record<string, string>): Promise<Response> {
+  const reply = (status: number, body: unknown) => json(status, body, { ...corsHeaders, 'cache-control': 'no-store' });
+
+  // Visuels et métadonnées : publics, immuables, lus par les wallets et explorateurs.
+  const asset = url.pathname.match(/^\/kalyx-nft\/(img|meta)\/(launch|ambassador|beta|founder)(-collection)?\.(png|json)$/);
+  if (asset && request.method === 'GET') {
+    const [, type, kind, coll, ext] = asset as unknown as [string, 'img' | 'meta', NftKind | 'founder', string | undefined, string];
+    const cache = { ...corsHeaders, 'cache-control': 'public, max-age=86400' };
+    if (type === 'img' && ext === 'png' && !coll) {
+      const bytes = Uint8Array.from(atob(NFT_ART[kind]), (c) => c.charCodeAt(0));
+      return new Response(bytes, { status: 200, headers: { 'content-type': 'image/png', ...cache } });
+    }
+    if (type === 'meta' && ext === 'json') {
+      const image = `${url.origin}/kalyx-nft/img/${kind}.png`;
+      const name = coll ? NFT_NAMES[kind].replace('Kalyx · ', 'Kalyx ') : NFT_NAMES[kind];
+      const body = { name, symbol: 'KALYX', description: NFT_DESCRIPTIONS[kind], image, external_url: 'https://kalyxwallet.com', attributes: coll ? [] : [{ trait_type: 'Type', value: kind }], properties: { category: 'image', files: [{ uri: image, type: 'image/png' }] } };
+      return json(200, body, cache);
+    }
+    return reply(404, { error: 'not found' });
+  }
+
+  const db = env.REF_DB;
+  if (!db) return reply(503, { error: 'nft not configured' });
+  const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
+  const limiter = request.method === 'POST' ? env.LIMITER_WRITE : env.LIMITER;
+  if (limiter) {
+    const { success } = await limiter.limit({ key: `nft:${ip}` });
+    if (!success) return json(429, { error: 'rate limited' }, { ...corsHeaders, 'retry-after': '10' });
+  }
+  if (!nftSchemaReady) {
+    await db.batch(NFT_SCHEMA.map((q) => db.prepare(q)));
+    nftSchemaReady = true;
+  }
+  const now = Date.now();
+  const helius = env.HELIUS_KEY ? `https://mainnet.helius-rpc.com/?api-key=${env.HELIUS_KEY}` : null;
+  const solRpc = async (method: string, params: unknown[]) => {
+    if (!helius) throw new Error('no rpc');
+    const res = await fetch(helius, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
+    return ((await res.json().catch(() => null)) as { result?: unknown } | null)?.result ?? null;
+  };
+  /** Le NFT préparé a-t-il été frappé (compte Core existant) ? */
+  const minted = async (assetAddr: string) => {
+    const r = (await solRpc('getAccountInfo', [assetAddr, { encoding: 'base64', commitment: 'confirmed' }])) as { value?: { owner?: string } | null } | null;
+    return r?.value?.owner === CORE_PROGRAM;
+  };
+  type Claim = { kind: NftKind; status: string; asset: string; created_at: number; device: string; owner: string };
+
+  /** Droits et réclamations d'un wallet. Une frappe en attente déjà passée on-chain devient « done ». */
+  const facts = async (address: string) => {
+    const key = addrKey(address);
+    const [reg, friends, windowClaims, claims, beta] = await Promise.all([
+      db.prepare('SELECT created_at FROM ref_codes WHERE address = ?').bind(key).first<{ created_at: number }>(),
+      db.prepare('SELECT COUNT(*) AS n FROM ref_links WHERE referrer = ? AND activated_at IS NOT NULL').bind(key).first<{ n: number }>(),
+      db.prepare("SELECT COUNT(*) AS n FROM nft_claims WHERE kind = 'launch' AND in_window = 1 AND (status = 'done' OR created_at > ?)").bind(now - PENDING_MS).first<{ n: number }>(),
+      db.prepare('SELECT kind, status, asset, created_at, device, owner FROM nft_claims WHERE address = ?').bind(key).all<Claim>(),
+      db.prepare('SELECT code FROM nft_beta WHERE used_by = ?').bind(key).first<{ code: string }>(),
+    ]);
+    const byKind: Partial<Record<NftKind, Claim>> = {};
+    for (const c of claims.results ?? []) {
+      if (c.status === 'pending' && now - c.created_at > 15_000 && (await minted(c.asset).catch(() => false))) {
+        await db.prepare("UPDATE nft_claims SET status = 'done' WHERE kind = ? AND address = ?").bind(c.kind, key).run();
+        c.status = 'done';
+      }
+      byKind[c.kind] = c;
+    }
+    const registeredAt = reg?.created_at ?? null;
+    const verdicts: Record<NftKind, Verdict> = {
+      launch: launchVerdict(registeredAt, windowClaims?.n ?? 0),
+      ambassador: ambassadorVerdict(friends?.n ?? 0),
+      beta: beta ? 'ok' : 'code',
+    };
+    return { key, registeredAt, friends: friends?.n ?? 0, windowClaims: windowClaims?.n ?? 0, byKind, verdicts, betaCode: beta?.code ?? null };
+  };
+  const pub = (f: Awaited<ReturnType<typeof facts>>) => ({
+    open: Object.values(COLLECTIONS).every(Boolean) && !!env.NFT_AUTHORITY_KEY,
+    launchStart: LAUNCH_START,
+    launchLeft: Math.max(0, LAUNCH_CAP - f.windowClaims),
+    friends: f.friends,
+    nfts: Object.fromEntries(
+      (['launch', 'ambassador', 'beta'] as NftKind[]).map((k) => {
+        const c = f.byKind[k];
+        return [k, { verdict: f.verdicts[k], claimed: c?.status === 'done', asset: c?.status === 'done' ? c.asset : null, pending: c?.status === 'pending' && now - c.created_at < PENDING_MS }];
+      }),
+    ),
+  });
+
+  try {
+    if (url.pathname === '/kalyx-nft/status' && request.method === 'GET') {
+      const address = url.searchParams.get('address') ?? '';
+      if (!isAddress(address)) return reply(400, { error: 'bad address' });
+      return reply(200, pub(await facts(address)));
+    }
+    if (request.method !== 'POST') return reply(405, { error: 'method not allowed' });
+    if (Number(request.headers.get('content-length') ?? '0') > 2048) return reply(400, { error: 'bad body' });
+    const b = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!b || typeof b !== 'object') return reply(400, { error: 'bad body' });
+    if (!isNftKind(b.kind)) return reply(400, { error: 'bad kind' });
+    if (!isAddress(b.address)) return reply(400, { error: 'bad address' });
+    const kind = b.kind;
+    const address = b.address.trim();
+
+    if (url.pathname === '/kalyx-nft/confirm') {
+      return reply(200, pub(await facts(address)));
+    }
+
+    if (url.pathname === '/kalyx-nft/prepare') {
+      if (!isSolAddress(b.owner)) return reply(400, { error: 'bad owner' });
+      if (!isDeviceId(b.device)) return reply(400, { error: 'bad device' });
+      const owner = b.owner;
+      const collection = COLLECTIONS[kind];
+      if (!collection || !env.NFT_AUTHORITY_KEY || !helius) return reply(503, { error: 'not open' });
+
+      // Le wallet du parrainage doit être celui qui reçoit : signature EVM, ou la même adresse Solana (elle paie et signe la frappe).
+      if (/^0x[0-9a-fA-F]{40}$/.test(address)) {
+        if (!env.ALCHEMY_KEY) return reply(503, { error: 'not open' });
+        const signer = await recoverSigner(claimMessage(kind, owner), String(b.sig ?? ''), `https://eth-mainnet.g.alchemy.com/v2/${env.ALCHEMY_KEY}`);
+        if (signer !== addrKey(address)) return reply(401, { error: 'bad signature' });
+      } else if (address !== owner) {
+        return reply(400, { error: 'owner mismatch' });
+      }
+
+      const f = await facts(address);
+      const prev = f.byKind[kind];
+      if (prev?.status === 'done') return reply(409, { error: 'claimed' });
+      if (prev?.status === 'pending') {
+        if (now - prev.created_at < PENDING_MS) return reply(409, { error: 'pending' });
+        if (await minted(prev.asset)) {
+          await db.prepare("UPDATE nft_claims SET status = 'done' WHERE kind = ? AND address = ?").bind(kind, f.key).run();
+          return reply(409, { error: 'claimed' });
+        }
+      }
+      let verdict = f.verdicts[kind];
+      let betaCode: string | null = null;
+      if (kind === 'beta' && verdict !== 'ok') {
+        if (!isBetaCode(b.code)) return reply(403, { error: 'code' });
+        const row = await db.prepare('SELECT used_by FROM nft_beta WHERE code = ?').bind(b.code).first<{ used_by: string | null }>();
+        if (!row) return reply(404, { error: 'unknown code' });
+        if (row.used_by && row.used_by !== f.key) return reply(409, { error: 'code used' });
+        verdict = 'ok';
+        betaCode = b.code;
+      }
+      if (verdict !== 'ok') return reply(403, { error: verdict });
+      // Un NFT de chaque sorte par téléphone et par adresse Solana : plusieurs wallets ne multiplient pas les NFT.
+      if (await db.prepare('SELECT 1 FROM nft_claims WHERE kind = ? AND device = ? AND address <> ?').bind(kind, b.device, f.key).first()) return reply(409, { error: 'device used' });
+      if (await db.prepare('SELECT 1 FROM nft_claims WHERE kind = ? AND owner = ? AND address <> ?').bind(kind, owner, f.key).first()) return reply(409, { error: 'owner used' });
+
+      const bh = (await solRpc('getLatestBlockhash', [{ commitment: 'confirmed' }])) as { value?: { blockhash?: string } } | null;
+      const blockhash = bh?.value?.blockhash;
+      if (!blockhash) return reply(502, { error: 'rpc unavailable' });
+      const authority = await importSigner(env.NFT_AUTHORITY_KEY);
+      const fresh = await freshSigner();
+      const ix = mintIx({ owner, asset: fresh.address, collection, authority: authority.address, name: NFT_NAMES[kind], uri: `${url.origin}/kalyx-nft/meta/${kind}.json` });
+      const { message, signers } = compileMessage(owner, [ix], blockhash);
+      const tx = serializeTx(message, signers, { [fresh.address]: await sign(fresh.key, message), [authority.address]: await sign(authority.key, message) });
+
+      const inWindow = kind === 'launch' && f.registeredAt !== null && inLaunchWindow(f.registeredAt) ? 1 : 0;
+      await db
+        .prepare("INSERT OR REPLACE INTO nft_claims (kind, address, owner, device, asset, status, in_window, created_at) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)")
+        .bind(kind, f.key, owner, b.device, fresh.address, inWindow, now)
+        .run();
+      if (betaCode) await db.prepare('UPDATE nft_beta SET used_by = ? WHERE code = ? AND used_by IS NULL').bind(f.key, betaCode).run();
+      return reply(200, { tx: toBase64(tx), asset: fresh.address, collection, authority: authority.address });
+    }
+  } catch {
+    return reply(502, { error: 'nft unavailable' });
+  }
+  return reply(404, { error: 'not found' });
 }

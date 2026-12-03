@@ -184,6 +184,15 @@ export default function Invite() {
           </KPressable>
         ) : null}
 
+        {/* NFT Kalyx : I was there, Ambassador, Beta. */}
+        <KPressable onPress={() => router.push('/kalyx-nfts' as never)} haptic="light" accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 16, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, padding: 16 }}>
+          <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+            <KalyxLogo size={22} color={colors.text} />
+          </View>
+          <Text style={{ flex: 1, fontSize: 16, fontFamily: fonts.bold, color: colors.text }}>{t('knftTitle')}</Text>
+          <Icon name="forward" size={16} color={colors.textTertiary} />
+        </KPressable>
+
         {/* Saisie du code (tant qu'aucun parrain ni swap) ; sinon, rappel du code utilisé. */}
         {redeemed ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, justifyContent: 'center' }}>

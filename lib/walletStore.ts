@@ -331,7 +331,8 @@ interface WalletState {
   signBitcoinPsbt: (unlock: Unlock, psbtBase64: string, options?: { finalize?: boolean; signInputs?: number[] }) => Promise<string>;
 
   // Signature pour WalletConnect (requêtes dApp)
-  signMessage: (unlock: Unlock, message: string) => Promise<string>;
+  /** `appFlow` : message composé par l'app elle-même (réclamation de NFT Kalyx), hors liste blanche des dApps. */
+  signMessage: (unlock: Unlock, message: string, opts?: { appFlow?: boolean }) => Promise<string>;
   /** `expectedChainId` : réseau de la demande ; un `domain.chainId` différent est refusé (rejeu sur un autre réseau). */
   signTypedData: (unlock: Unlock, typedData: { domain: unknown; types: Record<string, unknown>; message: unknown }, expectedChainId?: number) => Promise<string>;
   /**
@@ -2631,8 +2632,8 @@ export const useWallet = create<WalletState>((set, get) => ({
     return isHex ? hex.encode(finalBytes) : base64.encode(finalBytes);
   },
 
-  signMessage: async (unlock, message) => {
-    await (await import('./whitelistStore')).assertDappAllowed(); // un message signé peut autoriser un transfert
+  signMessage: async (unlock, message, opts) => {
+    if (!opts?.appFlow) await (await import('./whitelistStore')).assertDappAllowed(); // un message signé peut autoriser un transfert
     const { account, activeWalletId, wallets } = get();
     if (!account) throw new Error('Aucun compte');
     const pk = await revealEvmSigningKey(wallets, activeWalletId, account.index, unlock);

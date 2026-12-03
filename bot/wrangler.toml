@@ -10,12 +10,20 @@ WEB_APP_URL = "https://app.kalyxwallet.com"
 SITE_URL = "https://kalyxwallet.com"
 DOWNLOAD_URL = "https://kalyxwallet.com/download"
 SUPPORT_URL = "https://t.me/kalyxntw"
+# Groupe testeurs (NFT Beta) : envoyer /chatid dans le groupe pour obtenir l'identifiant.
+TESTERS_CHAT_ID = ""
 
 # Base SQL (adresses suivies, alertes de prix) — `wrangler d1 create kalyx-bot` puis coller l'id.
 [[d1_databases]]
 binding = "DB"
 database_name = "kalyx-bot"
 database_id = "a363a54e-a4f2-4d00-b2fa-0de2f2311ad3"
+
+# Base du relais (parrainage + NFT Kalyx) : le bot n'y écrit que les codes Beta (table nft_beta).
+[[d1_databases]]
+binding = "REF_DB"
+database_name = "kalyx-referral"
+database_id = "698065e6-48f9-4039-9b33-307d0b81ede7"
 
 # Cache des prix / limitation de débit — `wrangler kv namespace create CACHE`.
 [[kv_namespaces]]

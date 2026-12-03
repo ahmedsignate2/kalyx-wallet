@@ -24,7 +24,8 @@ import { Platform } from 'react-native';
 import * as Application from 'expo-application';
 import { kalyxFeeBps, setKalyxFeeBps, STANDARD_FEE_BPS } from '../src/domain/swap/feeRate';
 
-const BASE = (process.env.EXPO_PUBLIC_KALYX_RELAY_URL || process.env.EXPO_PUBLIC_RAMP_PROXY_URL || TON_PROXY_URL || '').replace(/\/+$/, '');
+export const RELAY_BASE = (process.env.EXPO_PUBLIC_KALYX_RELAY_URL || process.env.EXPO_PUBLIC_RAMP_PROXY_URL || TON_PROXY_URL || '').replace(/\/+$/, '');
+const BASE = RELAY_BASE;
 
 /** Alphabet sans 0/O/1/I/L : un code se dicte sans erreur. */
 const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
@@ -96,7 +97,7 @@ export type RefStatus = {
 
 export type RedeemError = 'unknown' | 'own' | 'used' | 'swapped' | 'network';
 
-async function api<T>(path: string, init?: RequestInit): Promise<{ ok: true; data: T } | { ok: false; status: number; error: string }> {
+export async function api<T>(path: string, init?: RequestInit): Promise<{ ok: true; data: T } | { ok: false; status: number; error: string }> {
   if (!BASE) return { ok: false, status: 0, error: 'no relay' };
   try {
     const res = await fetch(`${BASE}${path}`, { ...init, headers: { accept: 'application/json', ...(init?.body ? { 'content-type': 'application/json' } : {}) } });
@@ -144,7 +145,7 @@ const writePersisted = (p: Persisted) => AsyncStorage.setItem(KEY, JSON.stringif
 /** Identifiant de l'appareil : un code par appareil neuf. Android ID / identifiant
  * fournisseur iOS quand ils existent (ils survivent à une réinstallation), sinon
  * un identifiant aléatoire gardé sur l'appareil. Jamais envoyé en clair : haché. */
-async function deviceId(): Promise<string> {
+export async function deviceId(): Promise<string> {
   try {
     const hw = Platform.OS === 'android' ? Application.getAndroidId() : Platform.OS === 'ios' ? await Application.getIosIdForVendorAsync() : null;
     if (hw) return `h-${bytesToHex(sha256(utf8ToBytes(`kalyx-device:${hw}`))).slice(0, 40)}`;

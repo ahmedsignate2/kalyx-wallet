@@ -58,8 +58,40 @@ export function createBot(env: Env): Bot<Ctx> {
     .url(t(ctx).installApp, env.DOWNLOAD_URL).row()
     .text(t(ctx).changeLanguage, 'lang:menu');
 
+  /*
+   * NFT Beta : lien « t.me/<bot>?start=claim » épinglé dans le sujet fermé du
+   * groupe testeurs. Membre du groupe → code personnel à usage unique, que l'app
+   * envoie au relais (même base D1). Non-membre → rien.
+   */
+  const claimBeta = async (ctx: Ctx) => {
+    if (ctx.chat?.type !== 'private' || !ctx.from) return;
+    if (!env.REF_DB || !env.TESTERS_CHAT_ID) return void (await ctx.reply('The Beta NFT is not open yet.'));
+    const member = await ctx.api.getChatMember(env.TESTERS_CHAT_ID, ctx.from.id).catch(() => null);
+    const ok = !!member && (['creator', 'administrator', 'member'].includes(member.status) || (member.status === 'restricted' && member.is_member));
+    if (!ok) return void (await ctx.reply('Only members of the Kalyx testers group can claim the Beta NFT.'));
+    const id = String(ctx.from.id);
+    let row = await env.REF_DB.prepare('SELECT code, used_by FROM nft_beta WHERE telegram_id = ?').bind(id).first<{ code: string; used_by: string | null }>();
+    if (!row) {
+      const A = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+      const rnd = crypto.getRandomValues(new Uint8Array(8));
+      const code = `KB-${[...rnd].map((b) => A[b % A.length]).join('')}`;
+      await env.REF_DB.prepare('INSERT OR IGNORE INTO nft_beta (code, telegram_id, created_at) VALUES (?, ?, ?)').bind(code, id, Date.now()).run();
+      row = await env.REF_DB.prepare('SELECT code, used_by FROM nft_beta WHERE telegram_id = ?').bind(id).first<{ code: string; used_by: string | null }>();
+    }
+    if (!row) return void (await ctx.reply('Something went wrong, try again in a minute.'));
+    if (row.used_by) return void (await ctx.reply('Your Beta code has already been used. Open Kalyx to see your NFT.'));
+    await ctx.reply(`Your Beta NFT code:\n\n<code>${esc(row.code)}</code>\n\nIn Kalyx: Invite, then Kalyx NFTs, then Beta. Paste the code and claim. It works once, keep it to yourself.`, HTML);
+  };
+  bot.command('claim', claimBeta);
+
+  // Dans un groupe, donne son identifiant (pour TESTERS_CHAT_ID). Information publique, aucun droit.
+  bot.command('chatid', async (ctx) => {
+    if (ctx.chat && ctx.chat.type !== 'private') await ctx.reply(`<code>${ctx.chat.id}</code>`, HTML);
+  });
+
   // Premier /start : on demande la langue. Utilisateur déjà connu : accueil direct.
   bot.command('start', async (ctx) => {
+    if (ctx.match.trim() === 'claim') return claimBeta(ctx);
     const known = ctx.from ? await userLangOrNull(env, ctx.from.id).catch(() => null) : null;
     if (!known) {
       await ctx.reply(`🌐 ${strings('en').chooseLanguage} · ${strings('fr').chooseLanguage} · ${strings('es').chooseLanguage}`, { reply_markup: languageKeyboard() });

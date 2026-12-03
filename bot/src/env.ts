@@ -12,6 +12,10 @@ export interface Env {
   USER_LIMIT?: RateLimiter;
   SCAN_LIMIT?: RateLimiter;
   SCAN_GLOBAL?: RateLimiter;
+  /** Base du relais (parrainage + NFT Kalyx) : le bot y dépose les codes Beta. */
+  REF_DB?: D1Database;
+  /** Identifiant du groupe testeurs (ex. -100…) : seuls ses membres reçoivent un code Beta. */
+  TESTERS_CHAT_ID?: string;
 }
 
 /** Liaison « ratelimit » des Workers : `limit()` répond `success: false` au-delà du quota de la fenêtre. */
