@@ -11,7 +11,7 @@ SITE_URL = "https://kalyxwallet.com"
 DOWNLOAD_URL = "https://kalyxwallet.com/download"
 SUPPORT_URL = "https://t.me/kalyxntw"
 # Groupe testeurs (NFT Beta) : envoyer /chatid dans le groupe pour obtenir l'identifiant.
-TESTERS_CHAT_ID = ""
+TESTERS_CHAT_ID = "-1004446430126"
 
 # Base SQL (adresses suivies, alertes de prix) — `wrangler d1 create kalyx-bot` puis coller l'id.
 [[d1_databases]]

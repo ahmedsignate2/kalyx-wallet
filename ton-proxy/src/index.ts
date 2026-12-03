@@ -763,7 +763,8 @@ async function kalyxNft(request: Request, url: URL, env: Env, corsHeaders: Recor
     const cache = { ...corsHeaders, 'cache-control': 'public, max-age=86400' };
     if (type === 'img' && ext === 'png' && !coll) {
       // Visuel figé à un commit du dépôt public (assets/nft) : l'adresse ne change jamais, Cloudflare le garde en cache.
-      const up = await fetch(`${NFT_ART_BASE}/${kind}.png`, { cf: { cacheTtl: 86400, cacheEverything: true } } as RequestInit);
+      // Seules les réponses 200 restent en cache : une erreur passagère de GitHub ne doit pas coller.
+      const up = await fetch(`${NFT_ART_BASE}/${kind}.png?v=2`, { cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': 86400, '400-599': 0 } } } as RequestInit);
       if (!up.ok) return reply(502, { error: 'image unavailable' });
       return new Response(up.body, { status: 200, headers: { 'content-type': 'image/png', ...cache } });
     }
