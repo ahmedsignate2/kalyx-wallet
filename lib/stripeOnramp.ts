@@ -57,6 +57,16 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   }
 }
 
+export type StripeQuote = { destinationAmount: string; networkFee: number; transactionFee: number; total: number; fiat: string };
+
+/** Devis Stripe (frais, montant reçu, total débité) avant d'ouvrir la page Stripe. */
+export function stripeQuote(p: { chainId: string; symbol: string; amount: number; fiat: string }): Promise<StripeQuote> {
+  const network = stripeNetworkOf(p.chainId);
+  if (!network) return Promise.reject(new StripeRampError('unsupported network', 400));
+  const q = new URLSearchParams({ currency: p.symbol.toLowerCase(), network, amount: String(p.amount), fiat: p.fiat.toLowerCase() });
+  return call<StripeQuote>(`/stripe/quote?${q}`);
+}
+
 /** Ce que Stripe vend dans le pays de l'utilisateur (décidé par le relais), en codes « crypto-réseau ». */
 export const STRIPE_EU_CODES = ['eth-ethereum', 'usdc-ethereum', 'sol-solana', 'btc-bitcoin', 'pol-polygon'];
 export async function stripeAvailableCodes(): Promise<string[]> {

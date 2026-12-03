@@ -1,7 +1,7 @@
 // node --experimental-strip-types --test src/stripe.test.ts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formBody, isSessionId, keyMode, sessionForm, stripeError, trimSession, pairsFor, euRules } from './stripe.ts';
+import { formBody, isSessionId, keyMode, sessionForm, stripeError, trimSession, pairsFor, euRules, stripeQuoteQuery, pickQuote } from './stripe.ts';
 
 const EVM = '0x9858EfFD232B4033E47d90003D41EC34EcaEda94';
 const SOL = 'HAgk14JpMQLgt6rVgv7cBQFJWFto5Dqxi472uT3DKpqk';
@@ -93,4 +93,23 @@ test('pays : hors UE tout est proposé, dans l\'UE ou pays inconnu seulement ce 
   assert.deepEqual(eu, { ok: false, error: 'unavailable in region' });
   assert.ok(sessionForm({ network: 'solana', currency: 'usdc', address: SOL }, null, 'live', 'US').ok);
   assert.deepEqual(sessionForm({ network: 'ethereum', currency: 'doge', address: EVM }, null, 'live', 'US'), { ok: false, error: 'unsupported asset' });
+});
+
+test('devis : paramètres validés et frais lus dans la réponse Stripe', () => {
+  const q = stripeQuoteQuery(new URLSearchParams('currency=sol&network=solana&amount=100&fiat=eur'), 'live', 'FR');
+  assert.ok(q.ok);
+  assert.deepEqual(q.value, [['source_amount', '100.00'], ['source_currency', 'eur'], ['destination_currencies[]', 'sol'], ['destination_networks[]', 'solana']]);
+  assert.deepEqual(stripeQuoteQuery(new URLSearchParams('currency=usdc&network=base&amount=100'), 'live', 'FR'), { ok: false, error: 'unavailable in region' });
+  assert.deepEqual(stripeQuoteQuery(new URLSearchParams('currency=sol&network=solana&amount=0'), 'live', 'US'), { ok: false, error: 'bad amount' });
+  const body = { destination_network_quotes: { base_network: [{ destination_currency: 'eth', destination_network: 'base', destination_amount: '0.0291', fees: { network_fee_monetary: '0.07', transaction_fee_monetary: '4.04' }, source_total_amount: '104.11' }], solana: [{ destination_currency: 'sol', destination_network: 'solana', destination_amount: '0.65', fees: { network_fee_monetary: '0.01', transaction_fee_monetary: '4.04' }, source_total_amount: '104.05' }] } };
+  assert.deepEqual(pickQuote(body, 'sol', 'solana', 'eur'), { destinationAmount: '0.65', networkFee: 0.01, transactionFee: 4.04, total: 104.05, fiat: 'eur' });
+  assert.equal(pickQuote(body, 'eth', 'base', 'usd')?.total, 104.11);
+  assert.equal(pickQuote(body, 'btc', 'bitcoin', 'usd'), null);
+});
+
+test('POL part chez Stripe sous le code matic', () => {
+  const f = sessionForm({ network: 'polygon', currency: 'pol', address: EVM }, null, 'live', 'FR');
+  assert.ok(f.ok && f.value.some(([k, v]) => k === 'destination_currency' && v === 'matic'));
+  const q = stripeQuoteQuery(new URLSearchParams('currency=pol&network=polygon&amount=50'), 'live', 'FR');
+  assert.ok(q.ok && q.value[2][1] === 'matic');
 });

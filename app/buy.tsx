@@ -26,7 +26,7 @@ import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withRep
 import Svg, { Circle, SvgXml } from 'react-native-svg';
 import * as Clipboard from 'expo-clipboard';
 import { Text, Button, Sheet, TokenIcon, AmountKeypad, Input, Pressable as KPressable } from '../ui/kit';
-import { createStripeSession, isStripeSessionId, stripeAvailableCodes, STRIPE_EU_CODES, stripeOrMoonpayTx, stripeSession, StripeRampError } from '../lib/stripeOnramp';
+import { createStripeSession, isStripeSessionId, stripeAvailableCodes, STRIPE_EU_CODES, stripeQuote, type StripeQuote, stripeOrMoonpayTx, stripeSession, StripeRampError } from '../lib/stripeOnramp';
 import { useBuyHistory, type BuyRecord } from '../lib/buyHistory';
 import { useFallbackLogo, nativeCoinLogo } from '../ui/kit/useFallbackLogo';
 import { useTheme } from '../ui/theme';
@@ -222,6 +222,18 @@ function BuyScreenInner() {
   const amountLabel = `${amountText || '0'} ${fiatSym}`;
   const cryptoLabel = (n: number | null | undefined) => `${n == null ? '—' : formatNumber(n)} ${asset?.symbol ?? ''}`;
   const estimate = validAmount && price && price > 0 ? amount / price : null;
+
+  // Devis Stripe sur l'écran de vérification : frais réels et montant reçu, avant d'ouvrir la page Stripe.
+  const [quote, setQuote] = useState<StripeQuote | null>(null);
+  useEffect(() => {
+    setQuote(null);
+    if (step !== 'review' || !asset || !validAmount) return;
+    let alive = true;
+    stripeQuote({ chainId: asset.chainId, symbol: asset.symbol, amount, fiat: fiatCode })
+      .then((q) => alive && setQuote(q))
+      .catch(() => { /* pas de devis : la page Stripe affiche les frais */ });
+    return () => { alive = false; };
+  }, [step, asset, amount, validAmount, fiatCode]);
 
   const openStripe = async () => {
     if (!asset || !address || !validAmount) return;
@@ -445,18 +457,25 @@ function BuyScreenInner() {
           <View style={{ alignItems: 'center', gap: 10, paddingTop: space[2] }}>
             <AssetIcon asset={asset} size={64} />
             <Text tabular style={{ fontSize: 44, lineHeight: 52, fontFamily: fontFamily.bold, letterSpacing: -1, color: colors.text }}>{amountLabel}</Text>
-            <Text tabular style={{ fontSize: 15, color: colors.textSecondary }}>{estimate != null ? fill(t('buyEstimate'), { amount: cryptoLabel(estimate) }) : t('buyStripeFees')}</Text>
+            <Text tabular style={{ fontSize: 15, color: colors.textSecondary }}>{quote ? fill(t('buyYouReceive'), { amount: cryptoLabel(Number(quote.destinationAmount)) }) : estimate != null ? fill(t('buyEstimate'), { amount: cryptoLabel(estimate) }) : t('buyStripeFees')}</Text>
           </View>
           <View style={{ borderRadius: 16, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 18, paddingVertical: 6 }}>
             <Row label={t('payToken')} value={asset.symbol} />
             <Row label={t('network')} value={chainNameOf(asset.chainId) ?? asset.chainId} left={<TokenIcon symbol="" logo={chainIconUrl(asset.chainId)} size={18} />} />
             <Row label={t('buyReceiveOn')} value={shortAddress(address)} />
             <Row label={t('buyProvider')} value="Stripe" left={<StripeLogo size={18} />} />
-            <Row label={t('buyKalyxFees')} value={money(0)} tone={colors.up} last />
+            <Row label={t('buyKalyxFees')} value={money(0)} tone={colors.up} last={!quote} />
+            {quote ? (
+              <>
+                <Row label={t('buyStripeFeeRow')} value={`${formatFiat(quote.transactionFee)} ${fiatSymbol(quote.fiat)}`} />
+                <Row label={t('buyNetworkFeeRow')} value={`${formatFiat(quote.networkFee)} ${fiatSymbol(quote.fiat)}`} />
+                <Row label={t('buyTotalCharged')} value={`${formatFiat(quote.total)} ${fiatSymbol(quote.fiat)}`} last />
+              </>
+            ) : null}
           </View>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Icon name="info" size={18} color={colors.textSecondary} />
-            <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, color: colors.textSecondary }}>{`${t('buyStripeFees')}. ${t('buyStripeNote')}`}</Text>
+            <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, color: colors.textSecondary }}>{quote ? `${t('buyQuoteNote')} ${t('buyStripeNote')}` : `${t('buyStripeFees')}. ${t('buyStripeNote')}`}</Text>
           </View>
           <View style={{ flex: 1 }} />
           <Button label={fill(t('buyCta'), { amount: amountLabel })} loading={opening} disabled={opening || !address || !validAmount} onPress={() => void openStripe()} />

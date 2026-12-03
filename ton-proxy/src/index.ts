@@ -13,7 +13,7 @@
 import { BROADCAST_FALLBACK, MAX_BODY_BYTES, resolve, sanitizeBody, UPSTREAM } from './routes';
 import { balancesBatch, CHAIN_ID_PROBE, chainIdMatches, extensionAllowed, nftUpstream, parsePriceRequest, parsePrices, pricesUpstream, resolveNft, solanaFallbackUrl, joinTokens, metadataBatch, nonZeroContracts, parseErc20Request, quotaPause, resolveRpc, sanitizeRpc, upstreamUrl, type Provider, type RelayToken } from './rpc';
 import { etherscanError, resolveApi, sanitizeJsonBody, type ApiKeys, type ApiRoute } from './apis';
-import { euRules, formBody, isSessionId, keyMode, pairsFor, sessionForm, stripeError, STRIPE_API, trimSession } from './stripe';
+import { euRules, formBody, isSessionId, keyMode, pairsFor, pickQuote, stripeCode, stripeQuoteQuery, sessionForm, stripeError, STRIPE_API, trimSession } from './stripe';
 import { ACTIVE_USD, addrKey, codeFor, isAddress, isCode, isDeviceId, maskAddress, MIGRATIONS, parseSwapReport, rateFor, savedOn, SCHEMA, type RefFacts } from './referral';
 import { ALCHEMY_SLUGS } from './rpc';
 import { ambassadorVerdict, claimMessage, NFT_SCHEMA, COLLECTIONS, CORE_PROGRAM, compileMessage, freshSigner, importSigner, inLaunchWindow, isBetaCode, isNftKind, isSolAddress, launchVerdict, mintIx, NFT_DESCRIPTIONS, NFT_NAMES, PENDING_MS, serializeTx, sign, toBase64, LAUNCH_CAP, LAUNCH_START, type NftKind, type Verdict } from './nft';
@@ -85,6 +85,7 @@ export default {
     if (url.pathname === '/health') return json(200, { ok: true }, corsHeaders);
     if (url.pathname.startsWith('/moonpay/')) return moonpay(request, url, env, ctx, corsHeaders);
     if (url.pathname === '/stripe/session') return stripe(request, url, env, corsHeaders);
+    if (url.pathname === '/stripe/quote' && request.method === 'GET') return stripeQuote(request, url, env, corsHeaders);
     if (url.pathname === '/stripe/assets' && request.method === 'GET') {
       // Ce que Stripe vend dans le pays de l'appelant (déduit par Cloudflare, jamais conservé).
       const country = (request as unknown as { cf?: { country?: string } }).cf?.country ?? null;
@@ -313,6 +314,30 @@ async function stripe(request: Request, url: URL, env: Env, corsHeaders: Record<
     return reply(502, { error: 'stripe unreachable' });
   }
   return reply(405, { error: 'method not allowed' });
+}
+
+/** Devis Stripe avant achat : frais et montant reçu, sans créer de session. */
+async function stripeQuote(request: Request, url: URL, env: Env, corsHeaders: Record<string, string>): Promise<Response> {
+  const key = env.STRIPE_SECRET_KEY?.trim();
+  const mode = keyMode(key);
+  const reply = (status: number, body: unknown) => json(status, body, { ...corsHeaders, 'cache-control': 'no-store' });
+  if (!key || !mode) return reply(503, { error: 'stripe not configured' });
+  if (env.LIMITER) {
+    const { success } = await env.LIMITER.limit({ key: `stq:${request.headers.get('cf-connecting-ip') ?? 'unknown'}` });
+    if (!success) return json(429, { error: 'rate limited' }, { ...corsHeaders, 'retry-after': '10' });
+  }
+  const country = (request as unknown as { cf?: { country?: string } }).cf?.country ?? null;
+  const q = stripeQuoteQuery(url.searchParams, mode, country);
+  if (!q.ok) return reply(400, { error: q.error });
+  try {
+    const res = await fetch(`${STRIPE_API}/crypto/onramp_quotes?${formBody(q.value)}`, { headers: { authorization: `Bearer ${key}`, accept: 'application/json' } });
+    const body = (await res.json().catch(() => null)) as unknown;
+    if (!res.ok) return reply(502, { error: stripeError(body) });
+    const quote = pickQuote(body, stripeCode(url.searchParams.get('currency')!.toLowerCase()), url.searchParams.get('network')!.toLowerCase(), q.value[1][1]);
+    return quote ? reply(200, { ...quote, mode }) : reply(404, { error: 'no quote' });
+  } catch {
+    return reply(502, { error: 'stripe unreachable' });
+  }
 }
 
 /* ── Relais RPC (Alchemy, Helius) : voir src/rpc.ts ─────────────────────── */

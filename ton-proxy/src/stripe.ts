@@ -55,6 +55,9 @@ export const STRIPE_PAIRS: { currency: string; network: string; eu: boolean }[] 
   { currency: 'usdc', network: 'avalanche', eu: false },
 ];
 
+/** Code Stripe d'une crypto : l'API ne connaît POL que sous son ancien nom, MATIC (même jeton natif de Polygon). */
+export const stripeCode = (currency: string) => (currency === 'pol' ? 'matic' : currency);
+
 /** UE + EEE (Islande, Liechtenstein, Norvège). */
 const EU_COUNTRIES = new Set(['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'IS', 'LI', 'NO']);
 
@@ -100,8 +103,8 @@ export function sessionForm(input: unknown, clientIp: string | null, mode: 'test
     // Une seule valeur = verrouillée : la page ne propose ni un autre réseau, ni une autre crypto.
     ['destination_networks[]', network],
     ['destination_network', network],
-    ['destination_currencies[]', currency],
-    ['destination_currency', currency],
+    ['destination_currencies[]', stripeCode(currency)],
+    ['destination_currency', stripeCode(currency)],
   ];
 
   const asked = str('sourceCurrency')?.toLowerCase();
@@ -180,4 +183,50 @@ export function stripeError(raw: unknown): string {
   const e = (raw as { error?: { message?: unknown; code?: unknown } } | null)?.error;
   if (typeof e?.code === 'string' && /^[a-z_]{2,60}$/.test(e.code)) return e.code;
   return typeof e?.message === 'string' ? e.message.slice(0, 200) : 'stripe error';
+}
+
+/**
+ * Devis Stripe avant l'achat (GET /v1/crypto/onramp_quotes) : ce que l'utilisateur
+ * recevra, les frais Stripe et réseau, et le total débité. Paramètres validés
+ * comme pour une session (couple vendu dans ce pays, montant borné).
+ */
+export function stripeQuoteQuery(params: URLSearchParams, mode: 'test' | 'live', country: string | null): Checked<[string, string][]> {
+  const currency = params.get('currency')?.toLowerCase() ?? '';
+  const network = params.get('network')?.toLowerCase() ?? '';
+  const pair = STRIPE_PAIRS.find((p) => p.currency === currency && p.network === network);
+  if (!pair) return { ok: false, error: 'unsupported asset' };
+  if (!pair.eu && euRules(country)) return { ok: false, error: 'unavailable in region' };
+  const amount = Number(params.get('amount'));
+  if (!Number.isFinite(amount) || amount < 1 || amount > 100_000) return { ok: false, error: 'bad amount' };
+  const asked = params.get('fiat')?.toLowerCase() ?? 'usd';
+  if (!FIAT.has(asked)) return { ok: false, error: 'bad fiat' };
+  return {
+    ok: true,
+    value: [
+      ['source_amount', amount.toFixed(2)],
+      ['source_currency', mode === 'test' ? 'usd' : asked],
+      ['destination_currencies[]', stripeCode(currency)],
+      ['destination_networks[]', network],
+    ],
+  };
+}
+
+export type StripeQuote = { destinationAmount: string; networkFee: number; transactionFee: number; total: number; fiat: string };
+
+/** Le devis du couple demandé dans la réponse Stripe (rangée par réseau, clés parfois suffixées). */
+export function pickQuote(body: unknown, currency: string, network: string, fiat: string): StripeQuote | null {
+  const all = (body as { destination_network_quotes?: Record<string, unknown> } | null)?.destination_network_quotes;
+  if (!all || typeof all !== 'object') return null;
+  for (const list of Object.values(all)) {
+    if (!Array.isArray(list)) continue;
+    for (const q of list as Record<string, unknown>[]) {
+      if (q?.destination_currency !== currency || q?.destination_network !== network) continue;
+      const fees = (q.fees ?? {}) as Record<string, unknown>;
+      const n = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? Number(v) : NaN);
+      const out = { destinationAmount: String(q.destination_amount ?? ''), networkFee: n(fees.network_fee_monetary), transactionFee: n(fees.transaction_fee_monetary), total: n(q.source_total_amount), fiat };
+      if (!/^\d+(\.\d+)?$/.test(out.destinationAmount) || ![out.networkFee, out.transactionFee, out.total].every(Number.isFinite)) return null;
+      return out;
+    }
+  }
+  return null;
 }
