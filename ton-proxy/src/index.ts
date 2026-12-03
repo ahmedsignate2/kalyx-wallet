@@ -17,7 +17,6 @@ import { formBody, isSessionId, keyMode, sessionForm, stripeError, STRIPE_API, t
 import { ACTIVE_USD, addrKey, codeFor, isAddress, isCode, isDeviceId, maskAddress, MIGRATIONS, parseSwapReport, rateFor, savedOn, SCHEMA, type RefFacts } from './referral';
 import { ALCHEMY_SLUGS } from './rpc';
 import { ambassadorVerdict, claimMessage, NFT_SCHEMA, COLLECTIONS, CORE_PROGRAM, compileMessage, freshSigner, importSigner, inLaunchWindow, isBetaCode, isNftKind, isSolAddress, launchVerdict, mintIx, NFT_DESCRIPTIONS, NFT_NAMES, PENDING_MS, serializeTx, sign, toBase64, LAUNCH_CAP, LAUNCH_START, type NftKind, type Verdict } from './nft';
-import { NFT_ART } from './nftArt';
 import { recoverSigner } from './evmSig';
 import { API_HOST, buyParams, canonicalIp, isTxId, quoteQuery, signedBuyUrl, trimCurrencies, trimQuote, trimRegion, trimTx, type MoonpayEnvName } from './moonpay';
 
@@ -751,6 +750,7 @@ async function verifySwap(s: { address: string; chain: 'evm' | 'solana'; chainId
 }
 
 /* ── NFT Kalyx : visuels, métadonnées et frappe autorisée, voir src/nft.ts ─── */
+const NFT_ART_BASE = 'https://raw.githubusercontent.com/ahmedsignate2/kalyx-wallet/321e7276736a194c77d6ff973ac89b0aaee0ec8f/assets/nft';
 let nftSchemaReady = false;
 
 async function kalyxNft(request: Request, url: URL, env: Env, corsHeaders: Record<string, string>): Promise<Response> {
@@ -762,8 +762,10 @@ async function kalyxNft(request: Request, url: URL, env: Env, corsHeaders: Recor
     const [, type, kind, coll, ext] = asset as unknown as [string, 'img' | 'meta', NftKind | 'founder', string | undefined, string];
     const cache = { ...corsHeaders, 'cache-control': 'public, max-age=86400' };
     if (type === 'img' && ext === 'png' && !coll) {
-      const bytes = Uint8Array.from(atob(NFT_ART[kind]), (c) => c.charCodeAt(0));
-      return new Response(bytes, { status: 200, headers: { 'content-type': 'image/png', ...cache } });
+      // Visuel figé à un commit du dépôt public (assets/nft) : l'adresse ne change jamais, Cloudflare le garde en cache.
+      const up = await fetch(`${NFT_ART_BASE}/${kind}.png`, { cf: { cacheTtl: 86400, cacheEverything: true } } as RequestInit);
+      if (!up.ok) return reply(502, { error: 'image unavailable' });
+      return new Response(up.body, { status: 200, headers: { 'content-type': 'image/png', ...cache } });
     }
     if (type === 'meta' && ext === 'json') {
       const image = `${url.origin}/kalyx-nft/img/${kind}.png`;

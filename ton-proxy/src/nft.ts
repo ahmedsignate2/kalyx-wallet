@@ -17,11 +17,11 @@ export const NFT_KINDS = ['launch', 'ambassador', 'beta'] as const;
 export type NftKind = (typeof NFT_KINDS)[number];
 export const isNftKind = (k: unknown): k is NftKind => typeof k === 'string' && (NFT_KINDS as readonly string[]).includes(k);
 
-/** Collections créées par `scripts/nft-setup.mjs` (adresses publiques). Vide : NFT pas encore ouverts. */
+/** Collections créées le 03/12/2026 par `scripts/nft-setup.mjs` (adresses publiques). Founder : 7LLYUxzgZRSKxX7q4Aff1RsRgCiHoc9Dh3UscGqwaeyL. */
 export const COLLECTIONS: Record<NftKind, string> = {
-  launch: '',
-  ambassador: '',
-  beta: '',
+  launch: 'CRufzRnzUGSyWy7XyjYkv8R7FdH1fKx9X364QxBvYs9u',
+  ambassador: 'F8ci44kpSz7wAeZdGbPU2e25ApAvwfQyHezrZBrrk68N',
+  beta: '7GTx7cWSUbEdFSdwRWRthCDeXpxumSYjPzkvmPQX7X9D',
 };
 
 export const NFT_NAMES: Record<NftKind | 'founder', string> = {

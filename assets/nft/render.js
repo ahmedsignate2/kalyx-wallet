@@ -1,6 +1,6 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
-const F = (w) => fs.readFileSync(`/home/user/kalyx-wallet/assets/fonts/GeneralSans-${w}.ttf`).toString('base64');
+const F = (w) => fs.readFileSync(require('path').join(__dirname, '..', 'fonts', `GeneralSans-${w}.ttf`)).toString('base64');
 const fonts = ['Regular','Medium','Semibold','Bold'].map((w,i)=>`@font-face{font-family:GS;font-weight:${[400,500,600,700][i]};src:url(data:font/ttf;base64,${F(w)})}`).join('');
 // Logo Kalyx : 16 rayons (plus longs en haut), noyau rond — géométrie identique à ui/KalyxLogo.tsx.
 const logo = (size, ink) => {
@@ -32,7 +32,7 @@ const designs = {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1080 } });
   for (const [k, d] of Object.entries(designs)) {
     await p.setContent(`<html><head><style>${fonts}body{margin:0}</style></head><body>${card(d)}</body></html>`);
-    await p.waitForTimeout(300); await p.screenshot({ path: `${__dirname}/kalyx-${k}.png` });
+    await p.waitForTimeout(300); await p.screenshot({ path: `${__dirname}/${k}.png` });
   }
   await b.close();
 })();
