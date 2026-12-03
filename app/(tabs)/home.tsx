@@ -987,17 +987,34 @@ export default function Home() {
             ) : (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[3] }}>
                 {(shownNfts ?? []).slice(0, nftLimit).map((n) => {
+                  // Carte : image arrondie dans un cadre, nom en gras, collection et prix plancher dessous.
                   const w = (screenW - SCREEN_MARGIN * 2 - space[3]) / 2;
+                  const img = w - 12;
+                  const hiddenNft = !!hiddenPrefs[nftPrefKey(n)];
                   return (
-                    <KPressable key={`${n.chainId}:${n.contract}:${n.tokenId}`} onPress={() => setOpenNft(n)} style={{ width: w, gap: space[1] }} accessibilityLabel={n.name}>
-                      <View style={{ width: w, height: w, borderRadius: radii.md, backgroundColor: colors.surface2, overflow: 'hidden' }}>
-                        <View style={{ opacity: hiddenPrefs[nftPrefKey(n)] ? 0.4 : 1 }}><NftImage nft={n} size={w} showName /></View>
-                        <View style={{ position: 'absolute', right: 6, bottom: 6, width: 18, height: 18, borderRadius: radii.full, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-                          {chainIconUrl(n.chainId) ? <LogoImage uri={chainIconUrl(n.chainId)!} size={12} /> : null}
+                    <KPressable key={`${n.chainId}:${n.contract}:${n.tokenId}`} onPress={() => setOpenNft(n)} style={{ width: w, padding: 6, borderRadius: 18, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }} accessibilityLabel={n.name}>
+                      <View style={{ width: img, height: img, borderRadius: 13, backgroundColor: colors.surface2, overflow: 'hidden' }}>
+                        <View style={{ opacity: hiddenNft ? 0.35 : 1 }}><NftImage nft={n} size={img} showName /></View>
+                        {chainIconUrl(n.chainId) ? (
+                          <View style={{ position: 'absolute', right: 7, bottom: 7, width: 24, height: 24, borderRadius: 12, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                            <LogoImage uri={chainIconUrl(n.chainId)!} size={18} />
+                          </View>
+                        ) : null}
+                        {hiddenNft ? (
+                          <View style={{ position: 'absolute', left: 7, top: 7, width: 26, height: 26, borderRadius: 13, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
+                            <Icon name="eyeOff" size={14} color={colors.textSecondary} />
+                          </View>
+                        ) : null}
+                      </View>
+                      <View style={{ paddingHorizontal: 6, paddingTop: 9, paddingBottom: 5, gap: 2 }}>
+                        <Text numberOfLines={1} style={{ fontSize: 14.5, lineHeight: 19, fontFamily: fontFamily.bold, color: colors.text }}>{n.name}</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          <Text numberOfLines={1} style={{ flex: 1, fontSize: 12.5, lineHeight: 17, color: colors.textSecondary }}>{n.collection || ' '}</Text>
+                          {n.floor && n.floor.price > 0 ? (
+                            <Text numberOfLines={1} tabular style={{ fontSize: 12.5, lineHeight: 17, fontFamily: fontFamily.semibold, color: colors.text }}>{`${n.floor.price < 0.001 ? '<0.001' : Number(n.floor.price.toPrecision(3))} ${n.floor.currency ?? ''}`.trim()}</Text>
+                          ) : null}
                         </View>
                       </View>
-                      <Text variant="caption" numberOfLines={1}>{n.name}</Text>
-                      <Text variant="micro" tone="tertiary" numberOfLines={1}>{n.collection}</Text>
                     </KPressable>
                   );
                 })}

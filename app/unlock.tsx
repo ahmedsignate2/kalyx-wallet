@@ -9,7 +9,7 @@ import { Rise } from '../ui/nova';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useResetToHome } from '../lib/nav';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PinPad, PIN_KEY, PIN_GAP } from '../ui/PinPad';
+import { PinPad, PIN_KEY } from '../ui/PinPad';
 import { Icon } from '../ui/icon';
 import { fonts, spacing, useTheme } from '../ui/theme';
 import { useDriveFlow } from '../lib/googleDrive';
@@ -54,6 +54,9 @@ export default function Unlock() {
   /* Hauteur réelle de la feuille du clavier : les touches rétrécissent pour que
    * tout tienne (petit écran, grande police), au lieu de sortir en bas. */
   const [sheetH, setSheetH] = useState(0);
+  /** Hauteur réelle du bloc « ronds + clavier + liens » : on ajuste les touches sur la MESURE, pas sur une estimation. */
+  const [groupH, setGroupH] = useState(0);
+  const [keySize, setKeySize] = useState(PIN_KEY);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   /** Haut de la feuille du clavier (mesuré) : le ciel s'arrête dessous. */
@@ -242,7 +245,16 @@ export default function Unlock() {
     : error ?? t('enterCodeToContinue');
 
   // Hors touches, la feuille contient : marges, ronds, bouton Déverrouiller, « Code oublié ».
-  const keySize = sheetH ? Math.max(52, Math.min(PIN_KEY, Math.floor((sheetH - insets.bottom - 210 - PIN_GAP * 3) / 4))) : PIN_KEY;
+  // Place libre dans la feuille (marges et espace mini déduits) : négative = ça dépasse.
+  useEffect(() => {
+    if (!sheetH || !groupH) return;
+    const free = sheetH - spacing(2) - (insets.bottom + spacing(2)) - spacing(1) - groupH;
+    setKeySize((k) => {
+      if (free < 0) return Math.max(52, k - Math.ceil(-free / 4));
+      if (free > 8 && k < PIN_KEY) return Math.min(PIN_KEY, k + Math.floor(free / 4));
+      return k;
+    });
+  }, [sheetH, groupH, insets.bottom]);
 
   return (
     <Animated.View style={{ flex: 1, backgroundColor: colors.bg, opacity: screenOp }}>
@@ -291,7 +303,7 @@ export default function Unlock() {
         <View style={{ flex: 1, minHeight: spacing(1) }} />
 
         {/* Ronds + clavier + validation, groupés en bas */}
-        <View style={{ alignItems: 'center', gap: spacing(2) }}>
+        <View onLayout={(e) => setGroupH(e.nativeEvent.layout.height)} style={{ alignItems: 'center', gap: spacing(2) }}>
           <PinPad
             value={pin}
             onChange={onChange}
