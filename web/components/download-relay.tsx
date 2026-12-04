@@ -20,9 +20,15 @@ export function DownloadRelay() {
   const [isIOS, setIsIOS] = useState(false);
   const [isDirectApk, setIsDirectApk] = useState(false);
   const tx = useRelayText();
+  /** Code de parrainage du lien (?ref=…) : même alphabet que l'app (lib/referral.ts). */
+  const [ref, setRef] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     const ua = navigator.userAgent.toLowerCase();
+    const code = (new URLSearchParams(window.location.search).get('ref') ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const validRef = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{7}$/.test(code) ? code : null;
+    setRef(validRef);
 
     if (/iphone|ipad|ipod/.test(ua)) {
       setIsIOS(true);
@@ -31,6 +37,14 @@ export function DownloadRelay() {
     }
 
     const matched = STORES.find((s) => s.match(ua)) ?? null;
+    // Avec un code d'ami : pas de redirection automatique. Copier dans le presse-papier
+    // demande un geste de l'utilisateur, donc on attend son appui sur le bouton.
+    if (validRef) {
+      setStore(matched);
+      setIsDirectApk(!matched);
+      setStatus('manual');
+      return;
+    }
     setStatus('redirecting');
     if (matched) {
       setStore(matched);
@@ -42,6 +56,33 @@ export function DownloadRelay() {
     const t = setTimeout(() => setStatus('manual'), 1500);
     return () => clearTimeout(t);
   }, []);
+
+  const downloadWithCode = async () => {
+    if (!ref) return;
+    try {
+      await navigator.clipboard.writeText(`Kalyx ${ref}`);
+      setCopied(true);
+    } catch {
+      // Presse-papier refusé : le code reste affiché, la personne peut le taper.
+    }
+    setTimeout(() => { window.location.href = store ? store.deepLink : DIRECT_APK_URL; }, 400);
+  };
+
+  if (ref && !isIOS) {
+    return (
+      <div className="mt-8 flex w-full max-w-sm flex-col items-center gap-5">
+        <div className="w-full rounded-3xl border border-white/10 bg-white/5 p-6">
+          <p className="text-lg font-medium text-paper">{tx.invitedTitle}</p>
+          <p className="mt-4 font-mono text-4xl tracking-[0.2em] text-paper">{ref}</p>
+          <p className="mt-4 text-sm leading-relaxed text-mist">{tx.invitedBody}</p>
+        </div>
+        <button onClick={downloadWithCode} className="inline-flex h-12 w-full items-center justify-center rounded-full bg-paper px-6 text-sm font-medium text-ink">
+          {copied ? tx.codeCopied : tx.downloadWithCode}
+        </button>
+        <a href={TESTERS_GROUP_URL} target="_blank" rel="noopener noreferrer" className="text-sm text-mist underline underline-offset-4 hover:text-paper">{tx.testers}</a>
+      </div>
+    );
+  }
 
   return (
     <div className="mt-8 flex flex-col items-center gap-5">

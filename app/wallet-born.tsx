@@ -15,7 +15,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Pressable as RNPressable, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Landscape } from '../ui/Landscape';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 import { Text, Button, AddressGlyph, Halo } from '../ui/kit';
@@ -25,7 +25,6 @@ import { useSkyPhase } from '../ui/sky';
 import { useWallet } from '../lib/walletStore';
 import { useT } from '../lib/settingsStore';
 import { aura } from '../lib/aura';
-import { useResetToHome } from '../lib/nav';
 import { haptic } from '../lib/haptics';
 import { SparkBurst } from '../ui/nova';
 
@@ -73,7 +72,8 @@ export default function WalletBorn() {
   }));
 
   // Pile vidée : l'onboarding ne doit plus être joignable par balayage (lib/nav).
-  const go = useResetToHome();
+  // Avant l'accueil : « Un ami t'a invité ? » (code repris du lien de téléchargement, app/ref-welcome.tsx).
+  const go = () => router.replace('/ref-welcome' as never);
   const address = account?.address ?? '';
 
   return (

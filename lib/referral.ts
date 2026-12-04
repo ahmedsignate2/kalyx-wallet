@@ -47,6 +47,18 @@ export function normalizeCode(raw: string): string {
 
 export const isReferralCode = (c: string) => CODE_RE.test(c);
 
+/**
+ * Code Kalyx dans un texte copié : « Kalyx CODE » (page de téléchargement), un lien
+ * `?ref=CODE`, ou le code seul. Jamais un mot quelconque de 7 lettres (« ADRESSE »).
+ */
+export function findReferralCode(text: string): string | null {
+  const t = text.trim();
+  const m = t.match(/(?:kalyx\s+|[?&]ref=)([a-z0-9-]{7,9})(?![a-z0-9])/i) ?? (/^[a-z0-9-]{7,9}$/i.test(t) ? [t, t] : null);
+  if (!m) return null;
+  const c = normalizeCode(m[1]);
+  return c.length === REF_CODE_LEN && isReferralCode(c) ? c : null;
+}
+
 export function referralLink(code: string): string {
   return `${DOWNLOAD_URL}?ref=${code}`;
 }
