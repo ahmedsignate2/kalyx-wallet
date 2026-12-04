@@ -2,7 +2,7 @@ jest.mock('@react-native-async-storage/async-storage', () => require('@react-nat
 jest.mock('./swapBalance', () => ({ readSwapBalance: jest.fn() }));
 jest.mock('../src', () => ({ GOLD_MINT_SOLANA: 'AymATz4TCL9sWNEEV9Kvyz45CHVhDZ6kUgjTJPzLpU9P', NATIVE_TOKEN: '0x0000000000000000000000000000000000000000', getBestQuote: jest.fn(), getMarketsByIds: jest.fn() }));
 
-import { OZ_IN_G, SOL_RESERVE, gramsOf, pendingSource, pickGoldSource, rawOfGrams, readGoldPending, writeGoldPending } from './gold';
+import { OZ_IN_G, SOL_RESERVE, gramsOf, pendingSource, pickGoldSource, maxGoldBuy, rawOfGrams, readGoldPending, writeGoldPending } from './gold';
 
 const prices = { usdc: 0.95, sol: 60 };
 
@@ -48,5 +48,22 @@ describe('achat par carte en attente', () => {
     expect(await readGoldPending('me')).toBeNull();
     await writeGoldPending(null);
     expect(await readGoldPending('me')).toBeNull();
+  });
+});
+
+describe('réserve SOL et achat maximal', () => {
+  const pr = { usdc: 0.92, sol: 58.2 };
+  it('déjà détenteur d’or : réserve réduite, 1 € devient possible avec 0,02131 SOL', () => {
+    const bal = { usdc: 95_010n, sol: 21_310_000n };
+    expect(pickGoldSource(1, bal, pr)).toBeNull(); // compte d'or à créer : réserve pleine
+    expect(pickGoldSource(1, { ...bal, gold: 281n }, pr)?.token).toBe('sol');
+  });
+  it('propose le plus gros achat possible, sans dépasser', () => {
+    const bal = { usdc: 95_010n, sol: 21_310_000n, gold: 281n };
+    const m = maxGoldBuy(bal, pr)!;
+    expect(m.asset).toBe('SOL');
+    expect(m.fiat).toBeCloseTo(1.05, 2);
+    expect(pickGoldSource(m.fiat, bal, pr)).not.toBeNull();
+    expect(maxGoldBuy({ usdc: 0n, sol: 1_000_000n }, pr)).toBeNull();
   });
 });

@@ -19,6 +19,14 @@ export const USDC_SOLANA = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 export const OZ_IN_G = 31.1034768;
 /** SOL gardé pour les frais et le loyer des comptes (0,01 SOL). */
 export const SOL_RESERVE = 10_000_000n;
+/*
+ * Réserve RÉDUITE quand le compte d'or existe déjà (on en détient) : plus de
+ * loyer à payer pour le créer. Restent les frais (~0,000005 SOL), le compte
+ * wSOL temporaire de l'échange (~0,00204 SOL, rendu dans la même transaction)
+ * et le minimum pour que le compte reste valide (~0,00089 SOL) : 0,003 suffit.
+ */
+export const SOL_RESERVE_HOLDER = 3_000_000n;
+export const solReserve = (bal: { gold?: bigint }): bigint => ((bal.gold ?? 0n) > 0n ? SOL_RESERVE_HOLDER : SOL_RESERVE);
 const SOLANA = 'solana';
 
 export const gramsOf = (raw: bigint): number => (Number(raw) / 10 ** GOLD_DECIMALS) * OZ_IN_G;
@@ -64,13 +72,30 @@ export type GoldSource = { token: 'usdc' | 'sol'; amount: bigint };
  * Avec quoi payer `fiatAmount` d'or : l'USDC d'abord, sinon le SOL au-dessus de la réserve.
  * null : pas assez (achat par carte). Pur, testé.
  */
-export function pickGoldSource(fiatAmount: number, bal: Pick<GoldBalances, 'usdc' | 'sol'>, prices: Pick<GoldPrices, 'usdc' | 'sol'>): GoldSource | null {
+type BuyBalances = Pick<GoldBalances, 'usdc' | 'sol'> & { gold?: bigint };
+
+export function pickGoldSource(fiatAmount: number, bal: BuyBalances, prices: Pick<GoldPrices, 'usdc' | 'sol'>): GoldSource | null {
   if (!(fiatAmount > 0) || !(prices.usdc > 0) || !(prices.sol > 0)) return null;
   const usdc = BigInt(Math.ceil((fiatAmount / prices.usdc) * 1e6));
   if (usdc <= bal.usdc) return { token: 'usdc', amount: usdc };
   const sol = BigInt(Math.ceil((fiatAmount / prices.sol) * 1e9));
-  if (sol + SOL_RESERVE <= bal.sol) return { token: 'sol', amount: sol };
+  if (sol + solReserve(bal) <= bal.sol) return { token: 'sol', amount: sol };
   return null;
+}
+
+/**
+ * Le plus gros achat possible avec ce qu'on a (en devise, arrondi au centime
+ * inférieur, moins un centime de marge pour le cours qui bouge) : au lieu d'un
+ * refus sec, l'écran propose ce montant.
+ */
+export function maxGoldBuy(bal: BuyBalances, prices: Pick<GoldPrices, 'usdc' | 'sol'>): { fiat: number; asset: 'USDC' | 'SOL' } | null {
+  if (!(prices.usdc > 0) || !(prices.sol > 0)) return null;
+  const down = (v: number) => Math.max(0, Math.floor(v * 100) / 100 - 0.01);
+  const usdc = down((Number(bal.usdc) / 1e6) * prices.usdc);
+  const spare = bal.sol - solReserve(bal);
+  const sol = spare > 0n ? down((Number(spare) / 1e9) * prices.sol) : 0;
+  if (usdc <= 0 && sol <= 0) return null;
+  return usdc >= sol ? { fiat: usdc, asset: 'USDC' } : { fiat: sol, asset: 'SOL' };
 }
 
 /** Devis d'achat (USDC ou SOL → or) ou de vente (or → USDC). */
@@ -125,10 +150,10 @@ export async function writeGoldPending(p: GoldPending | null): Promise<void> {
  * Finalisation : on paie le montant voulu si possible, sinon tout le SOL arrivé
  * (moins la réserve), car le cours a pu bouger. null : rien d'arrivé encore.
  */
-export function pendingSource(p: GoldPending, bal: Pick<GoldBalances, 'usdc' | 'sol'>, prices: Pick<GoldPrices, 'usdc' | 'sol'>): GoldSource | null {
+export function pendingSource(p: GoldPending, bal: BuyBalances, prices: Pick<GoldPrices, 'usdc' | 'sol'>): GoldSource | null {
   const exact = pickGoldSource(p.fiatAmount, bal, prices);
   if (exact) return exact;
-  const spare = bal.sol - SOL_RESERVE;
+  const spare = bal.sol - solReserve(bal);
   const spareFiat = (Number(spare) / 1e9) * prices.sol;
   // Au moins la moitié du montant voulu : sinon le SOL n'est pas encore arrivé.
   return spare > 0n && spareFiat >= p.fiatAmount * 0.5 ? { token: 'sol', amount: spare } : null;

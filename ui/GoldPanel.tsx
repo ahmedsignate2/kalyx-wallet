@@ -19,9 +19,9 @@ import { useSettings, useT, fiatSymbol } from '../lib/settingsStore';
 import { fill } from '../lib/i18n';
 import { useWallet, type Unlock } from '../lib/walletStore';
 import { trackTx } from '../lib/pendingTx';
-import { formatFiat, isWalletError, type SwapQuote } from '../src';
+import { decimalSeparator, formatFiat, isWalletError, type SwapQuote } from '../src';
 import {
-  OZ_IN_G, gramsOf, rawOfGrams, pickGoldSource, pendingSource, quoteGold, readGoldBalances, readGoldPending, readGoldPrices, writeGoldPending,
+  OZ_IN_G, gramsOf, rawOfGrams, pickGoldSource, maxGoldBuy, pendingSource, quoteGold, readGoldBalances, readGoldPending, readGoldPrices, writeGoldPending,
   type GoldBalances, type GoldPending, type GoldPrices, type GoldSource,
 } from '../lib/gold';
 
@@ -264,6 +264,10 @@ function GoldSheet({ side, owner, bal, prices, onClose, onDone }: { side: 'buy' 
     : null;
   const feePct = quote ? (quote.kalyxFeeApplied ?? 0) * 100 : null;
   const noFunds = side === 'buy' && amount > 0 && !tooSmall && !source;
+  /** Plus gros achat possible avec le solde : proposé au lieu d'un refus sec. */
+  const max = side === 'buy' ? maxGoldBuy(bal, prices) : null;
+  const canMax = !!max && max.fiat >= 1;
+  const maxText = max ? max.fiat.toFixed(2) : '';
 
   const payByCard = async () => {
     await writeGoldPending({ owner, fiatAmount: amount, fiat, at: Date.now() });
@@ -275,7 +279,7 @@ function GoldSheet({ side, owner, bal, prices, onClose, onDone }: { side: 'buy' 
     <Sheet visible onClose={onClose}>
       <Text style={{ fontSize: 20, fontFamily: fonts.bold, color: colors.text }}>{side === 'buy' ? t('goldBuy') : t('goldSell')}</Text>
       <Text style={{ fontSize: 34, fontFamily: fonts.bold, color: amount ? colors.text : colors.textTertiary, textAlign: 'center' }}>
-        {all ? `${formatFiat(ownedFiat)} ${sym}` : `${text || '0'} ${sym}`}
+        {all ? `${formatFiat(ownedFiat)} ${sym}` : `${(text || '0').replace('.', decimalSeparator())} ${sym}`}
       </Text>
       <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }}>
         {(side === 'buy' ? [10, 50, 100] : [10, 50]).map((v) => (
@@ -283,6 +287,11 @@ function GoldSheet({ side, owner, bal, prices, onClose, onDone }: { side: 'buy' 
             <Text style={{ fontSize: 14, fontFamily: fonts.semibold, color: !all && text === String(v) ? colors.bg : colors.text }}>{`${v} ${sym}`}</Text>
           </KPressable>
         ))}
+        {side === 'buy' && canMax ? (
+          <KPressable onPress={() => { haptic.selection(); setAll(false); setText(maxText); }} accessibilityState={{ selected: text === maxText }} style={{ paddingHorizontal: 14, height: 34, borderRadius: 17, backgroundColor: text === maxText ? colors.text : colors.surface2, justifyContent: 'center' }}>
+            <Text style={{ fontSize: 14, fontFamily: fonts.semibold, color: text === maxText ? colors.bg : colors.text }}>{t('chipMax')}</Text>
+          </KPressable>
+        ) : null}
         {side === 'sell' ? (
           <KPressable onPress={() => { haptic.selection(); setAll(true); }} style={{ paddingHorizontal: 14, height: 34, borderRadius: 17, backgroundColor: all ? colors.text : colors.surface2, justifyContent: 'center' }}>
             <Text style={{ fontSize: 14, fontFamily: fonts.semibold, color: all ? colors.bg : colors.text }}>{t('goldAll')}</Text>
@@ -294,7 +303,9 @@ function GoldSheet({ side, owner, bal, prices, onClose, onDone }: { side: 'buy' 
         {tooSmall ? (
           <Text style={{ fontSize: 14, color: colors.textSecondary }}>{t('goldTooSmall')}</Text>
         ) : noFunds ? (
-          <Text style={{ fontSize: 14, lineHeight: 20, color: colors.textSecondary, textAlign: 'center' }}>{t('goldNoBalance')}</Text>
+          <Text style={{ fontSize: 14, lineHeight: 20, color: colors.textSecondary, textAlign: 'center' }}>
+            {canMax ? `${fill(t('goldMaxHint'), { amount: `${formatFiat(max!.fiat)} ${sym}`, asset: max!.asset })} ` : ''}{t('goldNoBalance')}
+          </Text>
         ) : receive ? (
           <>
             <Text style={{ fontSize: 15, fontFamily: fonts.semibold, color: colors.text }}>{receive}</Text>
