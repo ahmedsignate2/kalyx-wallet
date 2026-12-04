@@ -7,6 +7,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text } from 'react-native';
 import { router } from 'expo-router';
 import Svg, { Defs, LinearGradient as SvgGradient, Path, Polygon, Stop } from 'react-native-svg';
+import Animated, { Easing, useAnimatedProps, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
 import { Button, Card, Sheet, AmountKeypad, Pressable as KPressable } from './kit';
 import { ConfirmUnlock } from './ConfirmUnlock';
 import { fonts, useTheme } from './theme';
@@ -166,12 +169,23 @@ export function GoldNugget({ size }: { size: number }) {
 /** Courbe du prix sur 7 jours, trait doré et dégradé dessous. */
 function GoldSpark({ points: raw, height }: { points: number[]; height: number }) {
   const [w, setW] = useState(0);
+  const reduced = useReducedMotion();
+  const progress = useSharedValue(reduced ? 1 : 0);
   // 168 points horaires : moyennés par paquets (~40 points), courbe lisible et sans dents.
   const step = Math.max(1, Math.floor(raw.length / 40));
   const points = raw.reduce<number[]>((acc, _, i) => (i % step === 0 ? [...acc, raw.slice(i, i + step).reduce((a, b) => a + b, 0) / raw.slice(i, i + step).length] : acc), []);
   const min = Math.min(...points), max = Math.max(...points), span = max - min || 1;
   const xy = points.map((v, i) => [(i / (points.length - 1)) * w, 4 + (1 - (v - min) / span) * (height - 8)] as const);
   const line = xy.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+  // Longueur du tracé : le trait se dessine de gauche à droite (même geste que la courbe de l'accueil).
+  const len = xy.reduce((acc, [x, y], i) => (i ? acc + Math.hypot(x - xy[i - 1][0], y - xy[i - 1][1]) : 0), 0) || 1;
+  useEffect(() => {
+    if (w === 0 || reduced) return;
+    progress.value = 0;
+    progress.value = withTiming(1, { duration: 900, easing: Easing.out(Easing.cubic) });
+  }, [w, reduced, progress]);
+  const lineProps = useAnimatedProps(() => ({ strokeDashoffset: len * (1 - progress.value) }), [len]);
+  const areaProps = useAnimatedProps(() => ({ opacity: progress.value }));
   return (
     <View style={{ height }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
       {w > 0 ? (
@@ -179,8 +193,8 @@ function GoldSpark({ points: raw, height }: { points: number[]; height: number }
           <Defs>
             <SvgGradient id="gs" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={GOLD} stopOpacity={0.28} /><Stop offset="1" stopColor={GOLD} stopOpacity={0} /></SvgGradient>
           </Defs>
-          <Path d={`${line} L${w} ${height} L0 ${height} Z`} fill="url(#gs)" />
-          <Path d={line} stroke={GOLD} strokeWidth={2.2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+          <AnimatedPath animatedProps={areaProps} d={`${line} L${w} ${height} L0 ${height} Z`} fill="url(#gs)" />
+          <AnimatedPath animatedProps={lineProps} d={line} stroke={GOLD} strokeWidth={2.2} fill="none" strokeLinejoin="round" strokeLinecap="round" strokeDasharray={`${len} ${len}`} />
         </Svg>
       ) : null}
     </View>

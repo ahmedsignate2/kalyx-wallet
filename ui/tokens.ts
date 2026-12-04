@@ -65,7 +65,7 @@ export const light: Palette = {
   onPrimary: '#FFFFFF',
   warm: '#000000',
   up: '#13793F',
-  down: '#C23A30',
+  down: '#B5352C', // 5,0:1 sur surface2 (l'ancien #C23A30 faisait 4,48:1, sous le seuil WCAG AA de 4,5)
   warning: '#8F5A08',
   danger: '#B5283A',
 };
