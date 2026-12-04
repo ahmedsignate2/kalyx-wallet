@@ -61,7 +61,6 @@ import { usePortfolioStore, splitHoldings, verifiedSymbols, verifiedContracts, v
 import { useContacts } from '../../lib/contactsStore';
 import { haptic } from '../../lib/haptics';
 import { toast } from '../../lib/toast';
-import * as Clipboard from 'expo-clipboard';
 import { isDeviceCompromised } from '../../lib/deviceSecurity';
 import { IS_BETA } from '../../lib/appStage';
 import { getAdapter, getMarketsByIds, peekMarketsByIds, nativeOfChain, chainNameOf, chainIconUrl, formatFiat, formatTokenAmount, humanizeTx, type ChartPoint, type NftItem } from '../../src';
@@ -893,7 +892,7 @@ export default function Home() {
                 {/* Wallet vide : un démarrage guidé en 3 étapes (sécuriser, alimenter, découvrir l'or). */}
                 {(() => {
                   const steps = [
-                    { key: 'secure', done: !!backupVerified, ic: 'security' as const, title: t('startSecureTitle'), body: t('startSecureBody'), go: () => router.push('/backup') },
+                    { key: 'secure', done: !!backupVerified, ic: 'security' as const, title: t('startSecureTitle'), body: t('startSecureBody'), go: () => router.push('/reveal-phrase') }, // PAS /backup : c'est l'écran de CRÉATION (sans brouillon il renvoie à l'accueil de création)
                     { key: 'fund', done: false, ic: 'card' as const, title: t('startFundTitle'), body: t('startFundBody'), go: () => router.push('/buy') },
                     { key: 'gold', done: false, ic: 'star' as const, title: t('startGoldTitle'), body: t('startGoldBody'), go: () => { haptic.selection(); setTab('gold'); } },
                   ];
@@ -923,8 +922,8 @@ export default function Home() {
                       ))}
                       <View style={{ flexDirection: 'row', gap: space[2] }}>
                         {([
+                          // Pas de « Copier l'adresse » : elle ne copiait que l'adresse EVM, sans dire laquelle. Recevoir fait choisir le réseau.
                           ['receive', t('actionReceive'), () => router.push('/receive')],
-                          ['copy', t('copyAddress'), async () => { if (!evmAddress) return; await Clipboard.setStringAsync(evmAddress); haptic.light(); toast.success(t('addressCopied')); }],
                         ] as const).map(([ic, label, go]) => (
                           <KPressable key={ic} onPress={go} accessibilityRole="button" accessibilityLabel={label} style={{ flex: 1, height: 40, borderRadius: 20, backgroundColor: colors.surface2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
                             <Icon name={ic} size={15} color={colors.text} />
