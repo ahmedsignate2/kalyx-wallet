@@ -8,6 +8,7 @@ import { GlassPill, GlassMenu, type GlassOption } from '../ui/Glass';
 import { EmptyState, ScreenHeader, Avatar, RemoteIcon, Card, CardCell, Input, ListRow, MarketRow, ScreenList, SegmentedControl, SkeletonRow } from '../ui/kit';
 import { spacing, useTheme } from '../ui/theme';
 import { useSettings, useT, fiatSymbol, FIATS } from '../lib/settingsStore';
+import { MarketHighlights } from '../ui/MarketHighlights';
 import { getMarkets, getMarketsByIds, peekMarkets, peekMarketsByIds, sortMarkets, searchCoins, getTrendingIds, peekTrendingIds, inTrendingOrder, changeFor, type MarketCategory, type MarketPeriod, type MarketCoin, type SearchCoin, formatFiat, decimalSeparator } from '../src';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -299,6 +300,8 @@ export default function Market() {
             </Card>
           ) : (
             <>
+              {/* BTC et ETH en grandes cartes, avec la courbe 7 jours. */}
+              <MarketHighlights />
               {/* Onglets soulignés qui défilent (style A) : plus de libellés tronqués. */}
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 24 }} style={{ flexGrow: 0, borderBottomWidth: 1, borderBottomColor: colors.border }}>
                 {tabs.map((it) => (

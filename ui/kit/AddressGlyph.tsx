@@ -29,7 +29,7 @@ export function AddressGlyph({
    */
   draw?: boolean;
 }) {
-  const { colors } = useTheme();
+  const { colors, mode } = useTheme();
   const t = useT();
   const reduced = useReducedMotion();
   const v = useSharedValue(draw && !reduced ? 0 : 1);
@@ -48,7 +48,7 @@ export function AddressGlyph({
   const d = useMemo(() => starPath(spec, c, c, r), [spec, c, r]);
   const id = useMemo(() => `g${address.slice(-8)}`, [address]);
   return (
-    <View style={{ width: size, height: size, borderRadius: radii.full, backgroundColor: background ? colors.surface2 : 'transparent', alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={t('glyphA11y')}>
+    <View style={{ width: size, height: size, borderRadius: radii.full, backgroundColor: background ? (mode === 'light' ? '#1C1C1F' : colors.surface2) : 'transparent', alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={t('glyphA11y')}>
       <Animated.View style={starStyle}>
       <Svg width={size} height={size}>
         <Defs>

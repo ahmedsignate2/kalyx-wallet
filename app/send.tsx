@@ -36,6 +36,7 @@ import { space, SCREEN_MARGIN, radii, monoFont, fontFamily } from '../ui/tokens'
 import { useWallet, type Unlock } from '../lib/walletStore';
 import { useSettings, useT, fiatSymbol } from '../lib/settingsStore';
 import { useRecentRecipients, type RecipientFamily } from '../lib/recentRecipientsStore';
+import { accountDisplayName } from '../lib/walletNames';
 import { useContacts } from '../lib/contactsStore';
 import { usePortfolioStore, splitHoldings, useTestnetBalances, testnetHoldings, type Holding } from '../lib/portfolio';
 import { notifyAndLog } from '../lib/notificationCenter';
@@ -53,6 +54,7 @@ import {
   formatTokenAmount,
   formatInputAmount,
   trimDecimalZeros,
+  decimalSeparator,
   formatAmount,
   formatFiat,
   getCustomTokens,
@@ -173,9 +175,9 @@ function SendInner() {
   const ownTargets = accounts
     .filter((a) => a.index !== wallet.activeAccountIndex)
     .flatMap((a) => (presetToken || isPrefilledPayment
-      ? [{ label: a.label, address: addressForChain(a, chain) ?? '', chain: chain.name }]
+      ? [{ label: accountDisplayName(a, t), address: addressForChain(a, chain) ?? '', chain: chain.name }]
       // Sans token imposé : chaque famille du compte (l'adresse choisie dira le réseau).
-      : [{ label: a.label, address: a.evmAddress, chain: 'EVM' }, { label: a.label, address: a.solAddress ?? '', chain: 'Solana' }, { label: a.label, address: a.btcAddress, chain: 'Bitcoin' }]))
+      : [{ label: accountDisplayName(a, t), address: a.evmAddress, chain: 'EVM' }, { label: accountDisplayName(a, t), address: a.solAddress ?? '', chain: 'Solana' }, { label: accountDisplayName(a, t), address: a.btcAddress, chain: 'Bitcoin' }]))
     .filter((o) => !!o.address);
   // La fonction unique : sans elle, un envoi TON serait parti de l'adresse EVM.
   const senderAddress = useMemo(() => addressForChain(activeSt, chain), [activeSt, chain]);
@@ -1032,14 +1034,20 @@ function SendInner() {
             </View>
             <View style={{ flex: 1, justifyContent: 'center', gap: space[3], minHeight: 150 }}>
             {/* Montant en très grand, centré ; un appui bascule token ⇄ devise. */}
-            <KPressable onPress={() => price > 0 && setInFiat((v) => !v)} accessibilityLabel={t("a11yToggleCurrency")} style={{ paddingVertical: space[3], alignItems: 'center', gap: 10 }}>
-              <Text tabular numberOfLines={1} adjustsFontSizeToFit style={{ textAlign: 'center', fontSize: 76, lineHeight: 86, fontFamily: fontFamily.bold, letterSpacing: -2.5, color: overBalance ? colors.danger : colors.text }}>
-                {amount || '0'}<Text style={{ fontSize: 30, fontFamily: fontFamily.semibold, color: colors.textSecondary }}> {inFiat ? sym : symbol}</Text>
+            <KPressable onPress={() => {
+              if (!(price > 0)) return;
+              // La bascule CONVERTIT le montant tapé (10 € → 0,0042 AAVE, et inversement) : sinon « 10 » changeait de sens.
+              if (amountNum > 0) setAmount(inFiat ? tokenAmountStr : trimDecimalZeros((amountNum * price).toFixed(2)));
+              setInFiat((v) => !v);
+            }} accessibilityLabel={t("a11yToggleCurrency")} style={{ paddingVertical: space[3], alignItems: 'center', gap: 10 }}>
+              {/* Taille selon la longueur : un montant en jeton (0,0069077) tient en entier au lieu d'être coupé. */}
+              <Text tabular numberOfLines={1} adjustsFontSizeToFit style={{ textAlign: 'center', fontSize: (amount || '0').length > 9 ? 44 : (amount || '0').length > 6 ? 58 : 76, lineHeight: (amount || '0').length > 9 ? 54 : (amount || '0').length > 6 ? 68 : 86, fontFamily: fontFamily.bold, letterSpacing: -2.5, color: overBalance ? colors.danger : colors.text }}>
+                {(amount || '0').replace('.', decimalSeparator())}<Text style={{ fontSize: 30, fontFamily: fontFamily.semibold, color: colors.textSecondary }}> {inFiat ? sym : symbol}</Text>
               </Text>
               {price > 0 ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: colors.surface2 }}>
                   <Text tabular style={{ fontSize: 14.5, fontFamily: fontFamily.semibold, color: colors.text }}>
-                    {inFiat ? `≈ ${tokenAmountStr || '0'} ${symbol}` : `≈ ${formatFiat(fiatOfAmount)} ${sym}`}
+                    {inFiat ? `≈ ${(tokenAmountStr || '0').replace('.', decimalSeparator())} ${symbol}` : `≈ ${formatFiat(fiatOfAmount)} ${sym}`}
                   </Text>
                   <Icon name="arrowsDownUp" size={14} color={colors.text} />
                 </View>
