@@ -7,6 +7,9 @@ import { useRelayText } from './relay-i18n';
 
 type Status = 'detecting' | 'redirecting' | 'manual';
 
+/** Relais Kalyx : dit si un code de parrainage existe (oui/non, jamais à qui il appartient). */
+const RELAY_URL = 'https://kalyx-ton-proxy.ahamedsignate2.workers.dev';
+
 /**
  * Aiguillage /download : détecte l'appareil et redirige vers le store adapté,
  * sans jamais coder ce lien en dur dans l'app (le bouton « Partager » de
@@ -28,7 +31,6 @@ export function DownloadRelay() {
     const ua = navigator.userAgent.toLowerCase();
     const code = (new URLSearchParams(window.location.search).get('ref') ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     const validRef = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{7}$/.test(code) ? code : null;
-    setRef(validRef);
 
     if (/iphone|ipad|ipod/.test(ua)) {
       setIsIOS(true);
@@ -37,24 +39,39 @@ export function DownloadRelay() {
     }
 
     const matched = STORES.find((s) => s.match(ua)) ?? null;
-    // Avec un code d'ami : pas de redirection automatique. Copier dans le presse-papier
-    // demande un geste de l'utilisateur, donc on attend son appui sur le bouton.
-    if (validRef) {
-      setStore(matched);
-      setIsDirectApk(!matched);
-      setStatus('manual');
-      return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const redirect = () => {
+      setStatus('redirecting');
+      if (matched) {
+        setStore(matched);
+        window.location.href = matched.deepLink;
+      } else {
+        setIsDirectApk(true);
+        window.location.href = DIRECT_APK_URL;
+      }
+      timer = setTimeout(() => setStatus('manual'), 1500);
+    };
+    if (!validRef) {
+      redirect();
+      return () => clearTimeout(timer);
     }
-    setStatus('redirecting');
-    if (matched) {
-      setStore(matched);
-      window.location.href = matched.deepLink;
-    } else {
-      setIsDirectApk(true);
-      window.location.href = DIRECT_APK_URL;
-    }
-    const t = setTimeout(() => setStatus('manual'), 1500);
-    return () => clearTimeout(t);
+    // Code d'ami : on vérifie qu'il existe AVANT d'annoncer une invitation. Code inconnu :
+    // page normale. Relais injoignable : on affiche quand même (l'app revérifie le code).
+    let alive = true;
+    fetch(`${RELAY_URL}/referral/code?code=${validRef}`)
+      .then((r) => r.json() as Promise<{ valid?: boolean }>)
+      .then((j) => j.valid === true)
+      .catch(() => true)
+      .then((ok) => {
+        if (!alive) return;
+        if (!ok) return redirect();
+        // Copier dans le presse-papier demande un geste : on attend l'appui sur le bouton.
+        setRef(validRef);
+        setStore(matched);
+        setIsDirectApk(!matched);
+        setStatus('manual');
+      });
+    return () => { alive = false; clearTimeout(timer); };
   }, []);
 
   const downloadWithCode = async () => {
