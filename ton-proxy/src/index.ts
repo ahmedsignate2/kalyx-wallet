@@ -699,6 +699,14 @@ async function referral(request: Request, url: URL, env: Env, corsHeaders: Recor
       if (usd !== undefined && !(Number.isFinite(usd) && usd >= 0)) return reply(400, { error: 'bad usd' });
       return reply(200, pub(await status(address, usd)));
     }
+    // Le site (kalyxwallet.com/download?ref=…) vérifie qu'un code existe avant d'annoncer une invitation.
+    // Réponse oui/non seulement : jamais l'adresse du parrain.
+    if (url.pathname === '/referral/code' && request.method === 'GET') {
+      const code = (url.searchParams.get('code') ?? '').toUpperCase();
+      if (!isCode(code)) return reply(200, { valid: false });
+      const row = await db.prepare('SELECT 1 AS ok FROM ref_codes WHERE code = ?').bind(code).first();
+      return reply(200, { valid: !!row });
+    }
     if (request.method !== 'POST') return reply(405, { error: 'method not allowed' });
     const b = await body();
     if (!b) return reply(400, { error: 'bad body' });
