@@ -19,7 +19,7 @@ import { decimalSeparator } from '../../src';
 import { isDecoySession } from '../../lib/sessionMode';
 import { View, RefreshControl, Alert, StyleSheet, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import Animated, { FadeInDown, interpolate, runOnJS, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, Extrapolation } from 'react-native-reanimated';
+import Animated, { FadeInDown, LinearTransition, interpolate, runOnJS, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, Extrapolation } from 'react-native-reanimated';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -57,6 +57,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useSettings, useT, useActivityT, fiatSymbol } from '../../lib/settingsStore';
 import { TestnetSection } from '../../ui/TestnetSection';
 import { useNotifCenter, unreadCount } from '../../lib/notificationCenter';
+import { PendingTxCard, useVisibleTx } from '../../ui/PendingTxCard';
 import { usePortfolioStore, splitHoldings, verifiedSymbols, verifiedContracts, verifiedChainSymbols, portfolioHistory, peekPortfolioHistory, loadNftReport, PERIODS, type NftReport, type Period, type Holding, type ChainNft } from '../../lib/portfolio';
 import { useContacts } from '../../lib/contactsStore';
 import { haptic } from '../../lib/haptics';
@@ -172,6 +173,7 @@ export default function Home() {
   const language = useSettings((s) => s.language);
   const locale = LANG_LOCALES[language] || 'en-US';
   const unread = useNotifCenter((s) => unreadCount(s.items));
+  const liveTx = useVisibleTx();
   const stored = accounts.find((a) => a.index === activeAccountIndex) ?? accounts[0];
   // Parrainage : publie le code du wallet (pour ses amis) et applique son taux de commission aux swaps.
   const refAddress = referralAddress(stored);
@@ -847,6 +849,9 @@ export default function Home() {
           </KPressable>
         ) : null}
 
+        {/* Envoi ou échange en cours : cercle qui se remplit et chrono ; s'efface seul une fois confirmé. */}
+        {liveTx ? <PendingTxCard tx={liveTx} hideAmount={hidden} /> : null}
+
         {/* Le point de sécurité le plus important qui reste à régler (un seul à la fois). */}
         {/* Une seule alerte à la fois : le rappel de sauvegarde passe avant les autres conseils. */}
         {backupVerified || watchOnly ? <HomeNudge /> : null}
@@ -855,7 +860,7 @@ export default function Home() {
         {!watchOnly ? <HomeBanners margin={M} onGold={() => { haptic.selection(); setTab('gold'); }} /> : null}
 
         {/* ── Tokens · NFT · Activité ── */}
-        <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(260)} style={{ gap: GAP }}>
+        <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(260)} layout={reduceMotion ? undefined : LinearTransition.duration(220)} style={{ gap: GAP }}>
           {/* Titre de section (maquette A) : « Tokens » à gauche, « Tout afficher » à droite. */}
           <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
             {/* Tokens / NFT : deux titres, l'actif en blanc, l'autre en gris (le sélecteur avait disparu le 1er décembre). */}

@@ -40,6 +40,7 @@ import { accountDisplayName } from '../lib/walletNames';
 import { useContacts } from '../lib/contactsStore';
 import { usePortfolioStore, splitHoldings, useTestnetBalances, testnetHoldings, type Holding } from '../lib/portfolio';
 import { notifyAndLog } from '../lib/notificationCenter';
+import { trackTx } from '../lib/pendingTx';
 import { technicalLogger } from '../lib/technicalLogger';
 import { haptic } from '../lib/haptics';
 import {
@@ -699,6 +700,8 @@ function SendInner() {
       addRecent(recipient, family);
       const dest = contactName ?? (isEns ? to.trim() : shortAddress(recipient));
       notifyAndLog('tx', t("sendTitle"), fill(t('sendSuccessMsg'), { amount: formatTokenAmount(amountRaw, decimals), symbol: symbol, dest: dest }));
+      // Suivi global : continue si on quitte l'écran, notifie l'issue, nourrit la pastille de l'accueil.
+      void trackTx({ hash: h, chainId: targetChainId, kind: 'send', short: `${formatTokenAmount(amountRaw, decimals)} ${symbol}`, label: fill(t('confirmSuccessMsg'), { amount: formatTokenAmount(amountRaw, decimals), symbol, dest }) });
       haptic.success();
     } catch (e) {
       technicalLogger.logTx('step_4_broadcast_failed', { error: e instanceof Error ? e.message : String(e), chain: chain.name }, true);
@@ -774,7 +777,7 @@ function SendInner() {
           setStage('confirmed');
           technicalLogger.logTx('step_4_confirmed', { txHash: hash, chain: chain.name });
           haptic.success();
-          notifyAndLog('tx', t("sendConfirmTitle"), fill(t('confirmSuccessMsg'), { amount: formatTokenAmount(amountRaw, decimals), symbol: symbol, dest: contactName ?? shortAddress(recipient) }));
+          // La notification « confirmé » vient du suivi global (lib/pendingTx) : une seule, même écran quitté.
         }
       } catch (err) {
         technicalLogger.logTx('step_4_confirmation_failed', { txHash: hash, error: String(err), chain: chain.name }, true);

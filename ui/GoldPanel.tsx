@@ -18,6 +18,7 @@ import { haptic } from '../lib/haptics';
 import { useSettings, useT, fiatSymbol } from '../lib/settingsStore';
 import { fill } from '../lib/i18n';
 import { useWallet, type Unlock } from '../lib/walletStore';
+import { trackTx } from '../lib/pendingTx';
 import { formatFiat, isWalletError, type SwapQuote } from '../src';
 import {
   OZ_IN_G, gramsOf, rawOfGrams, pickGoldSource, pendingSource, quoteGold, readGoldBalances, readGoldPending, readGoldPrices, writeGoldPending,
@@ -206,7 +207,8 @@ async function runGold(owner: string, side: 'buy' | 'sell', from: GoldSource | {
   try {
     const q = await quoteGold(owner, side, from);
     if (!q) throw new Error('no quote');
-    await useWallet.getState().executeSwap(q, unlock, undefined, 'solana');
+    const hash = await useWallet.getState().executeSwap(q, unlock, undefined, 'solana');
+    void trackTx({ hash, chainId: 'solana', kind: 'swap', short: t('tabGold'), label: `${q.fromToken.symbol} → ${q.toToken.symbol}` });
   } catch (e) {
     if (isWalletError(e) && ['WRONG_PIN', 'BIOMETRIC_REFUSED', 'BIOMETRIC_NOT_SET'].includes(e.code)) throw e;
     haptic.error();

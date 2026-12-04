@@ -154,6 +154,8 @@ export const usePortfolioStore = create<PortfolioState>((set, get) => ({
       const unknown = holdings.length === 0 && failed.size > 0;
       set({ ...snap, key, fromCache: false, loading: false, error: unknown ? 'Réseau indisponible' : null });
       if (didReceive(before, holdings)) aura.pulse('receive');
+      // Même compte, vrais réseaux : une arrivée de fonds est notifiée (chargé à la demande, hors du chemin critique).
+      if (s.key === key && !includeTestnets) void import('../receiptNotify').then((m) => m.notifyReceipts(before, holdings)).catch(() => {});
       // Résumé pour l'assistant IA (ancien store, conservé pour compatibilité).
       useLegacyPortfolio.getState().setPortfolio(
         snap.total,

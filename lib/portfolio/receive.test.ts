@@ -1,4 +1,4 @@
-import { didReceive } from './receive';
+import { didReceive, receivedTokens } from './receive';
 import type { Holding } from './portfolioStore';
 
 /** Avoir minimal : seuls `id`, `raw`, `price` et `verified` comptent ici. */
@@ -50,5 +50,23 @@ describe('didReceive — une hausse de cours n’est pas une réception (§8)', 
 
   it('ne déclenche rien quand rien ne change', () => {
     expect(didReceive([h('usdc', 100n)], [h('usdc', 100n)])).toBe(false);
+  });
+});
+
+describe('receivedTokens — la notification « Fonds reçus »', () => {
+  it('donne ce qui est arrivé, en quantité', () => {
+    const got = receivedTokens([h('usdc', 100n)], [h('usdc', 420n)]);
+    expect(got.map((r) => [r.holding.id, r.delta])).toEqual([['usdc', 320n]]);
+  });
+  it('un échange (un actif baisse, un autre monte) n’est pas une réception', () => {
+    expect(receivedTokens([h('usdc', 100n), h('eth', 5n)], [h('usdc', 0n), h('eth', 9n)])).toEqual([]);
+  });
+  it('ignore le réseau où l’app vient d’agir, le spam et le premier chargement', () => {
+    expect(receivedTokens([h('usdc', 1n)], [h('usdc', 9n)], () => true)).toEqual([]);
+    expect(receivedTokens([h('usdc', 1n)], [h('usdc', 1n), h('scam', 5n, { verified: false })])).toEqual([]);
+    expect(receivedTokens([], [h('usdc', 9n)])).toEqual([]);
+  });
+  it('une hausse de cours seule ne notifie rien', () => {
+    expect(receivedTokens([h('eth', 1n, { price: 1 })], [h('eth', 1n, { price: 3 })])).toEqual([]);
   });
 });

@@ -20,7 +20,7 @@ import { BridgeProgress } from '../ui/BridgeProgress';
 import { SuccessModal } from '../ui/SuccessModal';
 import { ConfirmUnlock } from '../ui/ConfirmUnlock';
 import { notifyAndLog } from '../lib/notificationCenter';
-import { watchConfirmation } from '../lib/txWatch';
+import { trackTx } from '../lib/pendingTx';
 import { useReferral } from '../lib/referral';
 import { friendlyTxError } from '../lib/txError';
 import { Icon } from '../ui/icon';
@@ -654,7 +654,7 @@ function SwapInner() {
        * encore ceux d'avant) ; relus dès qu'il est confirmé, échoué ou expiré.
        */
       const settle = beginSwap(activeChain, owner);
-      void watchConfirmation(activeChain, hash, summary)
+      void trackTx({ hash, chainId: activeChain, kind: 'swap', short: `${amount} ${fromTok.symbol} → ${toTok.symbol}`, label: summary, chains: isBridge ? [activeChain, toChain] : [activeChain] })
         .then((st) => settle(st === 'confirmed' || st === 'failed' || st === 'expired'))
         .catch(() => settle(false)); // suivi en échec : le plafond de 3 min libérera
     } catch (e) {

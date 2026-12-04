@@ -19,6 +19,7 @@ import { useContacts } from '../lib/contactsStore';
 import { useNotifCenter } from '../lib/notificationCenter';
 import { useCustomChains } from '../lib/customChainsStore';
 import { usePendingBtc } from '../lib/pendingBtc';
+import { usePendingTx } from '../lib/pendingTx';
 import { useWalletConnect } from '../lib/walletconnect';
 import { useFonts } from 'expo-font';
 import { RootErrorBoundary, ErrorScreen } from '../ui/ErrorBoundary';
@@ -167,6 +168,7 @@ export default function RootLayout() {
   const loadNotifs = useNotifCenter((s) => s.load);
   const loadCustomChains = useCustomChains((s) => s.load);
   const loadPendingBtc = usePendingBtc((s) => s.load);
+  const loadPendingTx = usePendingTx((s) => s.load);
   const loadPriceAlerts = usePriceAlerts((s) => s.load);
   const loadRecents = useRecentRecipients((s) => s.load);
   const loadTokenPrefs = useTokenPrefs((s) => s.load);
@@ -248,13 +250,13 @@ export default function RootLayout() {
        */
       const loads: [string, () => Promise<unknown> | unknown][] = [
         ['settings', loadSettings], ['customTokens', loadCustomTokens], ['contacts', loadContacts],
-        ['notifs', loadNotifs], ['customChains', loadCustomChains], ['pendingBtc', loadPendingBtc],
+        ['notifs', loadNotifs], ['customChains', loadCustomChains], ['pendingBtc', loadPendingBtc], ['pendingTx', loadPendingTx],
         ['priceAlerts', loadPriceAlerts], ['recents', loadRecents], ['tokenPrefs', loadTokenPrefs],
         ['ai', loadAiState], ['driveFlow', loadDriveFlow],
       ];
       await runLoads([...loads, ['walletConnect', initWalletConnect]]);
     })();
-  }, [bootstrap, loadSettings, loadCustomTokens, loadContacts, loadNotifs, loadCustomChains, loadPriceAlerts, loadRecents, loadTokenPrefs, initWalletConnect, loadAiState, loadPendingBtc, loadDriveFlow]);
+  }, [bootstrap, loadSettings, loadCustomTokens, loadContacts, loadNotifs, loadCustomChains, loadPriceAlerts, loadRecents, loadTokenPrefs, initWalletConnect, loadAiState, loadPendingBtc, loadPendingTx, loadDriveFlow]);
 
   if (!fontsLoaded) return null;
 
