@@ -41,6 +41,7 @@ import { useContacts } from '../lib/contactsStore';
 import { usePortfolioStore, splitHoldings, useTestnetBalances, testnetHoldings, type Holding } from '../lib/portfolio';
 import { notifyAndLog } from '../lib/notificationCenter';
 import { trackTx } from '../lib/pendingTx';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { technicalLogger } from '../lib/technicalLogger';
 import { haptic } from '../lib/haptics';
 import {
@@ -110,6 +111,8 @@ const cleanAddressInput = (str: string): string | null => {
   }
   return trimmed;
 };
+
+const SEND_UNIT_KEY = 'kalyx.sendUnit';
 
 function SendInner() {
   const t = useT();
@@ -240,6 +243,11 @@ function SendInner() {
   const [inFiat, setInFiat] = useState(false);
   /** Montant en devise d'abord (comme Coinbase), dès que le prix est connu — sauf montant fourni par un lien (en token). */
   const fiatFirstDone = useRef(false);
+  /** Unité de saisie choisie la dernière fois (€ ou jeton) : on la reprend, personne ne veut rebasculer à chaque envoi. */
+  const [unitPref, setUnitPref] = useState<'fiat' | 'token' | null | undefined>(undefined);
+  useEffect(() => {
+    AsyncStorage.getItem(SEND_UNIT_KEY).then((v) => setUnitPref(v === 'token' || v === 'fiat' ? v : null)).catch(() => setUnitPref(null));
+  }, []);
   const [addressError, setAddressError] = useState<string | null>(null);
   const [amountError, setAmountError] = useState<string | null>(null);
   // Vérification de l'envoi par la chaîne (sans clé) avant le récapitulatif.
@@ -382,9 +390,15 @@ function SendInner() {
   const [reserve, setReserve] = useState<bigint>(0n);
   /** Jetton TON : coût RÉEL (émulé), distinct du TON joint au message qu'il faut avoir. */
   const [jettonFee, setJettonFee] = useState<bigint | null>(null);
+  /** Cours déjà connu de l'accueil pour ce jeton : secours quand la lecture en direct échoue (API saturée). */
+  const knownPrice = (): number => {
+    const contract = token?.kind === 'erc20' ? token.contract : token?.kind === 'spl' ? token.mint : null;
+    const h = usePortfolioStore.getState().holdings.find((x) => x.chainId === targetChainId && (contract ? x.contract?.toLowerCase() === contract.toLowerCase() : x.kind === 'native'));
+    return h && h.price > 0 ? h.price : 0;
+  };
   const loadSendCosts = useEffectEvent((isAlive: () => boolean) => {
     setBalance(picked?.raw ?? null);
-    setPrice(picked?.price ?? 0);
+    setPrice(picked?.price || knownPrice());
     setNativeBal(picked?.kind === 'native' ? picked.raw : null);
     setNativePrice(0);
     setFeeOptions(null);
@@ -406,7 +420,8 @@ function SendInner() {
       setNativePrice(np);
       if (!token) {
         setBalance(nat);
-        setPrice(np);
+        // Lecture du cours ratée : on garde le prix déjà connu (portefeuille) au lieu de l'écraser par 0.
+        setPrice(np || picked?.price || knownPrice());
       } else if (token.kind === 'erc20' && family === 'evm') {
         /*
          * LECTURE RATÉE ≠ SOLDE NUL. Un RPC muet donnait 0 : « solde
@@ -418,14 +433,14 @@ function SendInner() {
         if (!isAlive()) return;
         const t0 = list?.[0];
         setBalance(t0 ? t0.raw : picked?.raw ?? null);
-        setPrice(tp[token.contract.toLowerCase()] || picked?.price || 0);
+        setPrice(tp[token.contract.toLowerCase()] || picked?.price || knownPrice());
       } else if (token.kind === 'spl' && a instanceof SolanaChainAdapter) {
         const list = await a.getSplTokens(senderAddress).catch(() => null);
         const tp = await getTokenPrices('solana', [token.mint], fiat).catch(() => ({} as Record<string, number>));
         if (!isAlive()) return;
         // Liste lue : un mint absent est bien un solde nul. Liste illisible : solde déjà connu, sinon inconnu.
         setBalance(list ? list.find((x) => x.mint === token.mint)?.raw ?? 0n : picked?.raw ?? null);
-        setPrice(tp[token.mint.toLowerCase()] || picked?.price || 0);
+        setPrice(tp[token.mint.toLowerCase()] || picked?.price || knownPrice());
       } else if (token.kind === 'jetton') {
         const ton = findAdapterV2(targetChainId);
         const list = ton instanceof TonAdapterV2 ? await ton.jettons(senderAddress, fiat).catch(() => null) : null;
@@ -936,11 +951,33 @@ function SendInner() {
     advance();
   }, [isPrefilledPayment, step, balance, amountRaw, isNativeSend, feeOptions]);
 
+  /*
+   * PAS DE COURS, PAS D'EUROS. Si le prix devient inconnu (réseau de test, cours
+   * illisible) alors que la saisie est en euros, la bascule et les raccourcis
+   * disparaissaient : l'utilisateur restait coincé en « € » sans pouvoir
+   * convertir, et le montant envoyé valait 0. On repasse en jeton.
+   */
   useEffect(() => {
-    if (fiatFirstDone.current || price <= 0 || isPrefilledPayment || amount) return;
+    if (price > 0 || !inFiat) return;
+    setInFiat(false);
+    setAmount('');
+  }, [price, inFiat]);
+
+  useEffect(() => {
+    if (fiatFirstDone.current || unitPref === undefined || price <= 0 || isPrefilledPayment || amount) return;
     fiatFirstDone.current = true;
-    setInFiat(true);
-  }, [price, isPrefilledPayment, amount]);
+    if (unitPref !== 'token') setInFiat(true);
+  }, [price, isPrefilledPayment, amount, unitPref]);
+
+  /** Change l'unité de saisie en CONVERTISSANT le montant tapé, et retient le choix. */
+  const switchUnit = (toFiat: boolean) => {
+    if (toFiat === inFiat || (toFiat && !(price > 0))) return;
+    haptic.selection();
+    if (amountNum > 0) setAmount(inFiat ? tokenAmountStr : trimDecimalZeros((amountNum * price).toFixed(2)));
+    setInFiat(toFiat);
+    setUnitPref(toFiat ? 'fiat' : 'token');
+    AsyncStorage.setItem(SEND_UNIT_KEY, toFiat ? 'fiat' : 'token').catch(() => {});
+  };
 
   const paste = async () => {
     try {
@@ -1037,25 +1074,28 @@ function SendInner() {
             </View>
             <View style={{ flex: 1, justifyContent: 'center', gap: space[3], minHeight: 150 }}>
             {/* Montant en très grand, centré ; un appui bascule token ⇄ devise. */}
-            <KPressable onPress={() => {
-              if (!(price > 0)) return;
-              // La bascule CONVERTIT le montant tapé (10 € → 0,0042 AAVE, et inversement) : sinon « 10 » changeait de sens.
-              if (amountNum > 0) setAmount(inFiat ? tokenAmountStr : trimDecimalZeros((amountNum * price).toFixed(2)));
-              setInFiat((v) => !v);
-            }} accessibilityLabel={t("a11yToggleCurrency")} style={{ paddingVertical: space[3], alignItems: 'center', gap: 10 }}>
+            <KPressable onPress={() => switchUnit(!inFiat)} accessibilityLabel={t("a11yToggleCurrency")} style={{ paddingVertical: space[3], alignItems: 'center', gap: 10 }}>
               {/* Taille selon la longueur : un montant en jeton (0,0069077) tient en entier au lieu d'être coupé. */}
               <Text tabular numberOfLines={1} adjustsFontSizeToFit style={{ textAlign: 'center', fontSize: (amount || '0').length > 9 ? 44 : (amount || '0').length > 6 ? 58 : 76, lineHeight: (amount || '0').length > 9 ? 54 : (amount || '0').length > 6 ? 68 : 86, fontFamily: fontFamily.bold, letterSpacing: -2.5, color: overBalance ? colors.danger : colors.text }}>
                 {(amount || '0').replace('.', decimalSeparator())}<Text style={{ fontSize: 30, fontFamily: fontFamily.semibold, color: colors.textSecondary }}> {inFiat ? sym : symbol}</Text>
               </Text>
               {price > 0 ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: colors.surface2 }}>
-                  <Text tabular style={{ fontSize: 14.5, fontFamily: fontFamily.semibold, color: colors.text }}>
-                    {inFiat ? `≈ ${(tokenAmountStr || '0').replace('.', decimalSeparator())} ${symbol}` : `≈ ${formatFiat(fiatOfAmount)} ${sym}`}
-                  </Text>
-                  <Icon name="arrowsDownUp" size={14} color={colors.text} />
-                </View>
+                <Text tabular style={{ fontSize: 15, fontFamily: fontFamily.semibold, color: colors.textSecondary }}>
+                  {inFiat ? `≈ ${(tokenAmountStr || '0').replace('.', decimalSeparator())} ${symbol}` : `≈ ${formatFiat(fiatOfAmount)} ${sym}`}
+                </Text>
               ) : null}
             </KPressable>
+            {/* Saisir en euros OU directement en jeton (0,001 SOL) : deux choix visibles, pas un geste caché. */}
+            {price > 0 ? (
+              <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', alignSelf: 'center', padding: 3, borderRadius: 20, backgroundColor: colors.surface2 }}>
+                {([[true, `${sym} ${fiat.toUpperCase()}`], [false, symbol]] as const).map(([f, label]) => (
+                  <KPressable key={String(f)} onPress={() => switchUnit(f)} accessibilityRole="radio" accessibilityState={{ selected: inFiat === f }}
+                    style={{ minWidth: 76, height: 34, paddingHorizontal: 14, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: inFiat === f ? colors.text : 'transparent' }}>
+                    <Text numberOfLines={1} style={{ fontSize: 14, fontFamily: fontFamily.bold, color: inFiat === f ? colors.bg : colors.textSecondary }}>{label}</Text>
+                  </KPressable>
+                ))}
+              </View>
+            ) : null}
 
             {/*
               MANQUE DE GAZ : un seul message, et il BLOQUE.
