@@ -57,3 +57,19 @@ describe('performance 7 j / 30 j et répartition par réseau', () => {
     expect(c.map((x: { chainId: string; pct: number }) => [x.chainId, Math.round(x.pct)])).toEqual([['ethereum', 75], ['solana', 25]]);
   });
 });
+
+describe('frais pour l’assistant', () => {
+  it('cite les taux du code, pas des chiffres inventés', () => {
+    const { feesForAi } = require('./portfolioInsights');
+    const txt = feesForAi({ standardBps: 50, currentBps: 25, premiumBps: 60, goldTargetBps: 200 });
+    expect(txt).toMatch(/0,5 %|0\.5 %/);
+    expect(txt).toMatch(/0\.25 %|0,25 %/);
+    expect(txt).toMatch(/0\.6 %|0,6 %/);
+    expect(txt).toMatch(/2 %/);
+  });
+  it('garde la casse du symbole (XAUt0)', () => {
+    const { computeInsights } = require('./portfolioInsights');
+    const ins = computeInsights([{ id: 'solana:g', chainId: 'solana', kind: 'spl', symbol: 'XAUt0', name: 'Gold', decimals: 6, raw: 1n, amount: 1, price: 2, fiat: 2, change24h: 1, verified: true }]);
+    expect(ins.allocation[0].symbol).toBe('XAUt0');
+  });
+});

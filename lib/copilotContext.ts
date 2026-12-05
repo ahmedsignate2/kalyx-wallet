@@ -7,6 +7,7 @@ import { usePortfolioStore } from './portfolio/portfolioStore';
 import { useHistoryStore } from './historyStore';
 import { getAdapter, listChains, trimDecimalZeros, type ChainFamily } from '../src';
 import { technicalLogger } from './technicalLogger';
+import { useWhitelist } from './whitelistStore';
 
 export interface CopilotWalletContext {
   activeNetwork: { id: string; name: string; chainId: number | string; isTestnet: boolean; family: ChainFamily };
@@ -30,6 +31,12 @@ export interface CopilotWalletContext {
     biometrics: boolean;
     autoLockMinutes: number;
     privacyGuard: boolean;
+    /**
+     * Liste blanche des destinataires activée (adresses utilisables après 24 h).
+     * Le code de contrainte, lui, n'est JAMAIS transmis : il protège justement
+     * en restant invisible, et la conversation est gardée sur le téléphone.
+     */
+    whitelistEnabled?: boolean;
   };
 }
 
@@ -127,6 +134,7 @@ export function getCopilotContextSnapshot(): CopilotWalletContext {
       biometrics: settings.biometricEnabled === true,
       autoLockMinutes: Number(settings.autoLockMinutes ?? 0),
       privacyGuard: settings.privacyGuard === true,
+      whitelistEnabled: useWhitelist.getState().loaded ? useWhitelist.getState().wl.enabled === true : undefined,
     },
   };
 }

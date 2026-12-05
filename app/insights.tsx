@@ -48,7 +48,7 @@ export default function Insights() {
   }, [pf.key, pf.holdings, fiat]);
 
   /** Logo d'un actif (le premier trouvé parmi les soldes). */
-  const logoOf = (symbol: string) => pf.holdings.find((h) => h.symbol.toUpperCase() === symbol && h.logo)?.logo;
+  const logoOf = (symbol: string) => pf.holdings.find((h) => h.symbol.toUpperCase() === symbol.toUpperCase() && h.logo)?.logo;
   const money = (v: number) => `${formatFiat(v)} ${sym}`;
   const signed = (v: number) => `${v >= 0 ? '+' : '−'}${formatFiat(Math.abs(v))} ${sym}`;
   const pctTxt = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2).replace('.', ',')} %`;

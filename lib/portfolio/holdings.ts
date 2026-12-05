@@ -20,6 +20,7 @@ import { getLlamaTokenPricesUsd, getUsdFxRate, llamaKey } from '../../src/domain
 import { formatAmount } from '../../src/domain/validation/amount';
 import { knownTokensFor } from '../../src/domain/tokens/knownTokens';
 import { KNOWN_MINTS } from '../../src/domain/tokens/splTokens';
+import { TOKEN_CG, cgOfToken } from './tokenCg';
 import { SolanaChainAdapter } from '../../src/domain/chains/SolanaChainAdapter';
 import type { ChainConfig } from '../../src/domain/chains/types';
 import type { TonWalletVersion } from '../../src/domain/chains/ton/tonWallet';
@@ -183,7 +184,8 @@ export async function loadHoldings(acct: PortfolioAccount, fiat: string, include
     : VALUE_CHAINS;
   const chains = extras.only ? allChains.filter(extras.only) : allChains;
   // + l'USDT : son cours dans la devise sert de taux dollar → devise pour les prix de jetons.
-  const ids = [...new Set([...chains.map((c) => c.coingeckoId).filter((id): id is string => !!id), USD_PEG])];
+  // + les jetons connus (USDC, or, JUP…) : leur variation 24 h vient du MÊME appel, sans requête de plus.
+  const ids = [...new Set([...chains.map((c) => c.coingeckoId).filter((id): id is string => !!id), USD_PEG, ...new Set(Object.values(TOKEN_CG))])];
 
   /*
    * TOUT PART EN MÊME TEMPS, ET RIEN N'ATTEND CE DONT IL N'A PAS BESOIN.
@@ -419,7 +421,19 @@ export async function loadHoldings(acct: PortfolioAccount, fiat: string, include
       };
     });
 
-  const all = [...natives, ...erc20, ...spl, ...jettons];
+  /*
+   * JETONS CONNUS : variation 24 h et identifiant CoinGecko (historique 7 j /
+   * 30 j de l'analyse). Le prix déjà trouvé est gardé ; celui de CoinGecko ne
+   * sert qu'à combler un prix manquant.
+   */
+  const withCg = (h: Holding): Holding => {
+    const cg = cgOfToken(h.chainId, h.contract);
+    const p = cg ? prices[cg] : undefined;
+    if (!cg || !p) return h;
+    const price = h.price > 0 ? h.price : safeNum(p.price);
+    return { ...h, coingeckoId: cg, change24h: safeNum(p.change24h), price, fiat: h.verified || price > 0 ? safeNum(h.amount * price) : h.fiat, verified: h.verified || price > 0 };
+  };
+  const all = [...natives, ...erc20.map(withCg), ...spl.map(withCg), ...jettons];
   // Tri par valeur ; sans prix → après, par montant.
   return all.sort((a, b) => b.fiat - a.fiat || b.amount - a.amount);
 }

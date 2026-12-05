@@ -56,8 +56,11 @@ export function computeInsights(holdings: Holding[]): PortfolioInsights | null {
   if (!(total > 0)) return null;
 
   const bySymbol = new Map<string, { fiat: number; change: number; known: boolean; prev: number }>();
+  /** Symbole tel qu'écrit par le jeton (« XAUt0 », pas « XAUT0 ») ; la clé, elle, ignore la casse. */
+  const label = new Map<string, string>();
   for (const h of priced) {
     const key = h.symbol.toUpperCase();
+    if (!label.has(key)) label.set(key, h.symbol);
     const cur = bySymbol.get(key) ?? { fiat: 0, change: 0, known: true, prev: 0 };
     cur.fiat += h.fiat;
     if (h.change24h == null || !Number.isFinite(h.change24h) || h.change24h <= -100) {
@@ -71,13 +74,13 @@ export function computeInsights(holdings: Holding[]): PortfolioInsights | null {
   }
 
   const allocation = [...bySymbol.entries()]
-    .map(([symbol, v]) => ({ symbol, fiat: v.fiat, pct: (v.fiat / total) * 100 }))
+    .map(([key, v]) => ({ symbol: label.get(key) ?? key, fiat: v.fiat, pct: (v.fiat / total) * 100 }))
     .sort((a, b) => b.fiat - a.fiat);
   const top = allocation[0] ?? null;
 
   const movers = [...bySymbol.entries()]
     .filter(([, v]) => v.known && v.prev > 0 && Math.abs(v.change) >= DUST)
-    .map(([symbol, v]) => ({ symbol, abs: v.change, pct: (v.change / v.prev) * 100 }))
+    .map(([key, v]) => ({ symbol: label.get(key) ?? key, abs: v.change, pct: (v.change / v.prev) * 100 }))
     .sort((a, b) => Math.abs(b.abs) - Math.abs(a.abs));
 
   // Variation du total : seulement si TOUS les cours ont une variation connue (sinon elle serait fausse).
@@ -156,7 +159,9 @@ export function periodPerformance(holdings: Holding[], past: Record<string, numb
   let covered = 0;
   let prevSum = 0;
   const by = new Map<string, { now: number; prev: number }>();
+  const label = new Map<string, string>();
   for (const h of priced) {
+    if (!label.has(h.symbol.toUpperCase())) label.set(h.symbol.toUpperCase(), h.symbol);
     const p = h.coingeckoId ? past[h.coingeckoId] : undefined;
     if (!(p && p > 0 && Number.isFinite(p))) continue;
     const prev = h.amount * p;
@@ -173,7 +178,7 @@ export function periodPerformance(holdings: Holding[], past: Record<string, numb
   const abs = covered - prevSum;
   const movers = [...by.entries()]
     .filter(([, v]) => v.prev > 0 && Math.abs(v.now - v.prev) >= DUST)
-    .map(([symbol, v]) => ({ symbol, abs: v.now - v.prev, pct: ((v.now - v.prev) / v.prev) * 100 }))
+    .map(([key, v]) => ({ symbol: label.get(key) ?? key, abs: v.now - v.prev, pct: ((v.now - v.prev) / v.prev) * 100 }))
     .sort((a, b) => Math.abs(b.abs) - Math.abs(a.abs));
   return { abs, pct: (abs / prevSum) * 100, movers, coverage };
 }
@@ -186,4 +191,21 @@ export function periodsForAi(periods: { d7?: PeriodPerf | null; d30?: PeriodPerf
       ? `- Variation sur ${label} : données insuffisantes (historique de cours manquant) — ne l'estime pas.`
       : `- Variation sur ${label} (à soldes actuels, hors achats/ventes de la période) : ${p.abs >= 0 ? '+' : ''}${n2(p.abs)} ${cur} (${p.pct >= 0 ? '+' : ''}${n2(p.pct)} %) ; contributions : ${p.movers.slice(0, 4).map((m) => `${m.symbol} ${m.abs >= 0 ? '+' : ''}${n2(m.abs)} ${cur}`).join(', ') || 'aucune'}`;
   return [line('7 jours', periods.d7), line('30 jours', periods.d30)].filter(Boolean).join('\n');
+}
+
+/**
+ * FRAIS KALYX, tirés des constantes du code (pas de la mémoire du modèle) :
+ * l'assistant citait « 0,5 % » sans source, puis se rétractait. Les taux
+ * viennent de src/domain/swap (feeRate, premium).
+ */
+export function feesForAi(rates: { standardBps: number; currentBps: number; premiumBps: number; goldTargetBps: number }): string {
+  const pct = (bps: number) => `${(bps / 100).toFixed(2).replace(/\.?0+$/, '')} %`;
+  return [
+    'FRAIS KALYX (valeurs RÉELLES lues dans le code de l\'app, à citer telles quelles) :',
+    `- Échange (swap) : commission Kalyx de ${pct(rates.standardBps)} (taux standard) ; taux actuel de cet utilisateur : ${pct(rates.currentBps)} (le parrainage peut le réduire). S'y ajoutent les frais réseau et ceux du fournisseur de route, affichés avant validation.`,
+    `- Échanges impliquant ETH ou BTC : ${pct(rates.premiumBps)} fixe, sans réduction de parrainage.`,
+    `- Or (XAUt0) : coût total visé ${pct(rates.goldTargetBps)} ; la commission Kalyx complète le coût du marché jusqu'à ce total.`,
+    '- Achat par carte (Stripe) : aucune commission Kalyx ; les frais de Stripe et du réseau sont affichés avant le paiement.',
+    '- Envoi et réception : aucune commission Kalyx, seulement les frais du réseau.',
+  ].join('\n');
 }

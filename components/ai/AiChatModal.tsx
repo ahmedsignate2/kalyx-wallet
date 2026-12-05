@@ -14,7 +14,9 @@ import { useSettings, useT, fiatSymbol } from '../../lib/settingsStore';
 import { fill } from '../../lib/i18n';
 import { formatFiat } from '../../src/domain/validation/format';
 import { usePortfolioStore } from '../../lib/portfolio';
-import { computeInsights, insightsForAi, periodsForAi } from '../../lib/portfolioInsights';
+import { computeInsights, feesForAi, insightsForAi, periodsForAi } from '../../lib/portfolioInsights';
+import { STANDARD_FEE_BPS, kalyxFeeBps } from '../../src/domain/swap/feeRate';
+import { GOLD_TARGET_BPS, PREMIUM_FEE_BPS } from '../../src/domain/swap/premium';
 import { lastPeriods } from '../../lib/portfolioInsightsLoad';
 import { buildAiRequestParams, anthropicBodyExtras, anthropicMaxTokens, anthropicText, aiErrorFromHttp, aiLanguageDirective, aiLanguageName, formatAiError, withAiLanguage } from '../../lib/aiConfig';
 import { useAiChatHistoryStore, isUntitledSession } from '../../lib/aiChatHistoryStore';
@@ -423,8 +425,8 @@ une source externe.`}`;
        */
       const pfNow = usePortfolioStore.getState();
       const periodsNow = pfNow.key ? lastPeriods(pfNow.key) : null;
-      const insightsBlock = `${insightsForAi(computeInsights(pfNow.holdings), fiat)}${periodsNow ? `\n${periodsForAi({ d7: periodsNow.d7, d30: periodsNow.d30 }, fiat)}` : `\n- Variation sur 7 et 30 jours : pas encore calculée (l'utilisateur peut ouvrir l'écran Analyse du portefeuille).`}\n- Données du : ${pfNow.at ? new Date(pfNow.at).toISOString() : 'inconnue'}`;
-      return `${base}${docsBlock}\n\n${insightsBlock}\nLORSQUE l'utilisateur demande un bilan ou ses performances, réponds en 2 à 3 phrases percutantes sans jargon lourd, dans la langue de l'utilisateur (exemple de ton, à ne pas recopier en français : 'Sur les dernières 24h, ton portefeuille est à +5.2% (+0.08 $), principalement porté par ta position BTC.').\n\nSAUVEGARDE ET SÉCURITÉ :\n- Sauvegarde cloud active : ${ctx.hasCloudBackup ? 'OUI' : 'NON'}\n- Approbations actives : ${ctx.activeApprovalsCount || 0}\n\nRéponds directement aux questions sur la gestion, la sécurité ou la répartition de ces fonds.`;
+      const insightsBlock = `${insightsForAi(computeInsights(pfNow.holdings), fiat)}${periodsNow ? `\n${periodsForAi({ d7: periodsNow.d7, d30: periodsNow.d30 }, fiat)}` : `\n- Variation sur 7 et 30 jours : pas encore calculée (l'utilisateur peut ouvrir l'écran Analyse du portefeuille).`}\n- Données du : ${pfNow.at ? new Date(pfNow.at).toISOString() : 'inconnue'}\n\n${feesForAi({ standardBps: STANDARD_FEE_BPS, currentBps: kalyxFeeBps(), premiumBps: PREMIUM_FEE_BPS, goldTargetBps: GOLD_TARGET_BPS })}`;
+      return `${base}${docsBlock}\n\n${insightsBlock}\nLORSQUE l'utilisateur demande un bilan ou ses performances, réponds en 2 à 3 phrases percutantes sans jargon lourd, dans la langue de l'utilisateur (exemple de ton, à ne pas recopier en français : 'Sur les dernières 24h, ton portefeuille est à +5.2% (+0.08 $), principalement porté par ta position BTC.').\n\nSAUVEGARDE ET SÉCURITÉ : utilise UNIQUEMENT le champ « security » du contexte (phraseVerified, encryptedBackupAt, driveBackupAt = date de la dernière sauvegarde sur Google Drive, backupStale, biometrics, autoLockMinutes, privacyGuard, whitelistEnabled). Les approbations de smart contracts ne sont PAS dans le contexte : ne donne jamais de nombre, renvoie vers l'écran Approbations qui les vérifie sur la blockchain. Ne parle jamais d'un code de contrainte de l'utilisateur : tu ne sais pas s'il en a un, et tu ne dois pas le deviner.\n\nRéponds directement aux questions sur la gestion, la sécurité ou la répartition de ces fonds.`;
     }
     return base + docsBlock;
   }
