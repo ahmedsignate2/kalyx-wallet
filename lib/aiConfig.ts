@@ -15,7 +15,9 @@ export const PROVIDER_DEFAULTS: Record<string, { url: string; model: string; hel
   },
   anthropic: {
     url: 'https://api.anthropic.com/v1/messages',
-    model: 'claude-3-5-sonnet-latest',
+    // claude-3-5-sonnet-latest a été RETIRÉ (octobre 2025) : toute clé Anthropic
+    // échouait au test. Modèle actuel d'Anthropic (catalogue fin 2026).
+    model: 'claude-opus-5-5',
     helperUrl: 'https://console.anthropic.com/settings/keys',
   },
   gemini: {
@@ -106,6 +108,8 @@ export function buildAiRequestParams(
     delete headers['Authorization'];
     headers['x-api-key'] = apiKey.trim();
     headers['anthropic-version'] = '2023-06-01';
+    // Repli serveur si le modèle décline une demande (filtres de sécurité) : la requête repart sur un autre modèle.
+    if (claudeHasFallbacks(model)) headers['anthropic-beta'] = 'server-side-fallback-2026-07-01';
   }
 
   return { url, headers, model };
@@ -234,4 +238,35 @@ export function extractProviderErrorDetail(body: unknown): string | undefined {
   const b = single as { error?: { message?: string } | string; message?: string };
   const raw = typeof b.error === 'string' ? b.error : b.error?.message ?? b.message;
   return typeof raw === 'string' && raw.trim() ? raw.trim().slice(0, 200) : undefined;
+}
+
+
+/*
+ * MODÈLES CLAUDE RÉCENTS (5.x) : la réflexion y est toujours active, et le
+ * premier bloc de la réponse peut être une réflexion VIDE. Lire `content[0]`
+ * rendait une réponse vide. On lit le premier bloc `text`, on demande un
+ * effort léger (réponses courtes, moins de jetons facturés à l'utilisateur),
+ * et on active le repli serveur là où il existe. Un modèle plus ancien saisi à
+ * la main ne reçoit rien de tout ça (il refuserait ces champs).
+ */
+const CLAUDE_5 = /^claude-(opus|sonnet|haiku|fable)-5/;
+const claudeHasFallbacks = (model: string) => /^claude-(opus|sonnet|fable)-5/.test(model);
+
+/** Champs à ajouter au corps d'une requête Anthropic pour ce modèle. */
+export function anthropicBodyExtras(model: string): Record<string, unknown> {
+  if (!CLAUDE_5.test(model)) return {};
+  return { output_config: { effort: 'low' }, ...(claudeHasFallbacks(model) ? { fallbacks: 'default' } : {}) };
+}
+
+/** Plafond de sortie Anthropic : la réflexion compte dedans, un plafond trop bas rendait une réponse vide. */
+export function anthropicMaxTokens(model: string, wanted: number): number {
+  return CLAUDE_5.test(model) ? Math.max(wanted, 2000) : wanted;
+}
+
+/** Texte d'une réponse Anthropic : le premier bloc `text` (pas forcément le premier bloc). */
+export function anthropicText(data: unknown): string | undefined {
+  const content = (data as { content?: { type?: string; text?: string }[] } | null)?.content;
+  if (!Array.isArray(content)) return undefined;
+  const block = content.find((b) => b?.type === 'text' && typeof b.text === 'string') ?? content.find((b) => typeof b?.text === 'string' && !!b.text);
+  return block?.text;
 }

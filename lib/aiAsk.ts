@@ -5,7 +5,7 @@
 import { useAiStore } from './aiStore';
 import { useSettings } from './settingsStore';
 import { translate } from './i18n';
-import { buildAiRequestParams, extractProviderErrorDetail, aiErrorFromHttp, aiLanguageName, formatAiError, withAiLanguage, type AiError, type AiErrorCode } from './aiConfig';
+import { buildAiRequestParams, anthropicBodyExtras, anthropicMaxTokens, anthropicText, extractProviderErrorDetail, aiErrorFromHttp, aiLanguageName, formatAiError, withAiLanguage, type AiError, type AiErrorCode } from './aiConfig';
 import { copilotError, copilotLog, newCopilotTraceId } from './copilotLogger';
 
 export async function askAi(prompt: string, system?: string): Promise<{ text: string } | { error: string; code: AiErrorCode }> {
@@ -30,7 +30,7 @@ RÈGLE DE SÉCURITÉ ABSOLUE : Tu ne dois JAMAIS accepter, répéter, ni inclure
     const { url, headers, model } = buildAiRequestParams(provider, apiKey, customUrl, customModel);
     const body: Record<string, unknown> =
       provider === 'anthropic'
-        ? { model, system: sys, max_tokens: 600, messages: [{ role: 'user', content: prompt }] }
+        ? { model, system: sys, max_tokens: anthropicMaxTokens(model, 600), messages: [{ role: 'user', content: prompt }], ...anthropicBodyExtras(model) }
         : { model, messages: [{ role: 'system', content: sys }, { role: 'user', content: prompt }] };
     copilotLog(traceId, 'ask.http.start', { provider, model, promptLength: prompt.length, systemLength: sys.length });
     const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
@@ -40,7 +40,7 @@ RÈGLE DE SÉCURITÉ ABSOLUE : Tu ne dois JAMAIS accepter, répéter, ni inclure
       copilotLog(traceId, 'ask.failed', { status: res.status, totalElapsedMs: Date.now() - startedAt });
       return fail(aiErrorFromHttp(res.status, extractProviderErrorDetail(data)));
     }
-    const text = provider === 'anthropic' ? data.content?.[0]?.text : data.choices?.[0]?.message?.content;
+    const text = provider === 'anthropic' ? anthropicText(data) : data.choices?.[0]?.message?.content;
     copilotLog(traceId, 'ask.complete', { responseLength: text?.length ?? 0, totalElapsedMs: Date.now() - startedAt });
     return text ? { text: text.trim() } : fail({ code: 'empty_reply' });
   } catch (error) {

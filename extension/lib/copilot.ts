@@ -10,7 +10,7 @@
  * Un message qui ressemble à une phrase de récupération ou à une clé privée
  * n'est jamais envoyé.
  */
-import { buildAiRequestParams, aiErrorFromHttp, aiLanguageName, extractProviderErrorDetail, withAiLanguage, PROVIDER_DEFAULTS, type AiErrorCode } from '../../lib/aiConfig';
+import { buildAiRequestParams, anthropicBodyExtras, anthropicMaxTokens, anthropicText, aiErrorFromHttp, aiLanguageName, extractProviderErrorDetail, withAiLanguage, PROVIDER_DEFAULTS, type AiErrorCode } from '../../lib/aiConfig';
 import { detectSensitiveSecrets } from '../../lib/secretDetector';
 import type { AiProvider } from '../../lib/aiStore';
 import type { Store } from './storage';
@@ -99,7 +99,7 @@ export async function ask(cfg: CopilotConfig, system: string, history: ChatMessa
   const turns = history.slice(-MAX_TURNS).map((m) => ({ role: m.role, content: m.content }));
   const body =
     cfg.provider === 'anthropic'
-      ? { model, system, max_tokens: 700, messages: turns }
+      ? { model, system, max_tokens: anthropicMaxTokens(model, 700), messages: turns, ...anthropicBodyExtras(model) }
       : { model, messages: [{ role: 'system', content: system }, ...turns] };
   try {
     const res = await fetchImpl(url, { method: 'POST', headers, body: JSON.stringify(body), referrerPolicy: 'no-referrer' });
@@ -108,7 +108,7 @@ export async function ask(cfg: CopilotConfig, system: string, history: ChatMessa
       const e = aiErrorFromHttp(res.status, extractProviderErrorDetail(data));
       return { error: e.code, status: e.status, detail: e.detail };
     }
-    const text = cfg.provider === 'anthropic' ? data.content?.[0]?.text : data.choices?.[0]?.message?.content;
+    const text = cfg.provider === 'anthropic' ? anthropicText(data) : data.choices?.[0]?.message?.content;
     return text?.trim() ? { text: text.trim() } : { error: 'empty_reply' };
   } catch {
     return { error: 'network' };

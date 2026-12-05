@@ -2,7 +2,7 @@
 import type { AiProvider } from './aiStore';
 import { translate } from './i18n';
 import { useSettings } from './settingsStore';
-import { buildAiRequestParams, extractProviderErrorDetail, aiErrorFromHttp, formatAiError, type AiError, type AiErrorCode } from './aiConfig';
+import { buildAiRequestParams, anthropicBodyExtras, anthropicMaxTokens, extractProviderErrorDetail, aiErrorFromHttp, formatAiError, type AiError, type AiErrorCode } from './aiConfig';
 
 /** `code` : cause stable, que l'écran retraduit lui-même avec t().
  *  `error` : même cause déjà traduite dans la langue courante, gardée pour les
@@ -28,7 +28,10 @@ export async function validateAiKey(
     const { url, headers, model } = buildAiRequestParams(provider, trimmedKey, customUrl, customModel);
     
     // Test minimal payload
-    const body = { model, max_tokens: 1, messages: [{ role: 'user', content: 'hi' }] };
+    // Anthropic (modèles 5.x) : réflexion toujours active, un plafond de 1 jeton est trop juste.
+    const body = provider === 'anthropic'
+      ? { model, max_tokens: anthropicMaxTokens(model, 1), messages: [{ role: 'user', content: 'hi' }], ...anthropicBodyExtras(model) }
+      : { model, max_tokens: 1, messages: [{ role: 'user', content: 'hi' }] };
 
     console.log('[AI Validator] Envoi de la requête vers:', url);
     const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });

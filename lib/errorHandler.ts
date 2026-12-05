@@ -1,5 +1,5 @@
 import { useAiStore } from './aiStore';
-import { aiLanguageDirective, aiLanguageName, buildAiRequestParams } from './aiConfig';
+import { aiLanguageDirective, aiLanguageName, buildAiRequestParams, anthropicBodyExtras, anthropicMaxTokens, anthropicText } from './aiConfig';
 import { toast } from './toast';
 import { recordTechnicalLog } from './technicalLogger';
 import { friendlyTxError } from './txError';
@@ -44,14 +44,15 @@ ${aiLanguageDirective(lang)}`;
     
     const body = {
       model,
-      max_tokens: 60,
+      max_tokens: store.provider === 'anthropic' ? anthropicMaxTokens(model, 60) : 60,
       messages: [{ role: 'user', content: prompt }],
+      ...(store.provider === 'anthropic' ? anthropicBodyExtras(model) : {}),
     };
 
     const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
     const data = await res.json();
     
-    const reply = store.provider === 'anthropic' ? data.content?.[0]?.text : data.choices?.[0]?.message?.content;
+    const reply = store.provider === 'anthropic' ? anthropicText(data) : data.choices?.[0]?.message?.content;
     return reply || null;
   } catch (e) {
     console.error('[AI Error Translator] Failed:', e);

@@ -15,7 +15,7 @@ import { formatFiat } from '../../src/domain/validation/format';
 import { usePortfolioStore } from '../../lib/portfolio';
 import { computeInsights, insightsForAi, periodsForAi } from '../../lib/portfolioInsights';
 import { lastPeriods } from '../../lib/portfolioInsightsLoad';
-import { buildAiRequestParams, aiErrorFromHttp, aiLanguageDirective, aiLanguageName, formatAiError, withAiLanguage } from '../../lib/aiConfig';
+import { buildAiRequestParams, anthropicBodyExtras, anthropicMaxTokens, anthropicText, aiErrorFromHttp, aiLanguageDirective, aiLanguageName, formatAiError, withAiLanguage } from '../../lib/aiConfig';
 import { useAiChatHistoryStore, isUntitledSession } from '../../lib/aiChatHistoryStore';
 import { useGasTracker } from '../../lib/gasTrackerStore';
 import { Icon, type IconName } from '../../ui/icon';
@@ -505,7 +505,8 @@ une source externe.`}`;
       if (provider === 'anthropic') {
         body.system = SYSTEM_PROMPT;
         body.messages = apiMessages;
-        body.max_tokens = 1000;
+        body.max_tokens = anthropicMaxTokens(model, 1000);
+        Object.assign(body, anthropicBodyExtras(model));
       } else if (aiToolsEnabled) {
         /*
          * OPT-IN STRICT. Les outils ne sont même pas ANNONCÉS au modèle tant que
@@ -586,7 +587,7 @@ une source externe.`}`;
            : `${customMsg}\n\n*(${t('aiErrorProviderDetail').replace('{detail}', providerMsg || res.statusText || t('aiErrorInternal'))})*`;
       } else {
          setCopilotStatus('generating');
-         rawReply = provider === 'anthropic' ? data.content?.[0]?.text : data.choices?.[0]?.message?.content;
+         rawReply = provider === 'anthropic' ? anthropicText(data) : data.choices?.[0]?.message?.content;
          rawReply = rawReply || t('aiConnectionFailed');
       }
       

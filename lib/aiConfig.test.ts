@@ -63,3 +63,24 @@ describe('aiLanguageDirective', () => {
     expect(sys.endsWith(aiLanguageDirective('ja'))).toBe(true);
   });
 });
+
+describe('Anthropic : modèles 5.x', () => {
+  const { anthropicText, anthropicBodyExtras, anthropicMaxTokens, PROVIDER_DEFAULTS: D, buildAiRequestParams: b } = require('./aiConfig');
+  it('le modèle par défaut n’est plus le 3.5 retiré', () => {
+    expect(D.anthropic.model).toBe('claude-opus-5-5');
+  });
+  it('lit le premier bloc texte, même après une réflexion vide', () => {
+    expect(anthropicText({ content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: 'Bonjour' }] })).toBe('Bonjour');
+    expect(anthropicText({ content: [{ type: 'text', text: 'Salut' }] })).toBe('Salut');
+    expect(anthropicText({})).toBeUndefined();
+  });
+  it('effort léger et repli seulement pour les modèles qui les acceptent', () => {
+    expect(anthropicBodyExtras('claude-opus-5-5')).toEqual({ output_config: { effort: 'low' }, fallbacks: 'default' });
+    expect(anthropicBodyExtras('claude-haiku-5-5')).toEqual({ output_config: { effort: 'low' } });
+    expect(anthropicBodyExtras('claude-haiku-4-5')).toEqual({});
+    expect(anthropicMaxTokens('claude-opus-5-5', 60)).toBe(2000);
+    expect(anthropicMaxTokens('claude-haiku-4-5', 60)).toBe(60);
+    expect(b('anthropic', 'k').headers['anthropic-beta']).toBe('server-side-fallback-2026-07-01');
+    expect(b('anthropic', 'k', undefined, 'claude-haiku-5-5').headers['anthropic-beta']).toBeUndefined();
+  });
+});
