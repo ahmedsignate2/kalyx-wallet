@@ -20,6 +20,10 @@ import { useNotifCenter } from '../lib/notificationCenter';
 import { useCustomChains } from '../lib/customChainsStore';
 import { usePendingBtc } from '../lib/pendingBtc';
 import { usePendingTx } from '../lib/pendingTx';
+import { devAuditEnabled } from '../lib/devAudit/gate';
+import { installNetWatch } from '../lib/devAudit/netWatch';
+import { noteRoute } from '../lib/devAudit/routeLog';
+import { walletAddresses } from '../lib/devAudit/checks';
 import { useWalletConnect } from '../lib/walletconnect';
 import { useFonts } from 'expo-font';
 import { RootErrorBoundary, ErrorScreen } from '../ui/ErrorBoundary';
@@ -89,6 +93,14 @@ export default function RootLayout() {
   const hasWallet = useWallet((s) => s.hasWallet);
   const isUnlocked = useWallet((s) => s.isUnlocked);
   const pathname = usePathname();
+  // AUDIT IA (version test seulement) : observateur réseau et parcours d'écrans, en mémoire.
+  useEffect(() => {
+    if (!devAuditEnabled()) return;
+    installNetWatch(walletAddresses);
+  }, []);
+  useEffect(() => {
+    if (devAuditEnabled() && pathname) noteRoute(pathname);
+  }, [pathname]);
   /*
    * GARDE GLOBALE DU VERROUILLAGE. Elle ne vivait que dans `app/index.tsx` : un
    * lien profond (`kalyx://history`, `kalyx://wallets`…) ouvrait l'écran
