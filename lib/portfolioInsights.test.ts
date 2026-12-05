@@ -1,0 +1,59 @@
+import { computeInsights, insightsForAi } from './portfolioInsights';
+import type { Holding } from './portfolio/holdings';
+
+const h = (symbol: string, fiat: number, change24h: number | null, chainId = 'ethereum', verified = true): Holding => ({
+  id: `${chainId}:${symbol}`, chainId, kind: 'native', symbol, name: symbol, decimals: 6, raw: 1n, amount: 1, price: fiat, fiat, change24h, verified,
+});
+
+describe('computeInsights', () => {
+  it('répartition, concentration et ce qui a fait bouger le total', () => {
+    const ins = computeInsights([h('BTC', 600, -5), h('ETH', 300, 10), h('USDC', 100, 0)])!;
+    expect(ins.total).toBe(1000);
+    expect(ins.allocation.map((a) => [a.symbol, Math.round(a.pct)])).toEqual([['BTC', 60], ['ETH', 30], ['USDC', 10]]);
+    expect(ins.concentration).toBe('high');
+    expect(Math.round(ins.stablePct)).toBe(10);
+    // BTC : 600 aujourd'hui à −5 % → 631,58 hier → −31,58 ; ETH : 300 à +10 % → +27,27
+    expect(ins.movers[0].symbol).toBe('BTC');
+    expect(ins.movers[0].abs).toBeCloseTo(-31.58, 1);
+    expect(ins.change!.abs).toBeCloseTo(-31.58 + 27.27, 1);
+  });
+  it('regroupe un même actif sur plusieurs réseaux', () => {
+    const ins = computeInsights([h('USDC', 50, 0, 'ethereum'), h('USDC', 50, 0, 'solana'), h('SOL', 100, 2, 'solana')])!;
+    expect(ins.allocation.find((a) => a.symbol === 'USDC')!.pct).toBeCloseTo(50);
+  });
+  it('variation du total inconnue si un cours n’a pas de variation : on ne l’invente pas', () => {
+    expect(computeInsights([h('BTC', 100, 2), h('XYZ', 100, null)])!.change).toBeNull();
+  });
+  it('ignore les jetons non vérifiés (spam) ; rien de chiffrable → null', () => {
+    expect(computeInsights([h('SCAM', 1000, 5, 'ethereum', false)])).toBeNull();
+    expect(insightsForAi(null, 'eur')).toMatch(/aucune position/);
+  });
+  it('le bloc pour l’IA est en devise de l’utilisateur et interdit les recommandations', () => {
+    const txt = insightsForAi(computeInsights([h('BTC', 600, -5), h('ETH', 400, 1)]), 'eur');
+    expect(txt).toMatch(/1000\.00 EUR/);
+    expect(txt).toMatch(/JAMAIS d'acheter/);
+    expect(txt).not.toMatch(/\$/);
+  });
+});
+
+describe('performance 7 j / 30 j et répartition par réseau', () => {
+  const H = (symbol: string, amount: number, price: number, id: string | undefined, chainId = 'ethereum'): Holding => ({
+    id: `${chainId}:${symbol}`, chainId, kind: 'native', symbol, name: symbol, decimals: 6, raw: 1n, amount, price, fiat: amount * price, change24h: 0, verified: true, coingeckoId: id,
+  });
+  const { periodPerformance, chainAllocation, periodsForAi } = require('./portfolioInsights');
+  it('variation à soldes actuels, et contributions positives et négatives', () => {
+    const p = periodPerformance([H('BTC', 1, 900, 'bitcoin'), H('ETH', 10, 11, 'ethereum')], { bitcoin: 1000, ethereum: 10 });
+    expect(p.abs).toBeCloseTo(-90); // BTC −100, ETH +10
+    expect(p.pct).toBeCloseTo((-90 / 1100) * 100);
+    expect(p.movers.map((m: { symbol: string }) => m.symbol)).toEqual(['BTC', 'ETH']);
+    expect(p.movers[1].abs).toBeCloseTo(10);
+  });
+  it('historique manquant sur une vraie part du portefeuille → données insuffisantes (null), jamais un chiffre inventé', () => {
+    expect(periodPerformance([H('BTC', 1, 900, 'bitcoin'), H('ABC', 1, 100, undefined)], { bitcoin: 1000 })).toBeNull();
+    expect(periodsForAi({ d7: null }, 'eur')).toMatch(/données insuffisantes/);
+  });
+  it('par réseau', () => {
+    const c = chainAllocation([H('ETH', 1, 300, 'ethereum'), H('SOL', 1, 100, 'solana', 'solana')]);
+    expect(c.map((x: { chainId: string; pct: number }) => [x.chainId, Math.round(x.pct)])).toEqual([['ethereum', 75], ['solana', 25]]);
+  });
+});

@@ -12,6 +12,9 @@ import { useTheme } from '../../ui/theme';
 import { useAiStore } from '../../lib/aiStore';
 import { useSettings, useT, fiatSymbol } from '../../lib/settingsStore';
 import { formatFiat } from '../../src/domain/validation/format';
+import { usePortfolioStore } from '../../lib/portfolio';
+import { computeInsights, insightsForAi, periodsForAi } from '../../lib/portfolioInsights';
+import { lastPeriods } from '../../lib/portfolioInsightsLoad';
 import { buildAiRequestParams, aiErrorFromHttp, aiLanguageDirective, aiLanguageName, formatAiError, withAiLanguage } from '../../lib/aiConfig';
 import { useAiChatHistoryStore, isUntitledSession } from '../../lib/aiChatHistoryStore';
 import { useGasTracker } from '../../lib/gasTrackerStore';
@@ -405,7 +408,16 @@ une source externe.`}`;
       return `${base}${docsBlock}\n\nNAVIGATION ACTIVE (dApp) :\n- URL : ${ctx.url || 'Page vierge'}\n- Titre : ${ctx.title || 'Inconnu'}\n\nVérifie la réputation de l'URL, préviens contre le phishing et réponds aux questions sur la dApp.`;
     }
     if (ctx.screen === 'wallet') {
-      return `${base}${docsBlock}\n\nDONNÉES DU PORTEFEUILLE :\n- Valeur totale : ${ctx.totalUsd} $\n- Actifs détenus : \n${ctx.tokensSummary?.length ? ctx.tokensSummary.join('\n') : 'Aucun token'}\n\nPERFORMANCES ET P&L (24h) :\n- Variation 24h : ${ctx.pnl24h !== undefined ? (ctx.pnl24h >= 0 ? '+' : '') + ctx.pnl24h.toFixed(2) + ' $ (' + (ctx.pnl24hPct >= 0 ? '+' : '') + ctx.pnl24hPct.toFixed(2) + ' %)' : 'Inconnue'}\n- Meilleur performer : ${ctx.topGainer || 'Aucun'}\n- Pire performer : ${ctx.topLoser || 'Aucun'}\nLORSQUE l'utilisateur demande un bilan ou ses performances, réponds en 2 à 3 phrases percutantes sans jargon lourd, dans la langue de l'utilisateur (exemple de ton, à ne pas recopier en français : 'Sur les dernières 24h, ton portefeuille est à +5.2% (+0.08 $), principalement porté par ta position BTC.').\n\nSAUVEGARDE ET SÉCURITÉ :\n- Sauvegarde cloud active : ${ctx.hasCloudBackup ? 'OUI' : 'NON'}\n- Approbations actives : ${ctx.activeApprovalsCount || 0}\n\nRéponds directement aux questions sur la gestion, la sécurité ou la répartition de ces fonds.`;
+      /*
+       * CHIFFRES CALCULÉS PAR L'APP (lib/portfolioInsights.ts, testés), pas
+       * par le modèle. L'ancien bloc annonçait le total en « $ » alors qu'il
+       * est dans la devise de l'utilisateur, et ses champs « meilleur / pire
+       * performer » n'étaient jamais remplis.
+       */
+      const pfNow = usePortfolioStore.getState();
+      const periodsNow = pfNow.key ? lastPeriods(pfNow.key) : null;
+      const insightsBlock = `${insightsForAi(computeInsights(pfNow.holdings), fiat)}${periodsNow ? `\n${periodsForAi({ d7: periodsNow.d7, d30: periodsNow.d30 }, fiat)}` : `\n- Variation sur 7 et 30 jours : pas encore calculée (l'utilisateur peut ouvrir l'écran Analyse du portefeuille).`}\n- Données du : ${pfNow.at ? new Date(pfNow.at).toISOString() : 'inconnue'}`;
+      return `${base}${docsBlock}\n\n${insightsBlock}\nLORSQUE l'utilisateur demande un bilan ou ses performances, réponds en 2 à 3 phrases percutantes sans jargon lourd, dans la langue de l'utilisateur (exemple de ton, à ne pas recopier en français : 'Sur les dernières 24h, ton portefeuille est à +5.2% (+0.08 $), principalement porté par ta position BTC.').\n\nSAUVEGARDE ET SÉCURITÉ :\n- Sauvegarde cloud active : ${ctx.hasCloudBackup ? 'OUI' : 'NON'}\n- Approbations actives : ${ctx.activeApprovalsCount || 0}\n\nRéponds directement aux questions sur la gestion, la sécurité ou la répartition de ces fonds.`;
     }
     return base + docsBlock;
   }
@@ -670,6 +682,15 @@ une source externe.`}`;
                             .replace('{cost}', `${formatFiat(ethGas.fiatTransfer)} ${fiatSymbol(ethGas.fiat)}`)}
                     </Text>
                   ) : null}
+                  {/* Kalyx AI, étape 1 : l'analyse calculée du portefeuille, à un appui. */}
+                  <KPressable onPress={() => { onClose(); router.push('/insights'); }} haptic="light" accessibilityRole="button" accessibilityLabel={t('insOpen')} style={{ width: '100%', flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[3], borderRadius: radii.lg, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, marginTop: space[2] }}>
+                    <IconDisc name="market" size={36} />
+                    <View style={{ flex: 1 }}>
+                      <Text variant="body">{t('insTitle')}</Text>
+                      <Text variant="caption" tone="secondary">{t('insDisclaimer')}</Text>
+                    </View>
+                    <Icon name="chevron" size={14} tone="muted" />
+                  </KPressable>
                   {/* Quatre questions pour démarrer, en cartes : plus lisibles qu'une rangée de puces. */}
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], marginTop: space[3], width: '100%' }}>
                     {SUGGESTIONS.map((sg, i) => (

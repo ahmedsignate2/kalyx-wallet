@@ -774,13 +774,15 @@ export default function Home() {
             {scrub ? (
               <Text variant="caption" tone="secondary">{fmtDate(scrub.t, period, locale)}</Text>
             ) : hidden || initialLoading ? null : pf.pnl24h != null ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 26, paddingHorizontal: 10, borderRadius: radii.full, backgroundColor: colors.surface2 }}>
+              /* Un appui ouvre l'analyse du portefeuille (Kalyx AI, calculée par l'app). */
+              <KPressable onPress={() => router.push('/insights')} haptic="light" accessibilityRole="button" accessibilityLabel={t('insOpen')} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 26, paddingHorizontal: 10, borderRadius: radii.full, backgroundColor: colors.surface2 }}>
                 <Icon name={pnlUp ? 'trendUp' : 'trendDown'} size={13} color={pnlUp ? colors.up : colors.down} />
                 {/* Sur le ciel, le texte reste crème (lisible sur tout ciel) : le sens est dans le signe et la flèche colorée. */}
                 <Text tabular style={{ fontSize: 12, lineHeight: 16, fontFamily: fontFamily.bold, color: colors.text }}>
                 {pnlUp ? '+' : '−'}{formatFiat(Math.abs(pf.pnl24h))} {sym} · {t("today")}{pf.pnl24hPct != null ? ` (${pnlUp ? '+' : '−'}${Math.abs(pf.pnl24hPct).toFixed(1).replace('.', decimalSeparator())} %)` : ''}
                 </Text>
-              </View>
+              <Icon name="chevron" size={11} color={colors.textSecondary} />
+              </KPressable>
             ) : pf.error ? (
               /* Échec réseau : une petite pilule près du solde (un tap relance), plus un texte orange sous les cartes. */
               <KPressable onPress={onRefresh} haptic="light" accessibilityRole="button" accessibilityLabel={t(online ? 'balancesLoadFailed' : 'errNetworkOffline')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 26, paddingHorizontal: space[3], borderRadius: radii.full, backgroundColor: colors.surface2 }}>

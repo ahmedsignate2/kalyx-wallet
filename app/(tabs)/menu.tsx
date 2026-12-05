@@ -101,6 +101,8 @@ export default function Menu() {
         <Row divider title={t('connectedSitesTitle')} subtitle={t('connectedSitesSub')} onPress={() => router.push('/connected-sites')} />
         <Row divider title={t('approvals')} subtitle={t('approvalsSub')} onPress={() => router.push('/approvals')} />
         <Row divider title={t('profileTitle')} subtitle={t('profileMenuSub')} onPress={() => router.push('/profile')} />
+        {/* Analyse du portefeuille : calculée par l'app, disponible même sans clé IA. */}
+        <Row divider title={t('insTitle')} subtitle={t('insDisclaimer')} onPress={() => router.push('/insights')} />
         {aiEnabled ? <Row divider title={t('assistant')} onPress={() => useAiStore.getState().openChat()} /> : null}
       </Group>
 

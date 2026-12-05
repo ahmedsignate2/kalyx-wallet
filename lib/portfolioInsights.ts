@@ -1,0 +1,189 @@
+/**
+ * ANALYSE DU PORTEFEUILLE — calculée par l'app, expliquée par l'IA.
+ *
+ * Les chiffres (répartition, concentration, ce qui a fait bouger le total)
+ * sont calculés ICI, par du code, à partir des soldes et des cours déjà
+ * chargés sur l'accueil. L'IA ne fait que les expliquer : un petit modèle
+ * (celui que l'utilisateur apporte avec sa clé) se trompe dans les calculs,
+ * le code non. Ça permet aussi de dire clairement ce qui est réel (soldes,
+ * cours) et ce qui ne l'est pas.
+ *
+ * Aucune recommandation d'achat ou de vente : des faits.
+ */
+import type { Holding } from './portfolio/holdings';
+import { isStablecoin } from '../src';
+
+export interface AllocationSlice {
+  symbol: string;
+  fiat: number;
+  /** Part du total, en %. */
+  pct: number;
+}
+
+export interface Mover {
+  symbol: string;
+  /** Variation en devise sur 24 h (signée). */
+  abs: number;
+  /** Variation du cours sur 24 h, en %. */
+  pct: number;
+}
+
+export interface PortfolioInsights {
+  total: number;
+  /** Variation du total sur 24 h (devise et %), si connue. */
+  change: { abs: number; pct: number } | null;
+  /** Actifs regroupés par symbole (l'USDC de trois réseaux = un seul USDC), du plus gros au plus petit. */
+  allocation: AllocationSlice[];
+  /** Plus grosse position. */
+  top: AllocationSlice | null;
+  concentration: 'high' | 'medium' | 'low';
+  /** Part des stablecoins (USDC, USDT…), en %. */
+  stablePct: number;
+  /** Ce qui a le plus fait bouger le total sur 24 h, du plus fort au plus faible. */
+  movers: Mover[];
+  /** Positions sans cours connu : leur valeur n'est pas comptée. */
+  unpriced: number;
+}
+
+/** Positions sous ce seuil (en devise) ignorées : la poussière ne fait pas une répartition. */
+const DUST = 0.01;
+
+export function computeInsights(holdings: Holding[]): PortfolioInsights | null {
+  const real = holdings.filter((h) => h.verified && h.raw > 0n);
+  const priced = real.filter((h) => h.price > 0 && h.fiat >= DUST);
+  const unpriced = real.filter((h) => !(h.price > 0)).length;
+  const total = priced.reduce((a, h) => a + h.fiat, 0);
+  if (!(total > 0)) return null;
+
+  const bySymbol = new Map<string, { fiat: number; change: number; known: boolean; prev: number }>();
+  for (const h of priced) {
+    const key = h.symbol.toUpperCase();
+    const cur = bySymbol.get(key) ?? { fiat: 0, change: 0, known: true, prev: 0 };
+    cur.fiat += h.fiat;
+    if (h.change24h == null || !Number.isFinite(h.change24h) || h.change24h <= -100) {
+      cur.known = false;
+    } else {
+      const prev = h.fiat / (1 + h.change24h / 100);
+      cur.prev += prev;
+      cur.change += h.fiat - prev;
+    }
+    bySymbol.set(key, cur);
+  }
+
+  const allocation = [...bySymbol.entries()]
+    .map(([symbol, v]) => ({ symbol, fiat: v.fiat, pct: (v.fiat / total) * 100 }))
+    .sort((a, b) => b.fiat - a.fiat);
+  const top = allocation[0] ?? null;
+
+  const movers = [...bySymbol.entries()]
+    .filter(([, v]) => v.known && v.prev > 0 && Math.abs(v.change) >= DUST)
+    .map(([symbol, v]) => ({ symbol, abs: v.change, pct: (v.change / v.prev) * 100 }))
+    .sort((a, b) => Math.abs(b.abs) - Math.abs(a.abs));
+
+  // Variation du total : seulement si TOUS les cours ont une variation connue (sinon elle serait fausse).
+  const allKnown = [...bySymbol.values()].every((v) => v.known);
+  const prevTotal = [...bySymbol.values()].reduce((a, v) => a + v.prev, 0);
+  const changeAbs = [...bySymbol.values()].reduce((a, v) => a + v.change, 0);
+  const change = allKnown && prevTotal > 0 ? { abs: changeAbs, pct: (changeAbs / prevTotal) * 100 } : null;
+
+  const stablePct = allocation.filter((a) => isStablecoin(a.symbol)).reduce((a, s) => a + s.pct, 0);
+  // Un portefeuille 100 % stablecoin n'est pas « concentré » au sens du risque de cours.
+  const riskTop = top && !isStablecoin(top.symbol) ? top.pct : 0;
+  const concentration = allocation.length > 1 || riskTop > 0 ? (riskTop >= 60 ? 'high' : riskTop >= 35 ? 'medium' : 'low') : 'low';
+
+  return { total, change, allocation, top, concentration, stablePct, movers: movers.slice(0, 4), unpriced };
+}
+
+const n2 = (v: number) => v.toFixed(2);
+
+/**
+ * Bloc de données pour la consigne de l'IA. Étiqueté comme RÉEL et calculé :
+ * le modèle doit s'en servir tel quel, sans recalculer ni compléter.
+ */
+export function insightsForAi(ins: PortfolioInsights | null, fiatCode: string): string {
+  if (!ins) return 'ANALYSE DU PORTEFEUILLE : aucune position avec un cours connu (portefeuille vide ou cours indisponibles). Si on te demande une analyse, dis-le simplement.';
+  const cur = fiatCode.toUpperCase();
+  const lines = [
+    `ANALYSE DU PORTEFEUILLE (chiffres RÉELS calculés par l'app à partir des soldes on-chain et des cours CoinGecko ; devise : ${cur}) :`,
+    `- Valeur totale : ${n2(ins.total)} ${cur}`,
+    `- Variation sur 24 h : ${ins.change ? `${ins.change.abs >= 0 ? '+' : ''}${n2(ins.change.abs)} ${cur} (${ins.change.pct >= 0 ? '+' : ''}${n2(ins.change.pct)} %)` : 'inconnue (une variation de cours manque)'}`,
+    `- Répartition : ${ins.allocation.slice(0, 8).map((a) => `${a.symbol} ${n2(a.pct)} % (${n2(a.fiat)} ${cur})`).join(', ')}`,
+    `- Concentration : ${ins.concentration === 'high' ? 'élevée' : ins.concentration === 'medium' ? 'moyenne' : 'faible'}${ins.top ? ` (plus grosse position : ${ins.top.symbol}, ${n2(ins.top.pct)} %)` : ''}`,
+    `- Part des stablecoins : ${n2(ins.stablePct)} %`,
+    `- Ce qui a fait bouger le total sur 24 h : ${ins.movers.length ? ins.movers.map((m) => `${m.symbol} ${m.abs >= 0 ? '+' : ''}${n2(m.abs)} ${cur} (cours ${m.pct >= 0 ? '+' : ''}${n2(m.pct)} %)`).join(', ') : 'aucune variation notable'}`,
+    ins.unpriced ? `- ${ins.unpriced} position(s) sans cours connu : non comptée(s) dans le total.` : '',
+    `RÈGLES POUR CES DONNÉES : utilise ces chiffres tels quels, ne les recalcule pas et n'en invente pas d'autres. Explique le « pourquoi » à partir de la ligne « Ce qui a fait bouger ». Tu peux décrire la concentration et le risque qu'elle représente, mais ne recommande JAMAIS d'acheter, de vendre ou de rééquilibrer. Si une donnée manque (cause d'une baisse de marché, actualité), dis que tu ne sais pas plutôt que d'inventer.`,
+  ];
+  return lines.filter(Boolean).join('\n');
+}
+
+/** Répartition par blockchain (Ethereum, Solana…), de la plus grosse à la plus petite. */
+export function chainAllocation(holdings: Holding[]): { chainId: string; fiat: number; pct: number }[] {
+  const priced = holdings.filter((h) => h.verified && h.raw > 0n && h.price > 0 && h.fiat >= DUST);
+  const total = priced.reduce((a, h) => a + h.fiat, 0);
+  if (!(total > 0)) return [];
+  const by = new Map<string, number>();
+  for (const h of priced) by.set(h.chainId, (by.get(h.chainId) ?? 0) + h.fiat);
+  return [...by.entries()].map(([chainId, fiat]) => ({ chainId, fiat, pct: (fiat / total) * 100 })).sort((a, b) => b.fiat - a.fiat);
+}
+
+export interface PeriodPerf {
+  abs: number;
+  pct: number;
+  /** Contributions par actif, de la plus forte à la plus faible (positives et négatives). */
+  movers: Mover[];
+  /** Part de la valeur couverte par un historique de cours, en %. */
+  coverage: number;
+}
+
+/**
+ * Au-delà de cette part de valeur sans historique de cours, la performance
+ * n'est PAS calculée : « données insuffisantes », plutôt qu'un chiffre faux.
+ */
+export const MIN_COVERAGE = 98;
+
+/**
+ * Performance sur une période (7 j, 30 j), À SOLDES ACTUELS : ce que valaient
+ * les quantités détenues aujourd'hui au cours d'il y a N jours. Les achats,
+ * ventes et envois de la période ne sont pas connus (pas d'historique des
+ * soldes) : c'est la variation de valeur des actifs détenus, pas un rendement.
+ * `past` : cours de chaque actif (id CoinGecko) au début de la période.
+ */
+export function periodPerformance(holdings: Holding[], past: Record<string, number>): PeriodPerf | null {
+  const priced = holdings.filter((h) => h.verified && h.raw > 0n && h.price > 0 && h.fiat >= DUST);
+  const total = priced.reduce((a, h) => a + h.fiat, 0);
+  if (!(total > 0)) return null;
+  let covered = 0;
+  let prevSum = 0;
+  const by = new Map<string, { now: number; prev: number }>();
+  for (const h of priced) {
+    const p = h.coingeckoId ? past[h.coingeckoId] : undefined;
+    if (!(p && p > 0 && Number.isFinite(p))) continue;
+    const prev = h.amount * p;
+    covered += h.fiat;
+    prevSum += prev;
+    const key = h.symbol.toUpperCase();
+    const cur = by.get(key) ?? { now: 0, prev: 0 };
+    cur.now += h.fiat;
+    cur.prev += prev;
+    by.set(key, cur);
+  }
+  const coverage = (covered / total) * 100;
+  if (coverage < MIN_COVERAGE || !(prevSum > 0)) return null;
+  const abs = covered - prevSum;
+  const movers = [...by.entries()]
+    .filter(([, v]) => v.prev > 0 && Math.abs(v.now - v.prev) >= DUST)
+    .map(([symbol, v]) => ({ symbol, abs: v.now - v.prev, pct: ((v.now - v.prev) / v.prev) * 100 }))
+    .sort((a, b) => Math.abs(b.abs) - Math.abs(a.abs));
+  return { abs, pct: (abs / prevSum) * 100, movers, coverage };
+}
+
+/** Lignes 7 j / 30 j à ajouter au bloc de l'IA (ou « données insuffisantes »). */
+export function periodsForAi(periods: { d7?: PeriodPerf | null; d30?: PeriodPerf | null }, fiatCode: string): string {
+  const cur = fiatCode.toUpperCase();
+  const line = (label: string, p: PeriodPerf | null | undefined) =>
+    p === undefined ? '' : p === null
+      ? `- Variation sur ${label} : données insuffisantes (historique de cours manquant) — ne l'estime pas.`
+      : `- Variation sur ${label} (à soldes actuels, hors achats/ventes de la période) : ${p.abs >= 0 ? '+' : ''}${n2(p.abs)} ${cur} (${p.pct >= 0 ? '+' : ''}${n2(p.pct)} %) ; contributions : ${p.movers.slice(0, 4).map((m) => `${m.symbol} ${m.abs >= 0 ? '+' : ''}${n2(m.abs)} ${cur}`).join(', ') || 'aucune'}`;
+  return [line('7 jours', periods.d7), line('30 jours', periods.d30)].filter(Boolean).join('\n');
+}
