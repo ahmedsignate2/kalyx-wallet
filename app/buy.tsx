@@ -25,6 +25,7 @@ import { WebView } from 'react-native-webview';
 import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withSpring, withTiming, cancelAnimation } from 'react-native-reanimated';
 import Svg, { Circle, SvgXml } from 'react-native-svg';
 import * as Clipboard from 'expo-clipboard';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Text, Button, Sheet, TokenIcon, AmountKeypad, Input, Pressable as KPressable } from '../ui/kit';
 import { createStripeSession, isStripeSessionId, stripeAvailableCodes, STRIPE_EU_CODES, stripeQuote, type StripeQuote, stripeOrMoonpayTx, stripeSession, StripeRampError } from '../lib/stripeOnramp';
 import { useBuyHistory, type BuyRecord } from '../lib/buyHistory';
@@ -99,6 +100,7 @@ const PAY_METHODS: PayMethod[] = Platform.OS === 'ios' ? ['applepay', 'card', 'b
 
 /** Plafond du relais (une seule session). */
 const MAX_AMOUNT = 100_000;
+const LAST_ASSET_KEY = 'kalyx.buyAsset';
 
 function BuyScreenInner() {
   const t = useT();
@@ -166,17 +168,22 @@ function BuyScreenInner() {
   }, []);
 
   // Pré-sélection (une fois connue la liste du pays) : la crypto demandée (fiche token), sinon l'USDC sur Ethereum, sinon la première.
+  /** Dernière crypto achetée : reprise à l'ouverture (personne ne veut la rechoisir à chaque fois). */
+  const [lastCode, setLastCode] = useState<string | null | undefined>(undefined);
   useEffect(() => {
-    if (asset || assets.length === 0 || !available.loaded) return;
+    AsyncStorage.getItem(LAST_ASSET_KEY).then((v) => setLastCode(v)).catch(() => setLastCode(null));
+  }, []);
+  useEffect(() => {
+    if (asset || assets.length === 0 || !available.loaded || lastCode === undefined) return;
     const sym = String(params.symbol ?? '').toUpperCase();
     const ch = String(params.chain ?? '');
     setAsset(
-      assets.find((a) => a.symbol === sym && (!ch || a.chainId === ch)) ??
-        assets.find((a) => a.symbol === sym) ??
+      (sym ? assets.find((a) => a.symbol === sym && (!ch || a.chainId === ch)) ?? assets.find((a) => a.symbol === sym) : undefined) ??
+        assets.find((a) => a.code === lastCode) ??
         assets.find((a) => a.code === 'usdc-ethereum') ??
         assets[0],
     );
-  }, [assets, asset, params.symbol, params.chain, available.loaded]);
+  }, [assets, asset, params.symbol, params.chain, available.loaded, lastCode]);
 
   // Prix du marché, pour l'estimation AVANT frais (Stripe donne le montant exact sur sa page).
   useEffect(() => {
@@ -225,16 +232,47 @@ function BuyScreenInner() {
   const estimate = validAmount && price && price > 0 ? amount / price : null;
 
   // Devis Stripe sur l'écran de vérification : frais réels et montant reçu, avant d'ouvrir la page Stripe.
-  const [quote, setQuote] = useState<StripeQuote | null>(null);
+  /*
+   * DEVIS EN DIRECT, DÈS LA SAISIE. Stripe ajoute ses frais et ceux du réseau
+   * AU-DESSUS du montant : 50 € tapés, c'était 53,19 € débités, alors que
+   * l'écran annonçait « Total 50,00 € ». Le vrai total et ce qu'on reçoit
+   * s'affichent maintenant pendant la frappe (après une courte pause).
+   */
+  const quoteKey = asset && validAmount ? `${asset.code}:${amount}:${fiatCode}` : '';
+  const [quoteState, setQuoteState] = useState<{ key: string; q: StripeQuote } | null>(null);
+  const [quoteFailed, setQuoteFailed] = useState(false);
   useEffect(() => {
-    setQuote(null);
-    if (step !== 'review' || !asset || !validAmount) return;
+    setQuoteFailed(false);
+    if ((step !== 'review' && step !== 'amount') || !asset || !validAmount || quoteState?.key === quoteKey) return;
     let alive = true;
-    stripeQuote({ chainId: asset.chainId, symbol: asset.symbol, amount, fiat: fiatCode })
-      .then((q) => alive && setQuote(q))
-      .catch(() => { /* pas de devis : la page Stripe affiche les frais */ });
+    const id = setTimeout(() => {
+      stripeQuote({ chainId: asset.chainId, symbol: asset.symbol, amount, fiat: fiatCode })
+        .then((q) => alive && setQuoteState({ key: quoteKey, q }))
+        .catch(() => alive && setQuoteFailed(true)); // pas de devis : la page Stripe affiche les frais
+    }, step === 'amount' ? 450 : 0);
+    return () => { alive = false; clearTimeout(id); };
+  }, [step, asset, amount, validAmount, fiatCode, quoteKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const quote = quoteState && quoteState.key === quoteKey ? quoteState.q : null;
+  /** Devis précédent (même crypto) gardé à l'écran, estompé, pendant le calcul du suivant : pas de clignotement. */
+  const staleQuote = !quote && quoteState && asset && quoteState.key.startsWith(`${asset.code}:`) && validAmount && !quoteFailed ? quoteState.q : null;
+
+  /*
+   * FRAIS RÉSEAU PAR CRYPTO, dans la feuille de choix : en France, l'USDC
+   * n'arrive que sur Ethereum (≈ 1,15 € de réseau pour 50 €) quand le SOL
+   * arrive sans frais réseau. On le montre avant le choix.
+   */
+  const [netFees, setNetFees] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (!pickOpen) return;
+    let alive = true;
+    const base = validAmount ? amount : 50;
+    for (const a of assets) {
+      stripeQuote({ chainId: a.chainId, symbol: a.symbol, amount: base, fiat: fiatCode })
+        .then((q) => alive && setNetFees((m) => ({ ...m, [a.code]: q.networkFee })))
+        .catch(() => {});
+    }
     return () => { alive = false; };
-  }, [step, asset, amount, validAmount, fiatCode]);
+  }, [pickOpen, fiatCode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const openStripe = async () => {
     if (!asset || !address || !validAmount) return;
@@ -423,7 +461,9 @@ function BuyScreenInner() {
             </KPressable>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Icon name="arrowsDownUp" size={16} color={colors.textSecondary} />
-              <Text tabular style={{ fontSize: 16, color: colors.textSecondary }}>{estimate != null ? cryptoLabel(estimate) : `0 ${asset.symbol}`}</Text>
+              <Text tabular style={{ fontSize: 16, color: colors.textSecondary, opacity: staleQuote ? 0.5 : 1 }}>
+                {quote || staleQuote ? fill(t('buyYouReceive'), { amount: cryptoLabel(Number((quote ?? staleQuote)!.destinationAmount)) }) : estimate != null ? fill(t('buyEstimate'), { amount: cryptoLabel(estimate) }) : `0 ${asset.symbol}`}
+              </Text>
             </View>
             {amount > MAX_AMOUNT ? <Text style={{ fontSize: 14, color: colors.warning }}>{fill(t('buyMax'), { amount: money(MAX_AMOUNT) })}</Text> : null}
           </View>
@@ -442,8 +482,14 @@ function BuyScreenInner() {
           </KPressable>
           <AmountKeypad value={amountText} onChange={setAmountText} maxDecimals={2} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: 4 }}>
-            <Text style={{ fontSize: 16, color: colors.textSecondary }}>{t('sendTotal')}</Text>
-            <Text tabular style={{ fontSize: 16, fontFamily: fontFamily.bold, color: colors.text }}>{money(validAmount ? amount : 0)}</Text>
+            {/* Le VRAI total débité (montant + frais Stripe + réseau), et les frais à côté. */}
+            <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 16, color: colors.textSecondary }}>
+              {t('buyTotalCharged')}
+              {quote || staleQuote ? <Text style={{ fontSize: 13.5, color: colors.textTertiary }}>{`  ${fill(t('buyFeesIncl'), { fee: money((quote ?? staleQuote)!.transactionFee + (quote ?? staleQuote)!.networkFee) })}`}</Text> : null}
+            </Text>
+            <Text tabular style={{ fontSize: 16, fontFamily: fontFamily.bold, color: colors.text, opacity: staleQuote ? 0.5 : 1 }}>
+              {!validAmount ? money(0) : quote || staleQuote ? money((quote ?? staleQuote)!.total) : quoteFailed ? `${money(amount)} + ${t('buyFeesShort')}` : '…'}
+            </Text>
           </View>
           {!address ? <Text style={{ fontSize: 13, color: colors.warning, textAlign: 'center' }}>{t('buyNoAddress')}</Text> : null}
           <Button label={t('continueWord')} disabled={!validAmount || !address} onPress={() => setStep('review')} />
@@ -622,6 +668,7 @@ function BuyScreenInner() {
                   onPress={() => {
                     setAsset(a);
                     setPickOpen(false);
+                    AsyncStorage.setItem(LAST_ASSET_KEY, a.code).catch(() => {});
                   }}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: on }}
@@ -634,7 +681,13 @@ function BuyScreenInner() {
                       <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{isStablecoin(a.symbol) ? a.symbol : a.name}</Text>
                       <Icon name="verified" size={17} color={VERIFIED} />
                     </View>
-                    <Text numberOfLines={1} style={{ fontSize: 14, color: colors.textSecondary }}>{`${a.symbol} · ${chainNameOf(a.chainId) ?? a.chainId}`}</Text>
+                    <Text numberOfLines={2} style={{ fontSize: 14, color: colors.textSecondary }}>
+                      {/* Le nom est déjà au-dessus : ici le réseau et ses frais, lisibles en entier. */}
+                      {isStablecoin(a.symbol) ? (chainNameOf(a.chainId) ?? a.chainId) : `${a.symbol} · ${chainNameOf(a.chainId) ?? a.chainId}`}
+                      {netFees[a.code] != null ? (
+                        <Text style={{ color: netFees[a.code] < 0.01 ? colors.up : colors.textSecondary }}>{`\n${netFees[a.code] < 0.01 ? t('buyNetFree') : fill(t('buyNetFee'), { fee: money(netFees[a.code]) })}`}</Text>
+                      ) : null}
+                    </Text>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
                     <Text tabular style={{ fontSize: 16, fontFamily: fontFamily.semibold, color: colors.text }}>{q ? money(q.price) : '—'}</Text>
