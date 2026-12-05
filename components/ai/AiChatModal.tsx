@@ -11,6 +11,7 @@ import { GOLD, IconDisc, Orbit, Pulse, Rise, TypingDots } from '../../ui/nova';
 import { useTheme } from '../../ui/theme';
 import { useAiStore } from '../../lib/aiStore';
 import { useSettings, useT, fiatSymbol } from '../../lib/settingsStore';
+import { fill } from '../../lib/i18n';
 import { formatFiat } from '../../src/domain/validation/format';
 import { usePortfolioStore } from '../../lib/portfolio';
 import { computeInsights, insightsForAi, periodsForAi } from '../../lib/portfolioInsights';
@@ -19,6 +20,9 @@ import { buildAiRequestParams, anthropicBodyExtras, anthropicMaxTokens, anthropi
 import { useAiChatHistoryStore, isUntitledSession } from '../../lib/aiChatHistoryStore';
 import { useGasTracker } from '../../lib/gasTrackerStore';
 import { Icon, type IconName } from '../../ui/icon';
+import { RichText } from '../../ui/RichText';
+import { plainText } from '../../lib/richText';
+import { PROVIDER_DEFAULTS } from '../../lib/aiConfig';
 import { router } from 'expo-router';
 import { serializeCopilotContext } from '../../lib/copilotContext';
 import { fetchAddressTransactions } from '../../lib/explorerApi';
@@ -208,6 +212,9 @@ function TicketSupportCard({ ticketContent }: { ticketContent: string }) {
     </View>
   );
 }
+
+/** Nom affiché de chaque fournisseur (en-tête du chat). */
+const PROVIDER_NAMES: Record<string, string> = { deepseek: 'DeepSeek', openai: 'OpenAI', anthropic: 'Anthropic', gemini: 'Gemini', groq: 'Groq', openrouter: 'OpenRouter', together: 'Together', huggingface: 'Hugging Face', custom: 'Custom' };
 
 export function AiChatModal({ visible, onClose, context }: { visible: boolean, onClose: () => void, context: any }) {
   const { colors } = useTheme();
@@ -422,7 +429,8 @@ une source externe.`}`;
     return base + docsBlock;
   }
 
-  const sendMessage = async (userMsgOverride?: string) => {
+  /** `regenerate` : redemande une réponse à la même question, sans la réécrire dans la conversation. */
+  const sendMessage = async (userMsgOverride?: string, opts?: { regenerate?: boolean }) => {
     const msgToSend = userMsgOverride || input.trim();
     if (!msgToSend || !apiKey) return;
     
@@ -462,7 +470,7 @@ une source externe.`}`;
     const traceId = newCopilotTraceId();
     const startedAt = Date.now();
     copilotLog(traceId, 'request.start', { provider, messageLength: msgToSend.length, sessionId: activeSessionId, screen: context?.screen });
-    addMessageToActive({ sender: 'user', text: msgToSend });
+    if (!opts?.regenerate) addMessageToActive({ sender: 'user', text: msgToSend });
     setLoading(true);
     setCopilotStatus('thinking');
     
@@ -614,10 +622,21 @@ une source externe.`}`;
 
   if (!visible) return null;
 
+  /*
+   * SUGGESTIONS TIRÉES DES DONNÉES. « Bilan rapide » et « Performance »
+   * étaient les mêmes pour tout le monde ; elles partent maintenant de
+   * l'analyse calculée (variation du jour, concentration).
+   */
+  const ins = computeInsights(usePortfolioStore.getState().holdings);
+  const pctTxt = (v: number) => `${Math.abs(v).toFixed(1).replace('.', ',')} %`;
   const SUGGESTIONS: { icon: IconName; label: string }[] = [
-    { icon: 'defi', label: t('aiSuggestionBalance') },
+    ins?.change && Math.abs(ins.change.pct) >= 0.1
+      ? { icon: 'market', label: fill(t(ins.change.pct < 0 ? 'aiSugWhyDown' : 'aiSugWhyUp'), { pct: pctTxt(ins.change.pct) }) }
+      : { icon: 'market', label: t('aiSuggestionPerformance') },
+    ins && ins.concentration !== 'low' && ins.top
+      ? { icon: 'defi', label: fill(t('aiSugConcentration'), { symbol: ins.top.symbol }) }
+      : { icon: 'defi', label: t('aiSuggestionBalance') },
     { icon: 'security', label: t('aiSuggestionSecurity') },
-    { icon: 'market', label: t('aiSuggestionPerformance') },
     { icon: 'support', label: t('aiSuggestionSupport') },
   ];
 
@@ -635,7 +654,8 @@ une source externe.`}`;
                 <Text variant="body">{t('aiTitle')}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Pulse size={6} color={colors.up} />
-                  <Text variant="micro" tone="tertiary">{loading ? t('aiStatusThinking') : 'Kalyx'}</Text>
+                  {/* Clé de l'utilisateur : on dit QUELLE IA répond (transparence du BYOK). */}
+                  <Text variant="micro" tone="tertiary" numberOfLines={1}>{loading ? t('aiStatusThinking') : `${PROVIDER_NAMES[provider] ?? provider} · ${customModel || PROVIDER_DEFAULTS[provider]?.model || ''}`}</Text>
                 </View>
               </View>
             </View>
@@ -662,10 +682,11 @@ une source externe.`}`;
             <>
               {messages.length === 0 ? (
                 /* État d'accueil au centre */
-                <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[6], gap: space[3] }}>
-                  <View style={{ width: 96, height: 96, alignItems: 'center', justifyContent: 'center', marginBottom: space[2] }}>
-                    <View pointerEvents="none" style={{ position: 'absolute', left: 48, top: 48 }}><Orbit cx={0} cy={0} r={70} /></View>
-                    <IconDisc name="sparkles" tone="gold" size={84} />
+                /* Défilant : sur un petit écran, le résumé et les quatre suggestions ne tenaient plus et étaient coupés. */
+                <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[5], paddingVertical: space[4], gap: space[3] }} keyboardShouldPersistTaps="handled">
+                  <View style={{ width: 64, height: 64, alignItems: 'center', justifyContent: 'center' }}>
+                    <View pointerEvents="none" style={{ position: 'absolute', left: 32, top: 32 }}><Orbit cx={0} cy={0} r={44} /></View>
+                    <IconDisc name="sparkles" tone="gold" size={56} />
                   </View>
                   <Text variant="title2" style={{ textAlign: 'center' }}>{profileName ? t('aiGreetingName').replace('{name}', profileName) : t('aiGreeting')}</Text>
                   <Text variant="bodySecondary" tone="secondary" style={{ textAlign: 'center' }}>{greeting}</Text>
@@ -683,15 +704,24 @@ une source externe.`}`;
                             .replace('{cost}', `${formatFiat(ethGas.fiatTransfer)} ${fiatSymbol(ethGas.fiat)}`)}
                     </Text>
                   ) : null}
-                  {/* Kalyx AI, étape 1 : l'analyse calculée du portefeuille, à un appui. */}
-                  <KPressable onPress={() => { onClose(); router.push('/insights'); }} haptic="light" accessibilityRole="button" accessibilityLabel={t('insOpen')} style={{ width: '100%', flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[3], borderRadius: radii.lg, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, marginTop: space[2] }}>
-                    <IconDisc name="market" size={36} />
-                    <View style={{ flex: 1 }}>
-                      <Text variant="body">{t('insTitle')}</Text>
-                      <Text variant="caption" tone="secondary">{t('insDisclaimer')}</Text>
-                    </View>
-                    <Icon name="chevron" size={14} tone="muted" />
-                  </KPressable>
+                  {/* Kalyx AI : résumé VIVANT du portefeuille (calculé par l'app), à un appui de l'analyse complète. */}
+                  {ins ? (
+                    <KPressable onPress={() => { onClose(); router.push('/insights'); }} haptic="light" accessibilityRole="button" accessibilityLabel={t('insOpen')} style={{ width: '100%', gap: space[2], padding: space[3], borderRadius: radii.lg, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, marginTop: space[2] }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <Text variant="caption" tone="secondary">{t('insTitle')}</Text>
+                        <Icon name="chevron" size={13} tone="muted" />
+                      </View>
+                      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space[2] }}>
+                        <Text tabular style={{ fontSize: 24, fontFamily: 'Kalyx-Bold', color: colors.text }}>{`${formatFiat(ins.total)} ${fiatSymbol(fiat)}`}</Text>
+                        {ins.change ? <Text tabular variant="caption" style={{ color: ins.change.abs >= 0 ? colors.up : colors.down }}>{`${ins.change.abs >= 0 ? '+' : '−'}${pctTxt(ins.change.pct)} · 24 h`}</Text> : null}
+                      </View>
+                      {/* Barre de répartition (5 plus gros actifs). */}
+                      <View style={{ flexDirection: 'row', height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: colors.surface2 }}>
+                        {ins.allocation.slice(0, 5).map((a, k) => <View key={a.symbol} style={{ width: `${a.pct}%`, backgroundColor: ['#5B8DEF', '#F2A93B', '#9B6EF3', '#3CC6A8', '#E86A6A'][k] }} />)}
+                      </View>
+                      <Text variant="micro" tone="tertiary" numberOfLines={1}>{ins.allocation.slice(0, 3).map((a) => `${a.symbol} ${Math.round(a.pct)} %`).join(' · ')}</Text>
+                    </KPressable>
+                  ) : null}
                   {/* Quatre questions pour démarrer, en cartes : plus lisibles qu'une rangée de puces. */}
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], marginTop: space[3], width: '100%' }}>
                     {SUGGESTIONS.map((sg, i) => (
@@ -703,7 +733,7 @@ une source externe.`}`;
                       </Rise>
                     ))}
                   </View>
-                </View>
+                </ScrollView>
               ) : (
                 <ScrollView ref={scrollViewRef} style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: space[4], paddingVertical: space[3], gap: space[2] }} keyboardShouldPersistTaps="handled" onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })}>
                   {messages.map((m, i) => {
@@ -742,17 +772,41 @@ une source externe.`}`;
                               borderBottomLeftRadius: mine ? 20 : 6,
                             }}
                           >
-                            <Text
-                              variant="bodySecondary"
-                              style={{
-                                color: mine ? colors.onPrimary : colors.text,
-                                fontSize: fontSize.base,
-                                lineHeight: 20,
-                              }}
-                              selectable
+                            {mine ? (
+                              <Text variant="bodySecondary" style={{ color: colors.onPrimary, fontSize: fontSize.base, lineHeight: 20 }} selectable>
+                                {textWithoutTicket}
+                              </Text>
+                            ) : (
+                              // Les modèles écrivent en Markdown : gras, listes et code sont mis en forme au lieu d'afficher des astérisques.
+                              <RichText text={textWithoutTicket} color={colors.text} codeBg={colors.surface2} size={fontSize.base} lineHeight={21} />
+                            )}
+                          </View>
+                        ) : null}
+                        {/* Copier la réponse ; redemander une réponse (dernière seulement). */}
+                        {!mine && textWithoutTicket ? (
+                          <View style={{ flexDirection: 'row', gap: space[1], marginTop: -2 }}>
+                            <KPressable
+                              onPress={() => { void Clipboard.setStringAsync(plainText(textWithoutTicket)); haptic.light(); toast.success(t('aiCopied')); }}
+                              hitSlop={6}
+                              accessibilityRole="button"
+                              accessibilityLabel={t('aiCopy')}
+                              style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 30, paddingHorizontal: 10, borderRadius: radii.full, backgroundColor: colors.surface1 }}
                             >
-                              {textWithoutTicket}
-                            </Text>
+                              <Icon name="copy" size={13} color={colors.textSecondary} />
+                              <Text variant="micro" tone="secondary">{t('aiCopy')}</Text>
+                            </KPressable>
+                            {i === messages.length - 1 && !loading && messages[i - 1]?.sender === 'user' ? (
+                              <KPressable
+                                onPress={() => { haptic.light(); void sendMessage(messages[i - 1].text, { regenerate: true }); }}
+                                hitSlop={6}
+                                accessibilityRole="button"
+                                accessibilityLabel={t('aiRegenerate')}
+                                style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 30, paddingHorizontal: 10, borderRadius: radii.full, backgroundColor: colors.surface1 }}
+                              >
+                                <Icon name="refresh" size={13} color={colors.textSecondary} />
+                                <Text variant="micro" tone="secondary">{t('aiRegenerate')}</Text>
+                              </KPressable>
+                            ) : null}
                           </View>
                         ) : null}
                         {/*
@@ -807,7 +861,8 @@ une source externe.`}`;
               <View style={{ paddingHorizontal: space[4], paddingTop: space[2], paddingBottom: insets.bottom + space[3], gap: space[3], borderTopWidth: 1, borderTopColor: colors.border }}>
                 {messages.length > 0 ? (
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space[2] }}>
-                    {SUGGESTIONS.map((sg) => <Chip key={sg.label} label={sg.label} icon={sg.icon} onPress={() => sendMessage(sg.label)} />)}
+                    {/* Sans les questions déjà posées dans cette conversation. */}
+                    {SUGGESTIONS.filter((sg) => !messages.some((m) => m.sender === 'user' && m.text === sg.label)).map((sg) => <Chip key={sg.label} label={sg.label} icon={sg.icon} onPress={() => sendMessage(sg.label)} />)}
                   </ScrollView>
                 ) : null}
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
