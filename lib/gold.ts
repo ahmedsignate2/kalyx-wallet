@@ -158,3 +158,23 @@ export function pendingSource(p: GoldPending, bal: BuyBalances, prices: Pick<Gol
   // Au moins la moitié du montant voulu : sinon le SOL n'est pas encore arrivé.
   return spare > 0n && spareFiat >= p.fiatAmount * 0.5 ? { token: 'sol', amount: spare } : null;
 }
+
+/**
+ * COÛT TOTAL d'un achat ou d'une vente d'or, en % : écart entre la valeur
+ * envoyée et la valeur reçue aux prix de référence (commission Kalyx + marché).
+ * C'est lui qu'on affiche : la seule part Kalyx (1,86 %…) faisait croire à un
+ * coût plus bas que le réel (~2 %). Mesure impossible ou aberrante : `fallback`.
+ */
+export function goldTotalCostPct(
+  from: GoldSource | { token: 'gold'; amount: bigint },
+  toAmount: bigint,
+  prices: Pick<GoldPrices, 'goldOz' | 'usdc' | 'sol'>,
+  fallback: number,
+): number {
+  const fiatOf = (token: 'usdc' | 'sol' | 'gold', raw: bigint) =>
+    token === 'sol' ? (Number(raw) / 1e9) * prices.sol : token === 'usdc' ? (Number(raw) / 1e6) * prices.usdc : (Number(raw) / 10 ** GOLD_DECIMALS) * prices.goldOz;
+  const sent = fiatOf(from.token, from.amount);
+  const got = fiatOf(from.token === 'gold' ? 'usdc' : 'gold', toAmount);
+  const pct = (1 - got / sent) * 100;
+  return Number.isFinite(pct) && sent > 0 && pct >= 0 && pct <= 10 ? pct : fallback;
+}

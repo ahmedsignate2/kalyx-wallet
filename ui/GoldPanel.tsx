@@ -11,6 +11,7 @@ import Animated, { Easing, useAnimatedProps, useReducedMotion, useSharedValue, w
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 import { Button, Card, Sheet, AmountKeypad, Pressable as KPressable } from './kit';
+import { Icon } from './icon';
 import { ConfirmUnlock } from './ConfirmUnlock';
 import { fonts, useTheme } from './theme';
 import { toast } from '../lib/toast';
@@ -21,7 +22,7 @@ import { useWallet, type Unlock } from '../lib/walletStore';
 import { trackTx } from '../lib/pendingTx';
 import { decimalSeparator, formatFiat, isWalletError, type SwapQuote } from '../src';
 import {
-  OZ_IN_G, gramsOf, rawOfGrams, pickGoldSource, maxGoldBuy, pendingSource, quoteGold, readGoldBalances, readGoldPending, readGoldPrices, writeGoldPending,
+  OZ_IN_G, gramsOf, rawOfGrams, pickGoldSource, maxGoldBuy, goldTotalCostPct, pendingSource, quoteGold, readGoldBalances, readGoldPending, readGoldPrices, writeGoldPending,
   type GoldBalances, type GoldPending, type GoldPrices, type GoldSource,
 } from '../lib/gold';
 
@@ -117,7 +118,14 @@ export function GoldPanel() {
       {pending ? (
         <Card>
           <View style={{ gap: 12 }}>
-            <Text style={{ fontSize: 14, lineHeight: 20, color: colors.textSecondary }}>{fill(t('goldPending'), { amount: `${formatFiat(pending.fiatAmount)} ${sym}` })}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+              <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, color: colors.textSecondary }}>{fill(t('goldPending'), { amount: `${formatFiat(pending.fiatAmount)} ${sym}` })}</Text>
+              {/* Achat par carte abandonné, ou or acheté autrement : une croix l'efface, comme une bannière. */}
+              <KPressable onPress={() => { haptic.selection(); setPending(null); void writeGoldPending(null); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('close')}
+                style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="close" size={14} color={colors.textSecondary} />
+              </KPressable>
+            </View>
             {ready ? <Button label={t('goldFinish')} onPress={() => setFinishing(ready)} /> : null}
           </View>
         </Card>
@@ -262,7 +270,8 @@ function GoldSheet({ side, owner, bal, prices, onClose, onDone }: { side: 'buy' 
       ? fill(t('goldYouGet'), { g: fmtG(gramsOf(quote.toAmount)) })
       : fill(t('goldYouGetFiat'), { amount: `${formatFiat((Number(quote.toAmount) / 1e6) * prices.usdc)} ${sym}` })
     : null;
-  const feePct = quote ? (quote.kalyxFeeApplied ?? 0) * 100 : null;
+  // Coût TOTAL (Kalyx + marché), pas la seule part Kalyx : c'est ce que le client paie vraiment.
+  const feePct = quote && source ? goldTotalCostPct(source, quote.toAmount, prices, (quote.kalyxFeeApplied ?? 0) * 100) : null;
   const noFunds = side === 'buy' && amount > 0 && !tooSmall && !source;
   /** Plus gros achat possible avec le solde : proposé au lieu d'un refus sec. */
   const max = side === 'buy' ? maxGoldBuy(bal, prices) : null;
@@ -310,7 +319,7 @@ function GoldSheet({ side, owner, bal, prices, onClose, onDone }: { side: 'buy' 
           <>
             <Text style={{ fontSize: 15, fontFamily: fonts.semibold, color: colors.text }}>{receive}</Text>
             <Text style={{ fontSize: 13, color: colors.textSecondary }}>
-              {fill(t('goldFee'), { fee: `${(feePct ?? 0).toFixed(2).replace('.', ',')} %` })}
+              {fill(t('goldFee'), { fee: `≈ ${(feePct ?? 0).toFixed(1).replace('.', decimalSeparator())} %` })}
               {side === 'buy' && source ? ` · ${fill(t('goldPayWith'), { asset: source.token === 'usdc' ? 'USDC' : 'SOL' })}` : ''}
             </Text>
           </>
@@ -333,7 +342,11 @@ function GoldSheet({ side, owner, bal, prices, onClose, onDone }: { side: 'buy' 
         subtitle={receive ?? undefined}
         perform={async (unlock) => {
           if (!source) return;
-          if (await runGold(owner, side, source, unlock, t)) onDone();
+          if (await runGold(owner, side, source, unlock, t)) {
+            // De l'or acheté directement : l'éventuel « achat par carte en cours » n'a plus lieu d'être.
+            if (side === 'buy') await writeGoldPending(null);
+            onDone();
+          }
         }}
         onDone={() => setConfirm(false)}
         onCancel={() => setConfirm(false)}

@@ -2,7 +2,7 @@ jest.mock('@react-native-async-storage/async-storage', () => require('@react-nat
 jest.mock('./swapBalance', () => ({ readSwapBalance: jest.fn() }));
 jest.mock('../src', () => ({ GOLD_MINT_SOLANA: 'AymATz4TCL9sWNEEV9Kvyz45CHVhDZ6kUgjTJPzLpU9P', NATIVE_TOKEN: '0x0000000000000000000000000000000000000000', getBestQuote: jest.fn(), getMarketsByIds: jest.fn() }));
 
-import { OZ_IN_G, SOL_RESERVE, gramsOf, pendingSource, pickGoldSource, maxGoldBuy, rawOfGrams, readGoldPending, writeGoldPending } from './gold';
+import { OZ_IN_G, SOL_RESERVE, gramsOf, pendingSource, pickGoldSource, maxGoldBuy, goldTotalCostPct, rawOfGrams, readGoldPending, writeGoldPending } from './gold';
 
 const prices = { usdc: 0.95, sol: 60 };
 
@@ -65,5 +65,23 @@ describe('réserve SOL et achat maximal', () => {
     expect(m.fiat).toBeCloseTo(1.05, 2);
     expect(pickGoldSource(m.fiat, bal, pr)).not.toBeNull();
     expect(maxGoldBuy({ usdc: 0n, sol: 1_000_000n }, pr)).toBeNull();
+  });
+});
+
+describe('coût total affiché', () => {
+  const pr = { goldOz: 3460, usdc: 0.92, sol: 58.2 };
+  it('achat : part Kalyx + marché, ~2 %', () => {
+    // 100 € en SOL → or reçu valant 98 € : 2 % au total.
+    const sol = BigInt(Math.round((100 / pr.sol) * 1e9));
+    const gold = BigInt(Math.round((98 / pr.goldOz) * 1e6));
+    expect(goldTotalCostPct({ token: 'sol', amount: sol }, gold, pr, 1.86)).toBeCloseTo(2, 1);
+  });
+  it('vente : or → USDC', () => {
+    const gold = BigInt(Math.round((10 / pr.goldOz) * 1e6));
+    const usdc = BigInt(Math.round((9.8 / pr.usdc) * 1e6));
+    expect(goldTotalCostPct({ token: 'gold', amount: gold }, usdc, pr, 1.9)).toBeCloseTo(2, 0);
+  });
+  it('mesure aberrante : on retombe sur la part Kalyx', () => {
+    expect(goldTotalCostPct({ token: 'usdc', amount: 1_000_000n }, 1n, pr, 1.9)).toBe(1.9);
   });
 });
