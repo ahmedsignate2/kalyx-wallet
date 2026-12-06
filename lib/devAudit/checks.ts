@@ -105,18 +105,22 @@ function checkLogs(): Finding[] {
 
 function checkNetwork(entries: NetEntry[]): Finding[] {
   const out: Finding[] = [];
-  const byHost = new Map<string, { n: number; err: number; slow: number; addr: number }>();
+  const byHost = new Map<string, { n: number; err: number; slow: number; addr: number; codes: Map<string, number> }>();
   for (const e of entries) {
-    const v = byHost.get(e.host) ?? { n: 0, err: 0, slow: 0, addr: 0 };
+    const v = byHost.get(e.host) ?? { n: 0, err: 0, slow: 0, addr: 0, codes: new Map<string, number>() };
     v.n++;
-    if (e.status === 'error' || (typeof e.status === 'number' && e.status >= 400)) v.err++;
+    if (e.status === 'error' || (typeof e.status === 'number' && e.status >= 400)) {
+      v.err++;
+      const k = `${e.status} ${e.path.split('?')[0].slice(0, 40)}`;
+      v.codes.set(k, (v.codes.get(k) ?? 0) + 1);
+    }
     if (e.ms > 4000) v.slow++;
     if (e.carriesAddress) v.addr++;
     byHost.set(e.host, v);
   }
   for (const [host, v] of byHost) {
     if (v.addr && !/devnet|testnet|sepolia|holesky|amoy|fuji/i.test(host)) out.push({ area: 'Confidentialité', severity: 'medium', title: `${host} reçoit une adresse du wallet (${v.addr}/${v.n} requêtes)`, detail: 'Normal pour un serveur RPC, un explorateur ou le relais Kalyx ; anormal pour un service de prix, d’images ou d’analyse.' });
-    if (v.err >= 3) out.push({ area: 'Réseau', severity: v.err / v.n > 0.5 ? 'medium' : 'low', title: `${host} : ${v.err}/${v.n} requêtes en échec`, detail: '' });
+    if (v.err >= 3 || (v.err && /anthropic|openai|groq|googleapis|mistral|x\.ai|openrouter/.test(host))) out.push({ area: 'Réseau', severity: v.err / v.n > 0.5 ? 'medium' : 'low', title: `${host} : ${v.err}/${v.n} requêtes en échec`, detail: [...v.codes.entries()].map(([k, n]) => `${n}× ${k}`).join(' ; ') });
     if (v.slow >= 2) out.push({ area: 'Réseau', severity: 'low', title: `${host} : ${v.slow} requêtes de plus de 4 s`, detail: '' });
   }
   out.push({ area: 'Réseau', severity: 'ok', title: `${entries.length} requêtes observées vers ${byHost.size} hôtes`, detail: [...byHost.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 15).map(([h, v]) => `${h} (${v.n})`).join(', ') });

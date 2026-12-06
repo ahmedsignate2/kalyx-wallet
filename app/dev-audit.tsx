@@ -75,7 +75,7 @@ export default function DevAudit() {
 
   /** Captures par lots de 4 (taille des requêtes), puis un seul rapport. */
   const askScreens = async () => {
-    const shots = screens.filter((s) => s.shot).map((s) => ({ name: s.route, b64: s.shot! }));
+    const shots = screens.flatMap((s) => s.shots.map((b64, i) => ({ name: s.shots.length > 1 ? `${s.route} (${i + 1}/${s.shots.length}${s.full ? '' : ', coupée'})` : s.route, b64 })));
     if (!shots.length) return;
     setAsking(true);
     const parts: string[] = [];
@@ -156,25 +156,25 @@ export default function DevAudit() {
       {tab === 'screens' ? (
         <>
           <Card style={{ gap: 10 }}>
-            <Text variant="body">{`${SWEEP_ROUTES.length} écrans ouverts automatiquement (environ ${Math.max(1, Math.round((SWEEP_ROUTES.length * 2.2) / 60))} min). Les écrans de secrets, de PIN, de création ou d’import et la caméra sont exclus.`}</Text>
+            <Text variant="body">{`${SWEEP_ROUTES.length} écrans ouverts automatiquement (environ ${Math.max(1, Math.round((SWEEP_ROUTES.length * 4) / 60))} min), chaque page capturée de haut en bas. Les écrans de secrets, de PIN, de création ou d’import et la caméra sont exclus.`}</Text>
             {!captureAvailable() ? <Text variant="caption" style={{ color: TONE.medium }}>Capture d’écran indisponible sur cet APK : installe le nouvel APK de test. Les erreurs sont quand même relevées.</Text> : null}
             <Button label={sweeping ? `Balayage… ${screens.length}/${SWEEP_ROUTES.length}` : 'Balayer tous les écrans'} loading={sweeping} onPress={() => void runS()} />
           </Card>
           {screens.length ? (
             <>
-              {counts([['Erreurs', screens.filter((s) => s.errors.length).length, TONE.high], ['Capturés', screens.filter((s) => s.shot).length, TONE.ok], ['Écrans', screens.length, TONE.low]])}
+              {counts([['Erreurs', screens.filter((s) => s.errors.length).length, TONE.high], ['Capturés', screens.filter((s) => s.shots.length).length, TONE.ok], ['Écrans', screens.length, TONE.low]])}
               <Card style={{ gap: 10 }}>
                 {screens.map((s) => (
                   <View key={s.route} style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-                    {s.shot ? <Image source={{ uri: `data:image/jpeg;base64,${s.shot}` }} style={{ width: 34, height: 70, borderRadius: 6, backgroundColor: colors.surface2 }} /> : <View style={{ width: 34, height: 70, borderRadius: 6, backgroundColor: colors.surface2 }} />}
+                    {s.shots[0] ? <Image source={{ uri: `data:image/jpeg;base64,${s.shots[0]}` }} style={{ width: 34, height: 70, borderRadius: 6, backgroundColor: colors.surface2 }} /> : <View style={{ width: 34, height: 70, borderRadius: 6, backgroundColor: colors.surface2 }} />}
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text variant="body">{s.route}</Text>
-                      <Text variant="caption" style={{ color: s.errors.length ? TONE.high : colors.textSecondary }}>{s.errors.length ? s.errors.join(' · ') : `OK · ${s.ms} ms`}</Text>
+                      <Text variant="caption" style={{ color: s.errors.length ? TONE.high : colors.textSecondary }}>{s.errors.length ? s.errors.join(' · ') : `OK · ${s.ms} ms${s.shots.length ? ` · ${s.shots.length} image${s.shots.length > 1 ? 's' : ''}${s.full ? '' : ' (partielle)'}` : ''}`}</Text>
                     </View>
                   </View>
                 ))}
               </Card>
-              {!sweeping ? aiBlock('screens', () => void askScreens(), !screens.some((s) => s.shot)) : null}
+              {!sweeping ? aiBlock('screens', () => void askScreens(), !screens.some((s) => s.shots.length)) : null}
             </>
           ) : null}
         </>

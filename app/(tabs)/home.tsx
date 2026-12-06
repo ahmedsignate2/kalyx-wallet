@@ -75,6 +75,7 @@ import {
 } from '../../lib/historyStore';
 import { useSpamOf, useHistoryChains } from '../../lib/historySpam';
 import { useShallow } from 'zustand/react/shallow';
+import { useCaptureTarget } from '../../lib/devAudit/captureTarget';
 
 const HIDE_KEY = 'kalyx.hideBalance';
 const SMALL_KEY = 'kalyx.showSmallBalances';
@@ -153,6 +154,7 @@ const NFT_PAGE = 12;
 const nftPrefKey = (n: { chainId: string; contract: string; tokenId: string }) => tokenKey(n.chainId, `nft:${n.contract}:${n.tokenId}`);
 
 export default function Home() {
+  const auditCaptureRef = useCaptureTarget<never>();
   const { colors, mode } = useTheme();
   const t = useT();
   const online = useNetwork((s) => s.online);
@@ -703,7 +705,7 @@ export default function Home() {
         </Animated.View>
       ) : null}
 
-      <Animated.ScrollView
+      <Animated.ScrollView ref={auditCaptureRef}
         onScroll={onScroll}
         /*
            1 et non 16 : 16 ms borne les événements à ~60 par seconde, ce qui

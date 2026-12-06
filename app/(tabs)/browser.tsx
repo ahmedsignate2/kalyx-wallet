@@ -101,6 +101,7 @@ import { submitSolanaSigned } from '../../lib/solanaSubmit';
 import { bytesToHex } from '@noble/hashes/utils';
 import { useKeyboardHeight } from '../../ui/useKeyboardHeight';
 import { goBack } from '../../lib/nav';
+import { useCaptureTarget } from '../../lib/devAudit/captureTarget';
 
 // WebView = module natif : require dynamique pour ne pas crasher avant rebuild.
 let WebViewComp: React.ComponentType<Record<string, unknown>> | null = null;
@@ -174,6 +175,7 @@ function bytesToHexToken(): string {
 }
 
 export default function Browser() {
+  const auditCaptureRef = useCaptureTarget<never>();
   const t = useT();
   const language = useSettings((s) => s.language);
   const { colors } = useTheme();
@@ -1087,7 +1089,7 @@ export default function Browser() {
     const group = { borderRadius: 16, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14 } as const;
     const sectionTitle = { fontSize: 15, fontFamily: fontFamily.bold, color: colors.textSecondary } as const;
     return (
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, padding: SCREEN_MARGIN, paddingTop: space[3], paddingBottom: insets.bottom + 120, gap: space[4] }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView ref={auditCaptureRef} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, padding: SCREEN_MARGIN, paddingTop: space[3], paddingBottom: insets.bottom + 120, gap: space[4] }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <TabHeader title={t('navExplore')} right={<>
           <HeadRound icon="tabs" label={`${tabs.length} ${t('tabs')}`} onPress={() => setSwitcher(true)} />
           <HeadRound icon="more" label={t('menu')} onPress={() => setMenu(true)} />

@@ -31,6 +31,12 @@ export interface ChainConfig {
   nativeSymbol: string;
   nativeDecimals: number;
   rpcUrls: string[];
+  /**
+   * Réseau à l'arrêt (plus aucun nœud public ne répond) : absent des listes,
+   * des soldes et des scans, mais toujours connu (getChain / getAdapter) pour
+   * l'historique et les anciennes données en cache.
+   */
+  retired?: boolean;
   explorerUrl?: string;
   /**
    * API explorateur compatible Etherscan (txlist), en REPLI quand l'API Etherscan V2

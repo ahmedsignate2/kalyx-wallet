@@ -66,9 +66,9 @@ export function getAdapter(chainId: string): ChainAdapter {
   return adapter;
 }
 
-export function listChains(opts?: { includeTestnets?: boolean }): ChainConfig[] {
+export function listChains(opts?: { includeTestnets?: boolean; includeRetired?: boolean }): ChainConfig[] {
   const includeTestnets = opts?.includeTestnets ?? true;
-  return [...ALL_CHAINS, ...customChains].filter((c) => includeTestnets || !c.testnet);
+  return [...ALL_CHAINS, ...customChains].filter((c) => (includeTestnets || !c.testnet) && (opts?.includeRetired || !c.retired));
 }
 
 export function hasChain(chainId: string): boolean {

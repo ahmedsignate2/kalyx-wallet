@@ -51,6 +51,7 @@ import {
   type HumanTx
 } from '../src';
 import { BtcAccelerate } from '../ui/BtcAccelerate';
+import { useCaptureTarget, AUDIT_LIST_PROPS } from '../lib/devAudit/captureTarget';
 
 const LANG_LOCALES: Record<string, string> = {
   en: 'en-US', fr: 'fr-FR', es: 'es-ES', pt: 'pt-BR', de: 'de-DE', it: 'it-IT', nl: 'nl-NL', pl: 'pl-PL',
@@ -64,6 +65,7 @@ const SPAM_TEXT = { poisoning: 'spamPoisoning', scamName: 'spamScamName', zeroVa
 
 /** `inTab` : rendu comme ONGLET de la barre (pas de retour, place pour la barre flottante). */
 export default function History({ inTab = false }: { inTab?: boolean } = {}) {
+  const auditCaptureRef = useCaptureTarget<never>();
   const reduceMotion = useReduceMotion();
   const t = useT();
   const activityT = useActivityT();
@@ -350,7 +352,8 @@ export default function History({ inTab = false }: { inTab?: boolean } = {}) {
         <TabHeader title={t('activity')} back={!inTab} subtitle={onlyChain ? (chainNameOf(onlyChain) ?? onlyChain) : undefined} right={<HeadRound icon="share" label={t('exportCsv')} onPress={exportCsv} disabled={cached.length === 0} />} />
       </View>
 
-      <SectionList
+      <SectionList ref={auditCaptureRef}
+        {...AUDIT_LIST_PROPS}
         sections={sections}
         keyExtractor={(r) => `${r.tx.chain}:${r.tx.hash}`}
         renderItem={({ item, index, section }) => {

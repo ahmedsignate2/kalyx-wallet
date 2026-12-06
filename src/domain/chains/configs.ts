@@ -69,7 +69,6 @@ export const ETHEREUM: ChainConfig = {
   rpcUrls: withAlchemy('eth-mainnet', [
     'https://ethereum-rpc.publicnode.com',
     'https://eth.drpc.org',
-    'https://1rpc.io/eth',
     'https://cloudflare-eth.com',
   ]),
   explorerUrl: 'https://etherscan.io',
@@ -89,8 +88,6 @@ export const BNB: ChainConfig = {
   nativeDecimals: 18,
   rpcUrls: withAlchemy('bnb-mainnet', [
     'https://bsc-rpc.publicnode.com',
-    'https://bsc.drpc.org',
-    'https://1rpc.io/bnb',
     'https://bsc-dataseed.binance.org',
   ]),
   explorerUrl: 'https://bscscan.com',
@@ -111,7 +108,6 @@ export const POLYGON: ChainConfig = {
   rpcUrls: withAlchemy('polygon-mainnet', [
     'https://polygon-bor-rpc.publicnode.com',
     'https://polygon.drpc.org',
-    'https://1rpc.io/matic',
   ]),
   explorerUrl: 'https://polygonscan.com',
   explorerApi: 'https://polygon.blockscout.com/api',
@@ -149,7 +145,6 @@ export const ARBITRUM: ChainConfig = {
   rpcUrls: withAlchemy('arb-mainnet', [
     'https://arbitrum-one-rpc.publicnode.com',
     'https://arbitrum.drpc.org',
-    'https://1rpc.io/arb',
     'https://arb1.arbitrum.io/rpc',
   ]),
   explorerUrl: 'https://arbiscan.io',
@@ -168,7 +163,6 @@ export const OPTIMISM: ChainConfig = {
   rpcUrls: withAlchemy('opt-mainnet', [
     'https://optimism-rpc.publicnode.com',
     'https://optimism.drpc.org',
-    'https://1rpc.io/op',
     'https://mainnet.optimism.io',
   ]),
   explorerUrl: 'https://optimistic.etherscan.io',
@@ -188,7 +182,6 @@ export const AVALANCHE: ChainConfig = {
   rpcUrls: withAlchemy('avax-mainnet', [
     'https://avalanche-c-chain-rpc.publicnode.com',
     'https://avalanche.drpc.org',
-    'https://1rpc.io/avax/c',
     'https://api.avax.network/ext/bc/C/rpc',
   ]),
   explorerUrl: 'https://snowtrace.io',
@@ -230,8 +223,9 @@ export const BLAST: ChainConfig = {
   evmChainId: 81457,
   nativeSymbol: 'ETH',
   nativeDecimals: 18,
-  // Alchemy cesse de servir Blast le 26/10/2026 (fin du réseau annoncée) : nœuds publics seulement.
-  rpcUrls: ['https://blast-rpc.publicnode.com', 'https://blast.drpc.org', 'https://rpc.blast.io'],
+  // Réseau arrêté : Alchemy a cessé le 26/10/2026, rpc.blast.io n'existe plus (DNS), publicnode 403, drpc payant (audit 12/2026).
+  retired: true,
+  rpcUrls: ['https://blast-rpc.publicnode.com', 'https://rpc.blast.io'],
   explorerUrl: 'https://blastscan.io',
   coingeckoId: 'ethereum',
   coingeckoPlatform: 'blast',
@@ -244,7 +238,7 @@ export const ZKSYNC: ChainConfig = {
   evmChainId: 324,
   nativeSymbol: 'ETH',
   nativeDecimals: 18,
-  rpcUrls: withAlchemy('zksync-mainnet', ['https://mainnet.era.zksync.io', 'https://zksync.drpc.org', 'https://1rpc.io/zksync2-era']),
+  rpcUrls: withAlchemy('zksync-mainnet', ['https://mainnet.era.zksync.io', 'https://zksync.drpc.org']),
   explorerUrl: 'https://explorer.zksync.io',
   coingeckoId: 'ethereum',
   coingeckoPlatform: 'zksync',
@@ -311,7 +305,7 @@ export const HYPEREVM: ChainConfig = {
   evmChainId: 999,
   nativeSymbol: 'HYPE',
   nativeDecimals: 18,
-  rpcUrls: viaRelay('hyperliquid-mainnet', ['https://rpc.hyperliquid.xyz/evm', 'https://hyperliquid.drpc.org', 'https://rpc.hypurrscan.io']),
+  rpcUrls: viaRelay('hyperliquid-mainnet', ['https://rpc.hyperliquid.xyz/evm', 'https://hyperliquid.drpc.org']),
   explorerUrl: 'https://hyperevmscan.io',
   coingeckoId: 'hyperliquid',
   coingeckoPlatform: 'hyperevm',
@@ -342,7 +336,7 @@ export const CRONOS: ChainConfig = {
 };
 export const MOONBEAM: ChainConfig = {
   id: 'moonbeam', name: 'Moonbeam', family: 'evm', evmChainId: 1284, nativeSymbol: 'GLMR', nativeDecimals: 18,
-  rpcUrls: viaRelay('moonbeam-mainnet', ['https://moonbeam.drpc.org', 'https://1rpc.io/glmr', 'https://rpc.api.moonbeam.network']), explorerUrl: 'https://moonscan.io', coingeckoId: 'moonbeam',
+  rpcUrls: viaRelay('moonbeam-mainnet', ['https://moonbeam.drpc.org']), explorerUrl: 'https://moonscan.io', coingeckoId: 'moonbeam',
   coingeckoPlatform: 'moonbeam',
 };
 export const METIS: ChainConfig = {
@@ -362,7 +356,7 @@ export const MODE: ChainConfig = {
 };
 export const MANTA: ChainConfig = {
   id: 'manta', name: 'Manta Pacific', family: 'evm', evmChainId: 169, nativeSymbol: 'ETH', nativeDecimals: 18,
-  rpcUrls: ['https://pacific-rpc.manta.network/http', 'https://manta-pacific.drpc.org', 'https://1rpc.io/manta'], explorerUrl: 'https://pacific-explorer.manta.network', explorerApi: 'https://pacific-explorer.manta.network/api', coingeckoId: 'ethereum',
+  rpcUrls: ['https://pacific-rpc.manta.network/http', 'https://manta-pacific.drpc.org'], explorerUrl: 'https://pacific-explorer.manta.network', explorerApi: 'https://pacific-explorer.manta.network/api', coingeckoId: 'ethereum',
   coingeckoPlatform: 'manta-pacific',
 };
 export const OPBNB: ChainConfig = {
@@ -402,7 +396,7 @@ export const KAVA: ChainConfig = {
 };
 export const AURORA: ChainConfig = {
   id: 'aurora', name: 'Aurora', family: 'evm', evmChainId: 1313161554, nativeSymbol: 'ETH', nativeDecimals: 18,
-  rpcUrls: ['https://mainnet.aurora.dev', 'https://aurora.drpc.org', 'https://1rpc.io/aurora'], explorerUrl: 'https://explorer.aurora.dev', explorerApi: 'https://explorer.aurora.dev/api', coingeckoId: 'ethereum',
+  rpcUrls: ['https://mainnet.aurora.dev', 'https://aurora.drpc.org'], explorerUrl: 'https://explorer.aurora.dev', explorerApi: 'https://explorer.aurora.dev/api', coingeckoId: 'ethereum',
   coingeckoPlatform: 'aurora',
 };
 
@@ -411,7 +405,7 @@ export const FANTOM: ChainConfig = {
   id: 'fantom', name: 'Fantom', family: 'evm', evmChainId: 250, nativeSymbol: 'FTM', nativeDecimals: 18,
   // rpc.ftm.tools (403 clé désactivée) + publicnode (mort) remplacés — sondés 2026-07-09.
   // ftmscan (et son API) a fermé avec la migration vers Sonic : pas d'appel voué à l'échec.
-  rpcUrls: ['https://fantom.drpc.org', 'https://rpc.fantom.network', 'https://1rpc.io/ftm'], explorerUrl: 'https://ftmscan.com', explorerApi: false, coingeckoId: 'fantom',
+  rpcUrls: ['https://fantom.drpc.org', 'https://rpc.fantom.network'], explorerUrl: 'https://ftmscan.com', explorerApi: false, coingeckoId: 'fantom',
   coingeckoPlatform: 'fantom',
 };
 export const FRAXTAL: ChainConfig = {
@@ -441,7 +435,9 @@ export const ZORA: ChainConfig = {
 };
 export const LISK: ChainConfig = {
   id: 'lisk', name: 'Lisk', family: 'evm', evmChainId: 1135, nativeSymbol: 'ETH', nativeDecimals: 18,
-  rpcUrls: ['https://rpc.api.lisk.com', 'https://lisk.drpc.org'], explorerUrl: 'https://blockscout.lisk.com', coingeckoId: 'ethereum',
+  // Aucun nœud public ne répond (rpc.api.lisk.com absent du DNS, drpc payant ; audit 12/2026).
+  retired: true,
+  rpcUrls: ['https://rpc.api.lisk.com'], explorerUrl: 'https://blockscout.lisk.com', coingeckoId: 'ethereum',
   coingeckoPlatform: 'lisk',
 };
 export const BOBA: ChainConfig = {
@@ -460,7 +456,7 @@ export const IMMUTABLE: ChainConfig = {
 };
 export const ASTAR: ChainConfig = {
   id: 'astar', name: 'Astar', family: 'evm', evmChainId: 592, nativeSymbol: 'ASTR', nativeDecimals: 18,
-  rpcUrls: viaRelay('astar-mainnet', ['https://evm.astar.network', 'https://astar.drpc.org', 'https://1rpc.io/astr']), explorerUrl: 'https://astar.blockscout.com', coingeckoId: 'astar',
+  rpcUrls: viaRelay('astar-mainnet', ['https://evm.astar.network', 'https://astar.drpc.org']), explorerUrl: 'https://astar.blockscout.com', coingeckoId: 'astar',
   coingeckoPlatform: 'astar',
 };
 export const FUSE: ChainConfig = {
@@ -470,7 +466,7 @@ export const FUSE: ChainConfig = {
 };
 export const KAIA: ChainConfig = {
   id: 'kaia', name: 'Kaia', family: 'evm', evmChainId: 8217, nativeSymbol: 'KAIA', nativeDecimals: 18,
-  rpcUrls: viaRelay('kaia-mainnet', ['https://public-en.node.kaia.io', 'https://klaytn.drpc.org']), explorerUrl: 'https://kaiascan.io', coingeckoId: 'kaia',
+  rpcUrls: viaRelay('kaia-mainnet', ['https://public-en.node.kaia.io', 'https://kaia.drpc.org']), explorerUrl: 'https://kaiascan.io', coingeckoId: 'kaia',
   coingeckoPlatform: 'klay-token',
 };
 export const GRAVITY: ChainConfig = {
@@ -487,7 +483,7 @@ export const ROOTSTOCK: ChainConfig = {
 // --- Lot 3 de chaînes EVM (RPC + prix CoinGecko vérifiés 2026-07-05) ---
 export const RONIN: ChainConfig = {
   id: 'ronin', name: 'Ronin', family: 'evm', evmChainId: 2020, nativeSymbol: 'RON', nativeDecimals: 18,
-  rpcUrls: viaRelay('ronin-mainnet', ['https://api.roninchain.com/rpc', 'https://ronin.drpc.org']), explorerUrl: 'https://app.roninchain.com', coingeckoId: 'ronin', coingeckoPlatform: 'ronin',
+  rpcUrls: viaRelay('ronin-mainnet', ['https://api.roninchain.com/rpc']), explorerUrl: 'https://app.roninchain.com', coingeckoId: 'ronin', coingeckoPlatform: 'ronin',
 };
 export const APECHAIN: ChainConfig = {
   id: 'apechain', name: 'ApeChain', family: 'evm', evmChainId: 33139, nativeSymbol: 'APE', nativeDecimals: 18,
@@ -496,7 +492,7 @@ export const APECHAIN: ChainConfig = {
 };
 export const CORE: ChainConfig = {
   id: 'core', name: 'Core', family: 'evm', evmChainId: 1116, nativeSymbol: 'CORE', nativeDecimals: 18,
-  rpcUrls: ['https://rpc.coredao.org', 'https://core.drpc.org', 'https://1rpc.io/core'], explorerUrl: 'https://scan.coredao.org', coingeckoId: 'coredaoorg',
+  rpcUrls: ['https://rpc.coredao.org', 'https://core.drpc.org'], explorerUrl: 'https://scan.coredao.org', coingeckoId: 'coredaoorg',
   coingeckoPlatform: 'core',
 };
 export const ZETACHAIN: ChainConfig = {
@@ -506,7 +502,7 @@ export const ZETACHAIN: ChainConfig = {
 };
 export const ETHERLINK: ChainConfig = {
   id: 'etherlink', name: 'Etherlink', family: 'evm', evmChainId: 42793, nativeSymbol: 'XTZ', nativeDecimals: 18,
-  rpcUrls: ['https://node.mainnet.etherlink.com', 'https://etherlink.drpc.org'], explorerUrl: 'https://explorer.etherlink.com', coingeckoId: 'tezos',
+  rpcUrls: ['https://node.mainnet.etherlink.com'], explorerUrl: 'https://explorer.etherlink.com', coingeckoId: 'tezos',
   coingeckoPlatform: 'etherlink',
 };
 export const STORY: ChainConfig = {
@@ -531,12 +527,14 @@ export const MORPH: ChainConfig = {
 };
 export const SWELL: ChainConfig = {
   id: 'swell', name: 'Swellchain', family: 'evm', evmChainId: 1923, nativeSymbol: 'ETH', nativeDecimals: 18,
-  rpcUrls: ['https://swell.drpc.org', 'https://swell-mainnet.alt.technology'], explorerUrl: 'https://explorer.swellnetwork.io', coingeckoId: 'ethereum',
+  rpcUrls: ['https://swell.drpc.org'], explorerUrl: 'https://explorer.swellnetwork.io', coingeckoId: 'ethereum',
   coingeckoPlatform: 'swellchain',
 };
 export const SUPERSEED: ChainConfig = {
   id: 'superseed', name: 'Superseed', family: 'evm', evmChainId: 5330, nativeSymbol: 'ETH', nativeDecimals: 18,
-  rpcUrls: viaRelay('superseed-mainnet', ['https://mainnet.superseed.xyz', 'https://superseed.drpc.org']), explorerUrl: 'https://explorer.superseed.xyz', coingeckoId: 'ethereum',
+  // Aucun nœud ne répond (mainnet.superseed.xyz absent du DNS, drpc payant, Alchemy « chain not verified » ; audit 12/2026).
+  retired: true,
+  rpcUrls: ['https://mainnet.superseed.xyz'], explorerUrl: 'https://explorer.superseed.xyz', coingeckoId: 'ethereum',
   coingeckoPlatform: 'superseed',
 };
 export const HEMI: ChainConfig = {
@@ -569,10 +567,9 @@ export const SEPOLIA: ChainConfig = {
   nativeSymbol: 'ETH',
   nativeDecimals: 18,
   // Ordre = priorité du fallback. drpc.org retiré (plan payant requis).
-  // Ces 2 endpoints publics répondent (chainId 0xaa36a7). En prod : Alchemy/Infura.
+  // Endpoint public qui répond (chainId 0xaa36a7), Alchemy via le relais en plus.
   rpcUrls: withAlchemy('eth-sepolia', [
     'https://ethereum-sepolia-rpc.publicnode.com',
-    'https://1rpc.io/sepolia',
   ]),
   explorerUrl: 'https://sepolia.etherscan.io',
   testnet: true,
@@ -615,7 +612,7 @@ export const SOLANA: ChainConfig = {
   nativeSymbol: 'SOL',
   nativeDecimals: 9, // 1 SOL = 1e9 lamports
   // JSON-RPC mainnet-beta : endpoint public officiel (limité), repli Ankr public.
-  rpcUrls: withHelius(['https://api.mainnet-beta.solana.com', 'https://rpc.ankr.com/solana']),
+  rpcUrls: withHelius(['https://api.mainnet-beta.solana.com', 'https://solana-rpc.publicnode.com']),
   explorerUrl: 'https://solscan.io',
   coingeckoId: 'solana',
   coingeckoPlatform: 'solana', // prix des tokens SPL par mint

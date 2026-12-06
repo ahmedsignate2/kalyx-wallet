@@ -24,6 +24,7 @@ import { useSettings, useT, fiatSymbol } from '../../lib/settingsStore';
 import { useEarn, selectPositions, sumPositions, priceOf, type EarnAccount, type EarnPositionView } from '../../lib/earn';
 import { EARN_CATALOG, getAdapter, chainIconUrl, formatTokenAmount, formatAmount, formatFiat, formatPercent, type EarnProtocol, type EarnAction } from '../../src';
 import { useShallow } from 'zustand/react/shallow';
+import { useCaptureTarget } from '../../lib/devAudit/captureTarget';
 
 type Filter = 'mine' | 'all' | 'staking' | 'lending';
 
@@ -52,6 +53,7 @@ function ChainTag({ chainId }: { chainId: string }) {
 }
 
 function EarnScreenInner() {
+  const auditCaptureRef = useCaptureTarget<never>();
   const { colors, typography, tints } = useTheme();
   const t = useT();
   const insets = useSafeAreaInsets();
@@ -126,7 +128,7 @@ function EarnScreenInner() {
       <View style={{ flex: 1, backgroundColor: colors.bg, justifyContent: 'flex-start' }}>
       <Stack.Screen options={{ headerShown: false }} />
       <ScreenDunes />
-      <ScrollView
+      <ScrollView ref={auditCaptureRef}
         style={{ flex: 1, width: '100%' }}
         contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: insets.bottom + 120, gap: spacing(2.5) }}
         // Spinner décalé de la zone sûre : sans cela il naissait sous la Dynamic Island.
