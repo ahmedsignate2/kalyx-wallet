@@ -76,3 +76,58 @@ export function ReliefIcon({ name, size = 34 }: { name: ReliefName; size?: numbe
     </Svg>
   );
 }
+
+export type TabGlyph = 'home' | 'bars' | 'swap' | 'compass' | 'activity';
+
+/**
+ * Icônes de la BARRE DU BAS, traits épais et arrondis : maison, barres,
+ * flèches en cercle, boussole, liste. Onglet actif : matière argentée (Nuit) ou
+ * graphite (Crème) ; inactif : la couleur passée, à plat.
+ */
+export function TabIcon({ name, size = 24, color, on }: { name: TabGlyph; size?: number; color: string; on: boolean }) {
+  const { mode } = useTheme();
+  const id = useId().replace(/:/g, '');
+  const g = `t${id}`;
+  const [a, b] = mode === 'dark' ? ['#FFFFFF', '#B9BAC1'] : ['#4A4B51', '#16161A'];
+  const ink = on ? `url(#${g})` : color;
+  const sw = 2.3;
+  const line = { fill: 'none', stroke: ink, strokeWidth: sw, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Defs>
+        {/* En coordonnées de l'icône : un trait horizontal (hauteur nulle) prend aussi le dégradé. */}
+        <LinearGradient id={g} x1="0" y1="3" x2="0" y2="21" gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor={a} />
+          <Stop offset="1" stopColor={b} />
+        </LinearGradient>
+      </Defs>
+      {name === 'home' ? (
+        <Path d="M3.8 10.6 12 3.9l8.2 6.7v8.6a1.9 1.9 0 0 1-1.9 1.9h-3.4v-5.6a1 1 0 0 0-1-1h-3.8a1 1 0 0 0-1 1v5.6H5.7a1.9 1.9 0 0 1-1.9-1.9v-8.6Z" {...line} />
+      ) : name === 'bars' ? (
+        <G>
+          <Rect x={4} y={12.5} width={3.6} height={6.5} rx={1} fill={ink} />
+          <Rect x={10.2} y={8.5} width={3.6} height={10.5} rx={1} fill={ink} />
+          <Rect x={16.4} y={4.5} width={3.6} height={14.5} rx={1} fill={ink} />
+          <Path d="M3.5 21.2h17" {...line} />
+        </G>
+      ) : name === 'swap' ? (
+        <G>
+          <Path d="M19.2 9.5A7.6 7.6 0 0 0 6 6.4L4.6 7.8M4.8 14.5A7.6 7.6 0 0 0 18 17.6l1.4-1.4" {...line} />
+          <Path d="M4.4 3.8v4.3h4.3M19.6 20.2v-4.3h-4.3" {...line} />
+        </G>
+      ) : name === 'compass' ? (
+        <G>
+          <Ellipse cx={12} cy={12} rx={8.7} ry={8.7} {...line} />
+          <Path d="M15.6 8.4 13.4 13.4 8.4 15.6l2.2-5 5-2.2Z" fill={ink} stroke={ink} strokeWidth={1} strokeLinejoin="round" />
+        </G>
+      ) : (
+        <G>
+          <Path d="M9 7h11M9 12h11M9 17h11" {...line} />
+          <Rect x={3.6} y={5.6} width={2.8} height={2.8} rx={0.9} fill={ink} />
+          <Rect x={3.6} y={10.6} width={2.8} height={2.8} rx={0.9} fill={ink} />
+          <Rect x={3.6} y={15.6} width={2.8} height={2.8} rx={0.9} fill={ink} />
+        </G>
+      )}
+    </Svg>
+  );
+}

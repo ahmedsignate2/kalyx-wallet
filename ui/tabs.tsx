@@ -36,6 +36,7 @@ import { Pressable as KPressable, Text } from './kit';
 import Svg, { Circle } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { GlassSkin, useGlass } from './Glass';
+import { TabIcon, type TabGlyph } from './ReliefIcon';
 
 const AnimatedCircle = Reanimated.createAnimatedComponent(Circle);
 /** Délai de l'appui long du bouton central : l'anneau de progression le remplit exactement. */
@@ -67,11 +68,11 @@ const DOT = 54;
 /** Hauteur de la pastille active (icône + libellé). */
 const PILL_H = 60;
 
-const TABS: { key: MainTab; icon: IconName; label: (t: (k: Key) => string) => string }[] = [
-  { key: 'home', icon: 'tabHome', label: (t) => t('navHome') },
-  { key: 'markets', icon: 'market', label: (t) => t('market') },
-  { key: 'browser', icon: 'tabExplore', label: (t) => t('navExplore') },
-  { key: 'activity', icon: 'tabActivity', label: (t) => t('activity') },
+const TABS: { key: MainTab; icon: TabGlyph; label: (t: (k: Key) => string) => string }[] = [
+  { key: 'home', icon: 'home', label: (t) => t('navHome') },
+  { key: 'markets', icon: 'bars', label: (t) => t('market') },
+  { key: 'browser', icon: 'compass', label: (t) => t('navExplore') },
+  { key: 'activity', icon: 'activity', label: (t) => t('activity') },
 ];
 /** Cinq emplacements : deux onglets, le bouton central, deux onglets. */
 const slotOf = (tabIdx: number) => (tabIdx < 2 ? tabIdx : tabIdx + 1);
@@ -87,7 +88,7 @@ const FAN: { icon: IconName; label: (t: (k: Key) => string) => string; go: () =>
 const FAN_R = 132;
 const FAN_ANGLES = [-158, -116, -64, -22].map((d) => (d * Math.PI) / 180);
 
-function NavItem({ icon, label, on }: { icon: IconName; label: string; on: boolean }) {
+function NavItem({ icon, label, on }: { icon: TabGlyph; label: string; on: boolean }) {
   const { colors } = useTheme();
   const reduce = useReduceMotion();
   const p = useSharedValue(on ? 1 : 0);
@@ -99,7 +100,7 @@ function NavItem({ icon, label, on }: { icon: IconName; label: string; on: boole
   return (
     <View style={{ alignItems: 'center', justifyContent: 'center', gap: 3 }}>
       <Reanimated.View style={iconStyle}>
-        <Icon name={icon} size={23} color={on ? colors.text : colors.textSecondary} />
+        <TabIcon name={icon} size={24} on={on} color={colors.textSecondary} />
       </Reanimated.View>
       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1.1} style={{ fontSize: 10.5, lineHeight: 13, fontFamily: on ? fontFamily.bold : fontFamily.medium, color: on ? colors.text : colors.textSecondary }}>{label}</Text>
     </View>
@@ -324,7 +325,7 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
                 </Svg>
                 <Reanimated.View style={orbIconStyle}>
                   <Reanimated.View style={swapIconStyle}>
-                    <Icon name="swapVertical" size={26} color={colors.onPrimary} />
+                    <TabIcon name="swap" size={26} on={false} color={colors.onPrimary} />
                   </Reanimated.View>
                 </Reanimated.View>
                 <Reanimated.View pointerEvents="none" style={[{ position: 'absolute' }, closeStyle]}>
