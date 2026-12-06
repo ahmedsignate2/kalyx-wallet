@@ -1,0 +1,28 @@
+import { watchList } from './pushWatch';
+
+const EVM = '0x2baea9c6b912964949770c1ca509de7edfde8244';
+const SOL = '46L3QPmk7daHeDgegZCPCTkXegotaoRpwoVpDMnxhpVP';
+
+describe('liste des adresses surveillées (notifications de réception)', () => {
+  it('Solana d\'abord, puis les réseaux EVM où le portefeuille détient quelque chose', () => {
+    const w = watchList({ evmAddress: EVM, solAddress: SOL, heldChains: ['base', 'bnb', 'solana'] });
+    expect(w).toEqual([
+      { chain: 'solana-mainnet', address: SOL },
+      { chain: 'base-mainnet', address: EVM },
+      { chain: 'bnb-mainnet', address: EVM },
+    ]);
+  });
+  it('sans information : Ethereum et Base', () => {
+    expect(watchList({ evmAddress: EVM, heldChains: [] }).map((x) => x.chain)).toEqual(['eth-mainnet', 'base-mainnet']);
+  });
+  it('réseau inconnu ignoré, doublons fusionnés, 6 au plus', () => {
+    const many = ['ethereum', 'base', 'bnb', 'polygon', 'arbitrum', 'optimism', 'avalanche', 'ethereum', 'inconnu'];
+    const w = watchList({ evmAddress: EVM, solAddress: SOL, heldChains: many });
+    expect(w).toHaveLength(6);
+    expect(new Set(w.map((x) => x.chain)).size).toBe(6);
+    expect(w.some((x) => x.chain === 'inconnu')).toBe(false);
+  });
+  it('aucune adresse : rien à surveiller', () => {
+    expect(watchList({ heldChains: ['base'] })).toEqual([]);
+  });
+});

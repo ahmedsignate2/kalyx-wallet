@@ -17,6 +17,7 @@ import { euRules, formBody, isSessionId, keyMode, pairsFor, pickQuote, stripeCod
 import { lifiContractFor } from '../../src/domain/swap/lifiContracts.ts';
 import { ACTIVE_USD, addrKey, DAY, codeFor, isAddress, isCode, isDeviceId, maskAddress, MAX_NEW_REFEREES_PER_DAY, JUPITER_PROGRAM, MIGRATIONS, parseSwapReport, rateFor, savedOn, SCHEMA, type RefFacts } from './referral';
 import { ALCHEMY_SLUGS } from './rpc';
+import { chunk, countEvmReceived, deadTokens, EXPO_PUSH_URL, evmHeadBody, evmTransfersBody, parseHex, parseRegistration, parseSolSigs, receivedMessage, SCHEMA as PUSH_SCHEMA, solReceived, solSigsBody, solTxBody, SUB_TTL_MS, type PushMessage } from './push';
 import { publicCanServe, publicNodes, raceNodes, staleAllowed, STALE_SECONDS, validReply } from './rpcFallback';
 import { ambassadorVerdict, claimMessage, NFT_SCHEMA, COLLECTIONS, CORE_PROGRAM, compileMessage, freshSigner, importSigner, inLaunchWindow, isBetaCode, isNftKind, isSolAddress, launchVerdict, mintIx, NFT_DESCRIPTIONS, NFT_NAMES, PENDING_MS, serializeTx, sign, toBase64, LAUNCH_CAP, LAUNCH_START, type NftKind, type Verdict } from './nft';
 import { recoverSigner } from './evmSig';
@@ -94,6 +95,7 @@ export default {
       return json(200, { eu: euRules(country), pairs: pairsFor(country) }, { ...corsHeaders, 'cache-control': 'private, max-age=3600' });
     }
     if (url.pathname.startsWith('/referral/')) return referral(request, url, env, corsHeaders);
+    if (url.pathname.startsWith('/push/')) return pushRoute(request, url, env, corsHeaders);
     if (url.pathname.startsWith('/kalyx-nft/')) return kalyxNft(request, url, env, corsHeaders);
     if (url.pathname.startsWith('/rpc/')) return rpc(request, url, env, ctx, corsHeaders);
     if (url.pathname === '/v1/erc20') return erc20(request, env, ctx, corsHeaders);
@@ -177,6 +179,11 @@ export default {
       ctx.waitUntil(cache.put(cacheKey, new Response(text, { status: res.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': `max-age=${r.route.cacheSeconds}` } })));
     }
     return new Response(text, { status: res.status, headers });
+  },
+
+  /** Tâche planifiée (toutes les 5 minutes) : transferts reçus → notifications push. */
+  async scheduled(_event: unknown, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(runPush(env, ctx).catch(() => undefined));
   },
 };
 
@@ -1004,4 +1011,154 @@ async function kalyxNft(request: Request, url: URL, env: Env, corsHeaders: Recor
     return reply(502, { error: 'nft unavailable' });
   }
   return reply(404, { error: 'not found' });
+}
+
+
+/* ── Notifications push de réception, voir src/push.ts ─────────────────────── */
+let pushSchemaReady = false;
+async function pushSchema(db: D1Database) {
+  if (pushSchemaReady) return;
+  await db.batch(PUSH_SCHEMA.map((q) => db.prepare(q)));
+  pushSchemaReady = true;
+}
+
+const subId = (token: string) => sha256(`kalyx-push:${token}`);
+
+async function pushRoute(request: Request, url: URL, env: Env, corsHeaders: Record<string, string>): Promise<Response> {
+  const reply = (status: number, body: unknown) => json(status, body, { ...corsHeaders, 'cache-control': 'no-store' });
+  const db = env.REF_DB;
+  if (!db) return reply(503, { error: 'push not configured' });
+  if (request.method !== 'POST') return reply(405, { error: 'method not allowed' });
+  if (await limited(request, env, true, 'push')) return json(429, { error: 'rate limited' }, { ...corsHeaders, 'retry-after': '10' });
+  if (Number(request.headers.get('content-length') ?? '0') > 4096) return reply(413, { error: 'body too large' });
+  const raw = await request.json().catch(() => null);
+  try {
+    await pushSchema(db);
+    if (url.pathname === '/push/register') {
+      const p = parseRegistration(raw);
+      if (!p.ok) return reply(400, { error: p.error });
+      const { token, lang, watch } = p.value;
+      const id = await subId(token);
+      await db.prepare('INSERT INTO push_subs (id, token, lang, last_seen) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET lang = excluded.lang, last_seen = excluded.last_seen').bind(id, token, lang, Date.now()).run();
+      // La liste devient exactement celle envoyée : les curseurs des adresses gardées ne bougent pas.
+      const stmts = [db.prepare('DELETE FROM push_watch WHERE sub_id = ?').bind(id)];
+      const existing = await db.prepare('SELECT chain, address, cursor FROM push_watch WHERE sub_id = ?').bind(id).all<{ chain: string; address: string; cursor: string | null }>();
+      const cur = new Map((existing.results ?? []).map((r) => [`${r.chain}:${r.address}`, r.cursor]));
+      for (const w of watch) stmts.push(db.prepare('INSERT INTO push_watch (sub_id, chain, address, cursor, checked) VALUES (?, ?, ?, ?, 0)').bind(id, w.chain, w.address, cur.get(`${w.chain}:${w.address}`) ?? null));
+      await db.batch(stmts);
+      return reply(200, { ok: true, watching: watch.length });
+    }
+    if (url.pathname === '/push/unregister') {
+      const token = (raw as { token?: unknown } | null)?.token;
+      const parsed = parseRegistration({ token, watch: [] });
+      if (!parsed.ok) return reply(400, { error: parsed.error });
+      const id = await subId(parsed.value.token);
+      await db.batch([db.prepare('DELETE FROM push_watch WHERE sub_id = ?').bind(id), db.prepare('DELETE FROM push_subs WHERE id = ?').bind(id)]);
+      return reply(200, { ok: true });
+    }
+  } catch {
+    return reply(502, { error: 'push unavailable' });
+  }
+  return reply(404, { error: 'not found' });
+}
+
+type WatchRow = { sub_id: string; chain: string; address: string; cursor: string | null; token: string; lang: string };
+/** Adresses vérifiées à chaque passage (les plus anciennement vérifiées d'abord). */
+const PUSH_BATCH = 120;
+
+async function runPush(env: Env, ctx: ExecutionContext): Promise<void> {
+  const db = env.REF_DB;
+  if (!db) return;
+  await pushSchema(db);
+  const now = Date.now();
+  await db.batch([
+    db.prepare('DELETE FROM push_subs WHERE last_seen < ?').bind(now - SUB_TTL_MS),
+    db.prepare('DELETE FROM push_watch WHERE sub_id NOT IN (SELECT id FROM push_subs)'),
+  ]);
+  const rows = (await db.prepare('SELECT w.sub_id, w.chain, w.address, w.cursor, s.token, s.lang FROM push_watch w JOIN push_subs s ON s.id = w.sub_id ORDER BY w.checked ASC LIMIT ?').bind(PUSH_BATCH).all<WatchRow>()).results ?? [];
+  if (!rows.length) return;
+
+  const keys = { alchemy: env.ALCHEMY_KEY, helius: env.HELIUS_KEY };
+  /** Un appel JSON-RPC ; `null` si injoignable ou quota (mémorisé : on n'insiste pas). */
+  const call = async (targets: { url: string; provider: Provider }[], body: string): Promise<unknown | null> => {
+    for (const t of targets) {
+      if (await quotaHit(t.provider)) continue;
+      try {
+        const res = await fetch(t.url, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+        const text = await res.text();
+        const pause = quotaPause(res.status, res.ok ? '' : text);
+        if (pause) {
+          rememberQuota(t.provider, pause, ctx);
+          continue;
+        }
+        if (!res.ok) continue;
+        return JSON.parse(text);
+      } catch {
+        /* suivant */
+      }
+    }
+    return null;
+  };
+
+  type Out = { row: WatchRow; cursor: string | null; notify: boolean };
+  const check = async (row: WatchRow): Promise<Out> => {
+    const keep: Out = { row, cursor: row.cursor, notify: false };
+    if (row.chain === 'solana-mainnet') {
+      const targets = [
+        ...(upstreamUrl('helius', 'solana-mainnet', keys) ? [{ url: upstreamUrl('helius', 'solana-mainnet', keys)!, provider: 'helius' as Provider }] : []),
+        ...(solanaFallbackUrl(env.ALCHEMY_KEY) ? [{ url: solanaFallbackUrl(env.ALCHEMY_KEY)!, provider: 'alchemy' as Provider }] : []),
+      ];
+      if (!targets.length) return keep;
+      const first = row.cursor == null;
+      const sigs = parseSolSigs(await call(targets, solSigsBody(row.address, first || row.cursor === '-' ? null : row.cursor, first ? 1 : 10)));
+      if (first) return { ...keep, cursor: sigs.newest ?? '-' };
+      if (!sigs.newest) return keep;
+      let notify = false;
+      for (const sig of sigs.ok.slice(0, 3)) {
+        if (solReceived(row.address, await call(targets, solTxBody(sig)))) {
+          notify = true;
+          break;
+        }
+      }
+      return { row, cursor: sigs.newest, notify };
+    }
+    const url = upstreamUrl('alchemy', row.chain, keys);
+    if (!url) return keep;
+    const target = [{ url, provider: 'alchemy' as Provider }];
+    const head = parseHex(((await call(target, evmHeadBody)) as { result?: unknown } | null)?.result);
+    if (head == null) return keep;
+    if (row.cursor == null) return { ...keep, cursor: String(head) };
+    const from = Number(row.cursor) + 1;
+    if (!(head >= from)) return keep;
+    const t = await call(target, evmTransfersBody(row.address, from));
+    if (t == null) return keep;
+    return { row, cursor: String(head), notify: countEvmReceived(row.chain, row.address, t) > 0 };
+  };
+
+  const outs: Out[] = [];
+  for (const group of chunk(rows, 6)) outs.push(...(await Promise.all(group.map((r) => check(r).catch(() => ({ row: r, cursor: r.cursor, notify: false } as Out))))));
+
+  await db.batch(outs.map((o) => db.prepare('UPDATE push_watch SET cursor = ?, checked = ? WHERE sub_id = ? AND chain = ? AND address = ?').bind(o.cursor, now, o.row.sub_id, o.row.chain, o.row.address)));
+
+  // Une notification par appareil et par passage, avec les réseaux concernés.
+  const per = new Map<string, { lang: string; chains: string[] }>();
+  for (const o of outs) {
+    if (!o.notify) continue;
+    const cur = per.get(o.row.token) ?? { lang: o.row.lang, chains: [] };
+    cur.chains.push(o.row.chain);
+    per.set(o.row.token, cur);
+  }
+  const messages: PushMessage[] = [...per.entries()].map(([token, v]) => receivedMessage(token, v.lang, v.chains));
+  for (const batch of chunk(messages, 100)) {
+    try {
+      const res = await fetch(EXPO_PUSH_URL, { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify(batch) });
+      const dead = deadTokens(batch, await res.json().catch(() => null));
+      for (const token of dead) {
+        const id = await subId(token);
+        await db.batch([db.prepare('DELETE FROM push_watch WHERE sub_id = ?').bind(id), db.prepare('DELETE FROM push_subs WHERE id = ?').bind(id)]);
+      }
+    } catch {
+      /* la prochaine fois : le curseur a déjà avancé, ce transfert ne sera pas renotifié */
+    }
+  }
 }

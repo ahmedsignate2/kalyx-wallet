@@ -41,3 +41,7 @@ namespace_id = "7302"
 binding = "REF_DB"
 database_name = "kalyx-referral"
 database_id = "698065e6-48f9-4039-9b33-307d0b81ede7"
+
+# Notifications push de réception : vérification toutes les 5 minutes (src/push.ts).
+[triggers]
+crons = ["*/5 * * * *"]

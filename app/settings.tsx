@@ -14,6 +14,7 @@ import { LANGUAGES, fill } from '../lib/i18n';
 import { useWallet } from '../lib/walletStore';
 import { isBiometricAvailable } from '../lib/biometrics';
 import { ensureNotifPermission, notificationsAvailable, notify } from '../lib/notifications';
+import { stopPush, syncPush } from '../lib/pushRegister';
 import { toast } from '../lib/toast';
 import { friendlyTxError } from '../lib/txError';
 import { isWalletError } from '../src';
@@ -51,7 +52,10 @@ export default function Settings() {
     }
     const ok = await ensureNotifPermission();
     setNotifOn(ok);
-    if (ok) void notify(t('notifEnabledTitle'), t('notifEnabledBody'));
+    if (ok) {
+      void notify(t('notifEnabledTitle'), t('notifEnabledBody'));
+      if (notifTx) void syncPush(true);
+    }
     else {
       /*
        * Refus déjà donné : iOS ne repose JAMAIS la question, l'interrupteur ne
@@ -202,8 +206,9 @@ export default function Settings() {
           <View style={{ paddingLeft: 48, paddingBottom: spacing(1) }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
               <Text style={typography.body}>{t('transactions')}</Text>
-              <Switch value={notifTx} onValueChange={(v) => setNotifPref('notifTx', v)} />
+              <Switch value={notifTx} onValueChange={(v) => { setNotifPref('notifTx', v); if (v) void syncPush(true); else void stopPush(); }} />
             </View>
+            {notifTx ? <Text style={[typography.small, { paddingBottom: spacing(1), paddingRight: spacing(1) }]}>{t('pushPrivacy')}</Text> : null}
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
               <Text style={typography.body}>{t('priceAlerts')}</Text>
               <Switch value={notifPrice} onValueChange={(v) => setNotifPref('notifPrice', v)} />

@@ -1,4 +1,5 @@
 import type { ExpoConfig } from 'expo/config';
+import { existsSync } from 'node:fs';
 
 /**
  * Sauvegarde Google Drive (lib/googleDrive.ts) : Google redirige vers le schéma
@@ -136,6 +137,12 @@ const config: ExpoConfig = {
   android: {
     softwareKeyboardLayoutMode: 'resize',
     package: 'com.kalyx.wallet',
+    // Notifications push (Android) : Firebase. Le fichier est un SECRET de projet, pas dans le dépôt :
+    // variable de fichier EAS `GOOGLE_SERVICES_JSON`, ou `google-services.json` posé à la racine pour
+    // un build local. Sans lui, la compilation reste valide et les notifications distantes sont inactives.
+    ...(process.env.GOOGLE_SERVICES_JSON || existsSync('./google-services.json')
+      ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON ?? './google-services.json' }
+      : {}),
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-icon.png',
       // Fond dégradé de marque (violet→bleu) plutôt qu'une couleur plate.

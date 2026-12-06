@@ -84,3 +84,33 @@ export async function notify(title: string, body: string): Promise<void> {
 export async function notificationsAvailable(): Promise<boolean> {
   return (await getModule()) != null;
 }
+
+/**
+ * Jeton Expo Push de cet appareil (pour les notifications de réception envoyées par le relais).
+ * `null` si le module natif manque, si la permission est refusée, ou si Firebase (FCM) n'est pas
+ * configuré dans l'app Android : l'appel échoue alors — silencieusement, rien ne plante.
+ */
+export async function getPushToken(): Promise<string | null> {
+  const m = await getModule();
+  if (!m) return null;
+  try {
+    if (!(await ensureNotifPermission())) return null;
+    const Constants = require('expo-constants').default as { expoConfig?: { extra?: { eas?: { projectId?: string } } } };
+    const projectId = Constants.expoConfig?.extra?.eas?.projectId;
+    const t = await m.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
+    return typeof t?.data === 'string' ? t.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Permission déjà accordée (sans la demander) : pour une synchro au lancement, jamais intrusive. */
+export async function notifPermissionGranted(): Promise<boolean> {
+  const m = await getModule();
+  if (!m) return false;
+  try {
+    return (await m.getPermissionsAsync()).status === 'granted';
+  } catch {
+    return false;
+  }
+}

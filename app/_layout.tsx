@@ -17,6 +17,7 @@ import { useSettings, useT } from '../lib/settingsStore';
 import { useCustomTokens } from '../lib/customTokensStore';
 import { useContacts } from '../lib/contactsStore';
 import { useNotifCenter } from '../lib/notificationCenter';
+import { syncPushIfEnabled } from '../lib/pushRegister';
 import { useCustomChains } from '../lib/customChainsStore';
 import { usePendingBtc } from '../lib/pendingBtc';
 import { usePendingTx } from '../lib/pendingTx';
@@ -187,6 +188,11 @@ export default function RootLayout() {
   const initWalletConnect = useWalletConnect((s) => s.init);
   const loadAiState = useAiStore((s) => s.loadInitialState);
   const loadDriveFlow = useDriveFlow((s) => s.load);
+
+  // Notifications de réception : remet la surveillance à jour à chaque ouverture déverrouillée (si activée).
+  useEffect(() => {
+    if (storeReady && hasWallet && isUnlocked) void syncPushIfEnabled();
+  }, [storeReady, hasWallet, isUnlocked]);
 
   // Web : fond de page sombre garanti (au cas où +html.tsx ne serait pas honoré)
   // + on empêche la bande blanche autour de la colonne centrée.
