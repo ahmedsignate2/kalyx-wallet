@@ -9,6 +9,11 @@ describe('identifiant CoinGecko des jetons connus', () => {
     expect(cgOfToken('ethereum', '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48')).toBe('usd-coin');
     expect(cgOfToken('solana', 'epjfwdd5aufqssqem2qn1xzybapc8g4wegGkZwyTDt1v')).toBeUndefined();
   });
+  it('stablecoins et jetons courants sur Base, Avalanche et BNB', () => {
+    expect(cgOfToken('base', '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913')).toBe('usd-coin');
+    expect(cgOfToken('avalanche', '0x2b2C81e08f1Af8835a78Bb2A90AE924ACE0eA4bE')).toBe('benqi-liquid-staked-avax');
+    expect(cgOfToken('bnb', '0x55d398326f99059fF775485246999027B3197955')).toBe('tether');
+  });
   it('jeton inconnu : aucun identifiant deviné', () => {
     expect(cgOfToken('solana', 'FakeUSDCmint1111111111111111111111111111111')).toBeUndefined();
     expect(cgOfToken('ethereum', undefined)).toBeUndefined();

@@ -12,7 +12,7 @@ import { useSettings } from '../settingsStore';
 import { useWallet, backupStaleNow } from '../walletStore';
 import { usePortfolioStore } from '../portfolio';
 import { usePendingTx } from '../pendingTx';
-import { useWhitelist } from '../whitelistStore';
+import { useWhitelist, loadWhitelist } from '../whitelistStore';
 import { addressForChain } from '../accountAddress';
 import { netEntries, type NetEntry } from './netWatch';
 import { routeLog } from './routeLog';
@@ -83,7 +83,8 @@ function checkPrices(): Finding[] {
   return out;
 }
 
-function checkSecurity(): Finding[] {
+async function checkSecurity(): Promise<Finding[]> {
+  await loadWhitelist().catch(() => undefined);
   const s = useSettings.getState();
   const out: Finding[] = [];
   if (!s.backupVerified) out.push({ area: 'Sécurité', severity: 'high', title: 'Phrase de récupération non vérifiée', detail: 'Le rappel de sauvegarde doit rester visible sur l’accueil.' });
@@ -114,7 +115,7 @@ function checkNetwork(entries: NetEntry[]): Finding[] {
     byHost.set(e.host, v);
   }
   for (const [host, v] of byHost) {
-    if (v.addr) out.push({ area: 'Confidentialité', severity: 'medium', title: `${host} reçoit une adresse du wallet (${v.addr}/${v.n} requêtes)`, detail: 'Normal pour un serveur RPC, un explorateur ou le relais Kalyx ; anormal pour un service de prix, d’images ou d’analyse.' });
+    if (v.addr && !/devnet|testnet|sepolia|holesky|amoy|fuji/i.test(host)) out.push({ area: 'Confidentialité', severity: 'medium', title: `${host} reçoit une adresse du wallet (${v.addr}/${v.n} requêtes)`, detail: 'Normal pour un serveur RPC, un explorateur ou le relais Kalyx ; anormal pour un service de prix, d’images ou d’analyse.' });
     if (v.err >= 3) out.push({ area: 'Réseau', severity: v.err / v.n > 0.5 ? 'medium' : 'low', title: `${host} : ${v.err}/${v.n} requêtes en échec`, detail: '' });
     if (v.slow >= 2) out.push({ area: 'Réseau', severity: 'low', title: `${host} : ${v.slow} requêtes de plus de 4 s`, detail: '' });
   }
@@ -133,7 +134,7 @@ export async function runAudit(opts: { rpc: boolean }): Promise<AuditReport> {
   const findings = [
     ...(opts.rpc ? await checkRpc() : []),
     ...checkPrices(),
-    ...checkSecurity(),
+    ...(await checkSecurity()),
     ...checkLogs(),
     ...checkNetwork(netEntries()),
     ...checkPending(),
