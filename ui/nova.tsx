@@ -428,7 +428,9 @@ export function IconDisc({ name, tone = 'default', size = 36, tint }: { name: Ic
 const SCREEN_DUNES_OFF = true;
 export function ScreenDunes() {
   // Refonte 2026-11 : fond uni sur les écrans de données ; le paysage reste à l'accueil, à l'ouverture et au déverrouillage.
-  if (SCREEN_DUNES_OFF) return null;
+  return SCREEN_DUNES_OFF ? null : <ScreenDunesOn />;
+}
+function ScreenDunesOn() {
   const { mode } = useTheme();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();

@@ -26,6 +26,8 @@ describe('relais Kalyx : disjoncteur', () => {
   it('reconnaît Alchemy en direct et par le relais', () => {
     expect(isAlchemyRpc('https://eth-mainnet.g.alchemy.com/v2/KEY')).toBe(true);
     expect(isAlchemyRpc('https://relay.example/rpc/alchemy/eth-mainnet')).toBe(true);
+    // Point public : pas d'API enrichie (401), traité comme un RPC ordinaire.
+    expect(isAlchemyRpc('https://worldchain-mainnet.g.alchemy.com/public')).toBe(false);
     expect(isAlchemyRpc('https://eth.llamarpc.com')).toBe(false);
   });
 });

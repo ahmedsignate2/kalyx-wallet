@@ -43,7 +43,8 @@ export function resetRelayPauses(): void {
 export const isRelayUrl = (u: string): boolean => !!RELAY_URL && u.startsWith(`${RELAY_URL}/`);
 
 /** Point d'accès Alchemy : direct (clé) ou par le relais. */
-export const isAlchemyRpc = (u: string): boolean => u.includes('.alchemy.com') || /\/rpc\/alchemy\/[a-z0-9-]+$/.test(u);
+// Le point PUBLIC d'Alchemy (…/public) ne sert que le JSON-RPC standard : ses API enrichies (jetons, transferts) répondent 401.
+export const isAlchemyRpc = (u: string): boolean => (u.includes('.alchemy.com') && !/\/public\/?$/.test(u)) || /\/rpc\/alchemy\/[a-z0-9-]+$/.test(u);
 
 /** Service d'une URL du relais (pour le disjoncteur). */
 // NFT à part : un refus pour DÉBIT sur l'onglet NFT (rafale de réseaux) ne doit pas couper les soldes.

@@ -76,6 +76,8 @@ function ReceiveInner() {
     return [...byId.values()].filter((c) => hasAddressFor(c.family));
   }, [environment, customChains, hasAddressFor]);
 
+  // Hook AVANT le retour anticipé : quand le compte arrivait après le premier rendu, l'ordre des hooks changeait (plantage).
+  const [copied, flashCopied] = useCopyFlash();
   if (!stored) return null;
   const selected = networks.find((c) => c.id === selectedChain) ?? networks[0];
   const fam = selected?.family as Fam | undefined;
@@ -97,7 +99,6 @@ function ReceiveInner() {
     : fam === 'ton' ? t("warnTon")
     : t("warnBitcoin");
 
-  const [copied, flashCopied] = useCopyFlash();
   const copy = async () => {
     await Clipboard.setStringAsync(address);
     haptic.light();
