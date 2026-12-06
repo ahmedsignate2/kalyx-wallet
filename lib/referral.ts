@@ -194,7 +194,7 @@ function paidBps(s: RefStatus, now = Date.now()): number {
 
 /** Signale au relais que la gratuité du premier swap est prise. */
 async function consume(address: string) {
-  const r = await api<RefStatus>('/referral/consume', { method: 'POST', body: JSON.stringify({ address }) });
+  const r = await api<RefStatus>('/referral/consume', { method: 'POST', body: JSON.stringify({ address, device: await deviceId() }) });
   if (!r.ok) return;
   void writeStatusCache(address, r.data);
   if (useReferral.getState().address === address) {

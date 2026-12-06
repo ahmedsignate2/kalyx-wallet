@@ -163,7 +163,50 @@ export class SolanaChainAdapter implements ChainAdapter {
    * décimales d'après le réseau affiché.
    */
   async getHistory(address: string): Promise<TxSummary[]> {
-    return (await this.fetchHistory(address)).map((tx) => ({ ...tx, chain: this.config.id }));
+    const base = await this.fetchHistory(address);
+    // Versements qui ne touchent QUE un compte de jeton (commission Jupiter, distribution d'un programme) :
+    // absents de l'historique de l'adresse. Échec ou lenteur : l'historique de base reste servi tel quel.
+    const extra = await this.tokenAccountOnlyHistory(address, new Set(base.map((t) => t.hash))).catch(() => []);
+    return [...base, ...extra].sort((a, b) => b.timestamp - a.timestamp).map((tx) => ({ ...tx, chain: this.config.id }));
+  }
+
+  /**
+   * Mouvements de jetons vus UNIQUEMENT par les comptes de jeton de l'adresse.
+   * Au plus 5 comptes (les premiers rendus par le nœud) et 6 signatures chacun ;
+   * chaque transaction n'est lue qu'une fois, trois à la fois, et lue du point de
+   * vue du propriétaire du compte (`tokenDeltaTx`).
+   */
+  private async tokenAccountOnlyHistory(address: string, known: Set<string>): Promise<TxParsed[]> {
+    if (!isValidSolanaAddress(address)) return [];
+    const res = await this.rpc<{ value?: Array<{ pubkey: string; account?: { data?: { parsed?: { info?: { mint?: string } } } } }> }>('getTokenAccountsByOwner', [
+      address,
+      { programId: 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA' },
+      { encoding: 'jsonParsed' },
+    ]);
+    const accounts = (res?.value ?? []).slice(0, 5);
+    const todo = new Map<string, string>(); // signature → mint
+    for (const acc of accounts) {
+      const mint = acc.account?.data?.parsed?.info?.mint;
+      if (!mint) continue;
+      const sigs = await this.rpc<Array<{ signature: string; err?: unknown }>>('getSignaturesForAddress', [acc.pubkey, { limit: 6 }]).catch(() => []);
+      for (const x of Array.isArray(sigs) ? sigs : []) if (!known.has(x.signature) && !todo.has(x.signature)) todo.set(x.signature, mint);
+    }
+    const out: TxParsed[] = [];
+    const entries = [...todo.entries()].slice(0, 12);
+    for (let i = 0; i < entries.length; i += 3) {
+      const batch = await Promise.all(
+        entries.slice(i, i + 3).map(([sig]) =>
+          withRetry(() => this.rpc<SolTxResponse>('getTransaction', [sig, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 1 }]), 2, 700).catch(() => null),
+        ),
+      );
+      batch.forEach((tx, k) => {
+        if (!tx) return;
+        const [sig, mint] = entries[i + k];
+        const row = tokenDeltaTx(address, mint, sig, tx);
+        if (row) out.push(row);
+      });
+    }
+    return out;
   }
 
   /**

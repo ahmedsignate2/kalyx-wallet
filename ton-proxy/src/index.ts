@@ -14,7 +14,8 @@ import { BROADCAST_FALLBACK, MAX_BODY_BYTES, resolve, sanitizeBody, UPSTREAM } f
 import { balancesBatch, CHAIN_ID_PROBE, chainIdMatches, extensionAllowed, nftUpstream, parsePriceRequest, parsePrices, pricesUpstream, resolveNft, solanaFallbackUrl, joinTokens, metadataBatch, nonZeroContracts, parseErc20Request, quotaPause, resolveRpc, sanitizeRpc, upstreamUrl, type Provider, type RelayToken } from './rpc';
 import { etherscanError, resolveApi, sanitizeJsonBody, type ApiKeys, type ApiRoute } from './apis';
 import { euRules, formBody, isSessionId, keyMode, pairsFor, pickQuote, stripeCode, stripeQuoteQuery, sessionForm, stripeError, STRIPE_API, trimSession } from './stripe';
-import { ACTIVE_USD, addrKey, codeFor, isAddress, isCode, isDeviceId, maskAddress, MIGRATIONS, parseSwapReport, rateFor, savedOn, SCHEMA, type RefFacts } from './referral';
+import { lifiContractFor } from '../../src/domain/swap/lifiContracts.ts';
+import { ACTIVE_USD, addrKey, DAY, codeFor, isAddress, isCode, isDeviceId, maskAddress, MAX_NEW_REFEREES_PER_DAY, JUPITER_PROGRAM, MIGRATIONS, parseSwapReport, rateFor, savedOn, SCHEMA, type RefFacts } from './referral';
 import { ALCHEMY_SLUGS } from './rpc';
 import { ambassadorVerdict, claimMessage, NFT_SCHEMA, COLLECTIONS, CORE_PROGRAM, compileMessage, freshSigner, importSigner, inLaunchWindow, isBetaCode, isNftKind, isSolAddress, launchVerdict, mintIx, NFT_DESCRIPTIONS, NFT_NAMES, PENDING_MS, serializeTx, sign, toBase64, LAUNCH_CAP, LAUNCH_START, type NftKind, type Verdict } from './nft';
 import { recoverSigner } from './evmSig';
@@ -731,6 +732,9 @@ async function referral(request: Request, url: URL, env: Env, corsHeaders: Recor
       if (await db.prepare('SELECT 1 FROM ref_swaps WHERE address = ?').bind(key).first()) return reply(409, { error: 'already swapped' });
       // Pas de boucle : le parrain ne peut pas être un filleul de ce wallet.
       if (await db.prepare('SELECT 1 FROM ref_links WHERE address = ? AND referrer = ?').bind(owner.address, key).first()) return reply(409, { error: 'circular' });
+      // Frein aux faux filleuls : un parrain ne reçoit qu'un nombre limité de nouveaux filleuls par jour.
+      const recent = await db.prepare('SELECT COUNT(*) AS n FROM ref_links WHERE referrer = ? AND created_at > ?').bind(owner.address, now - DAY).first<{ n: number }>();
+      if ((recent?.n ?? 0) >= MAX_NEW_REFEREES_PER_DAY) return reply(429, { error: 'too many referrals' });
       await db.prepare('INSERT INTO ref_links (address, code, referrer, device, created_at) VALUES (?, ?, ?, ?, ?)').bind(key, b.code, owner.address, b.device, now).run();
       return reply(200, pub(await status(b.address)));
     }
@@ -738,7 +742,9 @@ async function referral(request: Request, url: URL, env: Env, corsHeaders: Recor
     // Premier swap gratuit utilisé sur un réseau non vérifiable (TON, Bitcoin…) : retenu côté serveur.
     if (url.pathname === '/referral/consume') {
       if (!isAddress(b.address)) return reply(400, { error: 'bad address' });
-      await db.prepare('UPDATE ref_links SET free_used_at = COALESCE(free_used_at, ?) WHERE address = ?').bind(now, addrKey(b.address)).run();
+      // Lié à l'appareil du filleul : connaître son adresse ne suffit plus à lui griller son swap gratuit.
+      if (!isDeviceId(b.device)) return reply(400, { error: 'bad device' });
+      await db.prepare('UPDATE ref_links SET free_used_at = COALESCE(free_used_at, ?) WHERE address = ? AND device = ?').bind(now, addrKey(b.address), b.device).run();
       return reply(200, pub(await status(b.address)));
     }
 
@@ -753,7 +759,9 @@ async function referral(request: Request, url: URL, env: Env, corsHeaders: Recor
       const before = await status(s.address, s.usd);
       await db.prepare('INSERT OR IGNORE INTO ref_swaps (tx, address, usd, standard_bps, applied_bps, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(s.tx, key, s.usd, standardBps, before.bps, now).run();
       // Filleul : volume cumulé, et activation du parrainage au premier passage des 20 $.
-      await db.prepare('UPDATE ref_links SET volume_usd = volume_usd + ?, activated_at = CASE WHEN activated_at IS NULL AND volume_usd + ? >= ? THEN ? ELSE activated_at END WHERE address = ?').bind(s.usd, s.usd, ACTIVE_USD, now, key).run();
+      // Seul un swap qui a PAYÉ une commission compte : le premier swap gratuit n'active jamais un ami.
+      const credited = before.bps > 0 ? s.usd : 0;
+      await db.prepare('UPDATE ref_links SET volume_usd = volume_usd + ?, activated_at = CASE WHEN activated_at IS NULL AND volume_usd + ? >= ? THEN ? ELSE activated_at END WHERE address = ?').bind(credited, credited, ACTIVE_USD, now, key).run();
       return reply(200, { ...pub(await status(s.address)), lastSavedUsd: Math.round(savedOn(s.usd, standardBps, before.bps) * 100) / 100 });
     }
   } catch {
@@ -762,7 +770,13 @@ async function referral(request: Request, url: URL, env: Env, corsHeaders: Recor
   return reply(404, { error: 'not found' });
 }
 
-/** Le swap existe-t-il, a-t-il réussi, et vient-il bien de cette adresse ? */
+/**
+ * Le swap existe-t-il, a-t-il réussi, vient-il bien de cette adresse, ET est-ce un
+ * swap Kalyx ? Avant, n'importe quelle transaction réussie de l'adresse passait :
+ * un simple envoi d'un centime, déclaré « 20 $ », activait un ami.
+ *  - EVM : la transaction appelle le contrat LI.FI officiel de ce réseau ;
+ *  - Solana : la transaction appelle le programme Jupiter.
+ */
 async function verifySwap(s: { address: string; chain: 'evm' | 'solana'; chainId: number | null; tx: string }, env: Env): Promise<'ok' | 'pending' | string> {
   const rpc = async (u: string, method: string, params: unknown[]) => {
     const res = await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
@@ -772,10 +786,14 @@ async function verifySwap(s: { address: string; chain: 'evm' | 'solana'; chainId
     // Réseaux de test exclus : un swap gratuit n'active pas un parrainage.
     const slug = Object.keys(ALCHEMY_SLUGS).find((k) => ALCHEMY_SLUGS[k] === s.chainId && !/sepolia|testnet/.test(k));
     if (!slug || !env.ALCHEMY_KEY) return 'unsupported chain';
-    const rc = (await rpc(`https://${slug}.g.alchemy.com/v2/${env.ALCHEMY_KEY}`, 'eth_getTransactionReceipt', [s.tx])) as { status?: string; from?: string } | null;
+    const url = `https://${slug}.g.alchemy.com/v2/${env.ALCHEMY_KEY}`;
+    const rc = (await rpc(url, 'eth_getTransactionReceipt', [s.tx])) as { status?: string; from?: string; to?: string } | null;
     if (!rc) return 'pending';
     if (rc.status !== '0x1') return 'tx failed';
-    return rc.from?.toLowerCase() === addrKey(s.address) ? 'ok' : 'not sender';
+    if (rc.from?.toLowerCase() !== addrKey(s.address)) return 'not sender';
+    const lifi = s.chainId ? lifiContractFor(s.chainId) : null;
+    if (!lifi || rc.to?.toLowerCase() !== lifi) return 'not a swap';
+    return 'ok';
   }
   if (!env.HELIUS_KEY) return 'unsupported chain';
   const tx = (await rpc(`https://mainnet.helius-rpc.com/?api-key=${env.HELIUS_KEY}`, 'getTransaction', [s.tx, { encoding: 'json', maxSupportedTransactionVersion: 0, commitment: 'confirmed' }])) as {
@@ -784,7 +802,9 @@ async function verifySwap(s: { address: string; chain: 'evm' | 'solana'; chainId
   } | null;
   if (!tx) return 'pending';
   if (tx.meta?.err) return 'tx failed';
-  return tx.transaction?.message?.accountKeys?.[0] === s.address ? 'ok' : 'not sender';
+  const keys = tx.transaction?.message?.accountKeys ?? [];
+  if (keys[0] !== s.address) return 'not sender';
+  return keys.includes(JUPITER_PROGRAM) ? 'ok' : 'not a swap';
 }
 
 /* ── NFT Kalyx : visuels, métadonnées et frappe autorisée, voir src/nft.ts ─── */

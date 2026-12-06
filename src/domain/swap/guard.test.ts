@@ -61,3 +61,42 @@ describe('Contrôle des devis d’échange', () => {
   });
 
 });
+
+import { decodeLifiReceiver } from './guard';
+import { SWAP_SAME_CHAIN, BRIDGE_USDC, BRIDGE_NATIVE, FIXTURE_USER } from './lifiCalldata.fixtures';
+
+describe('destinataire lu dans les données LI.FI (devis réels)', () => {
+  const user = FIXTURE_USER.slice(2);
+  it('échange sur un réseau et ponts : le destinataire est décodé', () => {
+    expect(decodeLifiReceiver(SWAP_SAME_CHAIN)).toBe(user);
+    expect(decodeLifiReceiver(BRIDGE_USDC)).toBe(user);
+    expect(decodeLifiReceiver(BRIDGE_NATIVE)).toBe(user);
+  });
+  it('forme inconnue ou tronquée : null (repli sur le contrôle de présence)', () => {
+    expect(decodeLifiReceiver('0x1234')).toBeNull();
+    expect(decodeLifiReceiver('0x' + 'ab'.repeat(300))).toBeNull();
+  });
+  it('un destinataire remplacé dans la structure est vu, même si l’adresse de l’utilisateur reste ailleurs dans les données', () => {
+    const attacker = 'deadbeef'.repeat(5);
+    // 1er mot du pont = 0x60 → BridgeData au mot 3 ; le destinataire est au mot 3+5 = 8 (après le sélecteur de 4 octets).
+    const at = 2 + 8 + 64 * 8 + 24;
+    const forged = BRIDGE_USDC.slice(0, at) + attacker + BRIDGE_USDC.slice(at + 40);
+    expect(forged.toLowerCase()).toContain(user); // l'adresse reste présente (facette) : l'ancien contrôle passait
+    expect(decodeLifiReceiver(forged)).toBe(attacker);
+  });
+});
+
+describe('Contrôle du destinataire sur de vrais devis LI.FI', () => {
+  const USER = FIXTURE_USER;
+  const realQuote = (data: string, chainId: number, from: string): SwapQuote => evmQuote({ data, chainId, fromToken: tok(from), fromAmount: 5_000_000n });
+  const exp = (chain: number, from: string) => ({ fromEvmChainId: chain, fromToken: from, fromAmount: 5_000_000n, fromAddress: USER, toAddress: USER });
+  it('un vrai devis de pont passe', () => {
+    expect(checkSwapQuote(realQuote(BRIDGE_USDC, 8453, USDC_BASE), exp(8453, USDC_BASE))).toEqual({ ok: true });
+  });
+  it('le même devis, destinataire remplacé dans la structure mais adresse conservée dans la facette, est refusé', () => {
+    const at = 2 + 8 + 64 * 8 + 24;
+    const forged = BRIDGE_USDC.slice(0, at) + 'deadbeef'.repeat(5) + BRIDGE_USDC.slice(at + 40);
+    expect(forged.toLowerCase()).toContain(USER.slice(2)); // l'ancien contrôle l'aurait accepté
+    expect(checkSwapQuote(realQuote(forged, 8453, USDC_BASE), exp(8453, USDC_BASE))).toEqual({ ok: false, reason: 'RECEIVER_MISSING' });
+  });
+});

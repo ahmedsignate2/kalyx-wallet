@@ -3,7 +3,7 @@
  * simulation obligatoire → diffusion → attente de confirmation (poll).
  * Ne résout QUE si la chaîne a confirmé ; lève sinon avec un message clair.
  */
-import { getAdapter, SolanaChainAdapter, WalletError } from '../src';
+import { getAdapter, SolanaChainAdapter, WalletError, checkSolanaBalanceDeltas, balancesFromSimulation, type SolanaBalanceExpect } from '../src';
 
 export type SolanaSubmitStatus = 'sending' | 'confirming';
 
@@ -24,20 +24,55 @@ export function solanaSimError(err: unknown, logs: string[]): Error {
   return new WalletError('SWAP_SIMULATION_FAILED', `Solana simulation refused: ${errStr.slice(0, 100)}`);
 }
 
+/**
+ * `expect` : pour un échange, ce que l'utilisateur a demandé (adresse, jeton et montant d'entrée).
+ * La simulation renvoie alors les soldes du compte et ils sont comparés à la demande :
+ * une transaction qui ferait sortir plus que le montant (transfert caché) n'est jamais envoyée.
+ */
 export async function submitSolanaSigned(
   signedBase64: string,
   onStatus?: (s: SolanaSubmitStatus) => void,
-  opts: { confirmTimeoutMs?: number; chainId?: string } = {},
+  opts: { confirmTimeoutMs?: number; chainId?: string; expect?: SolanaBalanceExpect & { owner: string } } = {},
 ): Promise<string> {
   // Le réseau de la transaction (Devnet compris) : diffusée ailleurs, elle serait refusée.
   const rpc = getAdapter(opts.chainId ?? 'solana') as SolanaChainAdapter;
 
   onStatus?.('sending');
-  const sim = await rpc.rpc<{ value?: { err?: unknown; logs?: string[] } }>('simulateTransaction', [
+  const { expect } = opts;
+  let tokenAccounts: string[] = [];
+  let pre: { lamports: bigint; tokens: bigint } | null = null;
+  if (expect) {
+    try {
+      const bal = await rpc.rpc<{ value?: number }>('getBalance', [expect.owner, { commitment: 'processed' }]);
+      let tokens = 0n;
+      if (expect.fromMint !== null) {
+        const res = await rpc.rpc<{ value?: Array<{ pubkey: string; account?: { data?: { parsed?: { info?: { tokenAmount?: { amount?: string } } } } } }> }>('getTokenAccountsByOwner', [expect.owner, { mint: expect.fromMint }, { encoding: 'jsonParsed' }]);
+        for (const a of res?.value ?? []) {
+          tokenAccounts.push(a.pubkey);
+          tokens += BigInt(a.account?.data?.parsed?.info?.tokenAmount?.amount ?? '0');
+        }
+      }
+      if (typeof bal?.value === 'number') pre = { lamports: BigInt(bal.value), tokens };
+    } catch {
+      pre = null; // lecture avant impossible : le contrôle de soldes est sauté (la simulation d'échec reste)
+      tokenAccounts = [];
+    }
+  }
+  const sim = await rpc.rpc<{ value?: { err?: unknown; logs?: string[]; accounts?: unknown } }>('simulateTransaction', [
     signedBase64,
-    { encoding: 'base64', commitment: 'processed' },
+    { encoding: 'base64', commitment: 'processed', ...(pre && expect ? { accounts: { encoding: 'jsonParsed', addresses: [expect.owner, ...tokenAccounts] } } : {}) },
   ]);
   if (sim?.value?.err) throw solanaSimError(sim.value.err, sim.value.logs ?? []);
+  if (pre && expect) {
+    const post = balancesFromSimulation(sim?.value?.accounts, tokenAccounts.length);
+    // Réponse sans soldes (nœud qui ignore `accounts`) : on ne peut pas conclure, la simulation d'échec a passé.
+    if (post) {
+      const verdict = checkSolanaBalanceDeltas(pre, post, expect);
+      if (!verdict.ok) throw new WalletError('NOT_SUPPORTED', `Échange refusé : la transaction ferait sortir plus que le montant demandé (${verdict.reason})`);
+    } else {
+      console.warn('[solana-guard] simulation sans soldes : contrôle des mouvements sauté');
+    }
+  }
 
   const hash = await rpc.rpc<string>('sendTransaction', [signedBase64, { encoding: 'base64', maxRetries: 3 }]);
   // `WalletError` et non `Error` nu : le code est ce qui permet de traduire.

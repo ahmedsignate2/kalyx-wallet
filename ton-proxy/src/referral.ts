@@ -22,6 +22,10 @@ export const ACTIVE_USD = 20;
 export const FIRST_FREE_USD = 100;
 export const REFEREE_DAYS = 30;
 export const MAX_MONTHS = 12;
+/** Nouveaux filleuls acceptés par parrain et par jour : freine la fabrique de faux comptes. */
+export const MAX_NEW_REFEREES_PER_DAY = 5;
+/** Programme Jupiter v6 : un swap Solana de Kalyx l'appelle. */
+export const JUPITER_PROGRAM = 'JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4';
 export const LIFETIME: { friends: number; bps: number }[] = [
   { friends: 10, bps: 10 },
   { friends: 25, bps: 5 },

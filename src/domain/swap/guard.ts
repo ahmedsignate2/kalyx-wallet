@@ -16,7 +16,8 @@
  *    pont EVM et pont vers Solana).
  *  - Solana : c'est bien nous qui payons les frais (la transaction nous
  *    concerne) ; montant = celui demandé. La simulation obligatoire avant envoi
- *    reste en place dans `signSolanaTransaction`.
+ *    reste en place dans `submitSolanaSigned` (lib/solanaSubmit.ts), qui contrôle aussi
+ *    les mouvements de soldes (voir `checkSolanaBalanceDeltas`).
  *
  * Un devis qui échoue est ÉCARTÉ, jamais signé. Relay (désactivé, sans clé)
  * n'a pas de contrat listé : ses devis EVM seraient écartés tant qu'on ne les
@@ -27,35 +28,9 @@ import { describeSolanaTransaction } from '../wc/solanaTx';
 import type { SwapQuote } from './lifi';
 import { STONFI_ROUTERS, tonSwapPaysUser } from './stonfi';
 
-const DIAMOND = '0x1231deb6f5749ef6ce6943a275a1d3e7486f4eae';
+import { lifiContractFor } from './lifiContracts';
 
-/** Contrat LI.FI par Chain ID EVM (hors cas général `DIAMOND`). */
-const LIFI_DIAMONDS: Record<number, string> = {
-  999: '0x0a0758d937d1059c356d4714e57f5df0239bce1a',
-  1088: '0x24ca98fb6972f5ee05f0db00595c7f68d9fafd68',
-  130: '0x864b314d4c5a0399368609581d3e8933a63b9232',
-  1868: '0x864b314d4c5a0399368609581d3e8933a63b9232',
-  57073: '0x864b314d4c5a0399368609581d3e8933a63b9232',
-  14: '0x198fc70dfe05e755c81e54bd67bff3f729344b9b',
-  2020: '0x452cf1b8597e6319cd21abd847312bf17e26d8d1',
-  60808: '0x452cf1b8597e6319cd21abd847312bf17e26d8d1',
-  2741: '0x4f8c9056bb8a3616693a76922fa35d53c056e5b3',
-  2818: '0xf7ab42d00d2399f8a4fba2f15466be40709fe307',
-  324: '0x341e94069f53234fe6dabef707ad424830525715',
-  33139: '0x2dea447e7dc6cd2f10b31bf10dcb30f87e838417',
-  42793: '0x977474593c982cfa8b197cae302e6d01f789435b',
-  43111: '0x026f252016a7c47cdef1f05a3fc9e20c92a49c37',
-  59144: '0xde1e598b81620773454588b85d6b5d4eec32573e',
-  80094: '0xf909c4ae16622898b885b89d7f839e0244851c66',
-  8217: '0x1255d17c1bc2f764d087536410879f2d0d8772fd',
-  98866: '0x6f5c8bb0c5fe4eceac40ee1c238eab6bbb29761c',
-};
-/** Réseaux où LI.FI utilise le contrat général. */
-const GENERIC = new Set([1, 42161, 8453, 56, 10, 137, 43114, 100, 1135, 122, 1329, 13371, 146, 1625, 204, 25, 252, 288, 30, 34443, 42220, 480, 5000, 534352, 81457]);
-
-export function lifiContractFor(evmChainId: number): string | null {
-  return LIFI_DIAMONDS[evmChainId] ?? (GENERIC.has(evmChainId) ? DIAMOND : null);
-}
+export { lifiContractFor };
 
 const NATIVE_EVM = new Set(['0x0000000000000000000000000000000000000000', '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee']);
 const sameToken = (a: string, b: string) => {
@@ -98,6 +73,34 @@ function receiverHex(addr: string): string | null {
   return null;
 }
 
+/** Adresse « hors EVM » de LI.FI : le vrai destinataire (Solana…) est alors dans les données du pont. */
+const NON_EVM_RECEIVER = '11f111f111f111f111f111f111f111f111f111f1';
+
+/**
+ * DESTINATAIRE lu dans les données d'un devis LI.FI, selon deux structures connues :
+ *  - échange sur un réseau (`swapTokens…`) : (id, intégrateur, référent, DESTINATAIRE, montant, …) → 4e mot ;
+ *  - pont (`startBridgeTokensVia…`, `swapAndStart…`) : le 1er mot pointe une `BridgeData`
+ *    (id, pont, intégrateur, référent, jeton, DESTINATAIRE, montant…) → 6e mot de la structure.
+ * Renvoie null pour toute autre forme : l'appelant garde alors son contrôle de présence.
+ */
+export function decodeLifiReceiver(data: string): string | null {
+  const hex = data.replace(/^0x/, '').toLowerCase();
+  if (hex.length < 8 + 64 * 6 || !/^[0-9a-f]+$/.test(hex)) return null;
+  const body = hex.slice(8);
+  const words: string[] = [];
+  for (let i = 0; i + 64 <= body.length; i += 64) words.push(body.slice(i, i + 64));
+  const isOffset = (w?: string) => !!w && /^0{58}[0-9a-f]{6}$/.test(w) && parseInt(w, 16) % 32 === 0 && parseInt(w, 16) >= 32 && parseInt(w, 16) < 0x4000;
+  const isAddress = (w?: string) => !!w && /^0{24}[0-9a-f]{40}$/.test(w);
+  // Pont : structure BridgeData pointée par le 1er mot.
+  if (isOffset(words[0])) {
+    const t = parseInt(words[0], 16) / 32;
+    if (isOffset(words[t + 1]) && isOffset(words[t + 2]) && isAddress(words[t + 5])) return words[t + 5].slice(24);
+  }
+  // Échange sur un réseau : adresse au 4e mot, décalages aux 2e et 3e.
+  if (isOffset(words[1]) && isOffset(words[2]) && isAddress(words[3])) return words[3].slice(24);
+  return null;
+}
+
 export function checkSwapQuote(q: SwapQuote, e: SwapExpectation): { ok: true } | { ok: false; reason: SwapQuoteRefusal } {
   if (q.fromAmount !== e.fromAmount) return { ok: false, reason: 'WRONG_AMOUNT' };
 
@@ -112,6 +115,10 @@ export function checkSwapQuote(q: SwapQuote, e: SwapExpectation): { ok: true } |
     if (isHex(e.toToken) && isHex(q.toToken?.address) && !sameToken(q.toToken.address, e.toToken!)) return { ok: false, reason: 'WRONG_TOKEN' };
     const recv = receiverHex(e.toAddress);
     if (!recv || !q.tx.data.toLowerCase().includes(recv)) return { ok: false, reason: 'RECEIVER_MISSING' };
+    // Le destinataire LU dans la structure doit être le nôtre (la simple présence de l'adresse ailleurs dans les
+    // données ne prouve rien). Destination non EVM : le contrôle de présence ci-dessus reste le seul.
+    const decoded = decodeLifiReceiver(q.tx.data);
+    if (decoded && recv.length === 40 && decoded !== NON_EVM_RECEIVER && decoded !== recv) return { ok: false, reason: 'RECEIVER_MISSING' };
     return { ok: true };
   }
 

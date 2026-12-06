@@ -397,6 +397,7 @@ export { setKalyxFeeBps, kalyxFeeBps, STANDARD_FEE_BPS } from './domain/swap/fee
 export { getBestQuote } from './domain/swap/index';
 export { premiumFee, premiumKind, goldFeeBps, GOLD_MINT_SOLANA, GOLD_TARGET_BPS, PREMIUM_FEE_BPS } from './domain/swap/premium';
 export { checkSwapQuote, lifiContractFor, type SwapExpectation, type SwapQuoteRefusal } from './domain/swap/guard';
+export { checkSolanaBalanceDeltas, balancesFromSimulation, SOL_SLACK_LAMPORTS, type SolanaBalanceExpect, type SolanaBalances } from './domain/swap/solanaGuard';
 export { verifyTonSwap, getStonfiQuote, STONFI_ROUTERS, STONFI_TON_RESERVE, tonNeededForMessages } from './domain/swap/stonfi';
 
 // WalletConnect : décodage lisible des demandes de signature

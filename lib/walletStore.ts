@@ -2491,7 +2491,14 @@ export const useWallet = create<WalletState>((set, get) => ({
       // simulation OBLIGATOIRE → envoi → attente de confirmation : on ne dit
       // « swap exécuté » que si Solana a confirmé.
       const signedTxStr = await get().signSolanaTransaction(unlock, quote.tx.data, true, { appFlow: true }); // échange construit par l'app
-      return submitSolanaSigned(signedTxStr, (st) => onStatus?.(st === 'sending' ? 'swapping' : 'confirming'));
+      // Soldes contrôlés sur la simulation : jamais plus de sortie que le montant demandé (src/domain/swap/solanaGuard.ts).
+      const fromAddr = quote.fromToken.address;
+      const nativeIn = fromAddr === NATIVE_TOKEN || fromAddr === '11111111111111111111111111111111';
+      const owner = get().accounts.find((a) => a.index === get().activeAccountIndex)?.solAddress;
+      return submitSolanaSigned(signedTxStr, (st) => onStatus?.(st === 'sending' ? 'swapping' : 'confirming'), {
+        chainId: activeChain,
+        ...(owner ? { expect: { owner, fromMint: nativeIn ? null : fromAddr, fromAmount: quote.fromAmount } } : {}),
+      });
     } else {
       throw new Error(`Swap impossible: type de transaction (${(quote.tx as { type?: string }).type}) incompatible avec le réseau actif`);
     }

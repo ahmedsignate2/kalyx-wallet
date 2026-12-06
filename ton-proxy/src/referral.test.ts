@@ -54,3 +54,9 @@ test('économie et rapport de swap', () => {
   assert.equal(parseSwapReport({ address: '0x2baea9c6b912964949770c1ca509de7edfde8244', chain: 'ton', tx: 'x', usd: 25 }).ok, false);
   assert.equal(parseSwapReport({ address: '0x2baea9c6b912964949770c1ca509de7edfde8244', chain: 'evm', chainId: 1, tx: '0x' + 'a'.repeat(64), usd: -1 }).ok, false);
 });
+
+import { MAX_NEW_REFEREES_PER_DAY, JUPITER_PROGRAM } from './referral.ts';
+test('constantes du parrainage durci', () => {
+  assert.equal(MAX_NEW_REFEREES_PER_DAY, 5);
+  assert.match(JUPITER_PROGRAM, /^JUP6/);
+});
