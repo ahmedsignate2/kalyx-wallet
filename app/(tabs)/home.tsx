@@ -76,6 +76,7 @@ import {
 import { useSpamOf, useHistoryChains } from '../../lib/historySpam';
 import { useShallow } from 'zustand/react/shallow';
 import { useCaptureTarget } from '../../lib/devAudit/captureTarget';
+import { ReliefIcon } from '../../ui/ReliefIcon';
 
 const HIDE_KEY = 'kalyx.hideBalance';
 const SMALL_KEY = 'kalyx.showSmallBalances';
@@ -138,12 +139,13 @@ function HomeTokenRow({ h, first, hidden, sym, onPress }: { h: Holding; first: b
     <KPressable noScale onPress={onPress} accessibilityRole="button" accessibilityLabel={h.name} style={{ height: 60, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: first ? 0 : 1, borderTopColor: colors.border }}>
       <TokenIcon symbol={h.symbol} logo={logo} seed={h.contract ?? h.symbol} size={38} badge={ic.badge} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={1} style={{ fontSize: 15.5, lineHeight: 20, fontFamily: fontFamily.bold, color: colors.text }}>{holdingLabel(h.name, cfg.name, [h.symbol])}</Text>
-        <Text numberOfLines={1} tabular style={{ fontSize: 12.5, lineHeight: 17, color: colors.textSecondary }}>{hidden ? '••••' : `${formatTokenAmount(h.raw, h.decimals)} ${h.symbol}`}</Text>
+        <Text numberOfLines={1} style={{ fontSize: 17, lineHeight: 22, fontFamily: fontFamily.bold, color: colors.text }}>{holdingLabel(h.name, cfg.name, [h.symbol])}</Text>
+        <Text numberOfLines={1} tabular style={{ fontSize: 15, lineHeight: 20, color: colors.textSecondary }}>{hidden ? '••••' : `${formatTokenAmount(h.raw, h.decimals)} ${h.symbol}`}</Text>
       </View>
       <View style={{ alignItems: 'flex-end' }}>
-        <Text tabular numberOfLines={1} style={{ fontSize: 15.5, lineHeight: 20, fontFamily: fontFamily.bold, color: colors.text }}>{hidden ? '••••' : h.price > 0 ? `${formatFiat(h.fiat)} ${sym}` : '—'}</Text>
-        {!hidden ? <Text tabular style={{ fontSize: 12.5, lineHeight: 17, color: !showCh ? colors.textSecondary : ch! >= 0 ? colors.up : colors.down }}>{showCh ? `${ch! >= 0 ? '+' : '−'}${Math.abs(ch!).toFixed(1).replace('.', decimalSeparator())} %` : `0${decimalSeparator()}0 %`}</Text> : null}
+        <Text tabular numberOfLines={1} style={{ fontSize: 17, lineHeight: 22, fontFamily: fontFamily.bold, color: colors.text }}>{hidden ? '••••' : h.price > 0 ? `${formatFiat(h.fiat)} ${sym}` : '—'}</Text>
+        {/* Même écriture que le Marché : ▲/▼ et chiffre en gras, sur 15. */}
+        {!hidden ? <Text tabular style={{ fontSize: 15, lineHeight: 20, fontFamily: fontFamily.bold, color: !showCh || Math.abs(ch!) < 0.05 ? colors.textSecondary : ch! >= 0 ? colors.up : colors.down }}>{showCh && Math.abs(ch!) >= 0.05 ? `${ch! >= 0 ? '▲' : '▼'} ${Math.abs(ch!).toFixed(1).replace('.', decimalSeparator())} %` : `0${decimalSeparator()}0 %`}</Text> : null}
       </View>
     </KPressable>
   );
@@ -823,10 +825,13 @@ export default function Home() {
         <Animated.View entering={reduceMotion ? undefined : FadeInDown.springify().damping(16).stiffness(180).delay(140)}>
           {/* Une seule rangée d'actions, compacte : carré arrondi + libellé dessous. Le swap reste au bouton central. */}
           <View style={{ flexDirection: 'row', gap: space[2] }}>
-            {([['buy', t("buy"), () => router.push('/buy')], ['receive', t("actionReceive"), () => router.push('/receive')], ['send', t("actionSend"), () => router.push('/send')], ['yield', t("actionEarn"), () => router.navigate('/earn')]] as const).map(([ic, label, go], i) => (
-              <KPressable key={ic} onPress={go} haptic="light" pressScale={0.94} accessibilityRole="button" accessibilityLabel={label} style={{ flex: 1, height: 84, borderRadius: 14, backgroundColor: i === 0 ? colors.primary : colors.surface1, borderWidth: i !== 0 ? 1 : 0, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', gap: 7 }}>
-                <Icon name={ic} size={24} color={i === 0 ? colors.onPrimary : colors.text} weight="bold" />
-                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontSize: 12.5, lineHeight: 16, fontFamily: fontFamily.bold, color: i === 0 ? colors.onPrimary : colors.text }}>{label}</Text>
+            {([['buy', t("buy"), () => router.push('/buy')], ['receive', t("actionReceive"), () => router.push('/receive')], ['send', t("actionSend"), () => router.push('/send')], ['yield', t("actionEarn"), () => router.navigate('/earn')]] as const).map(([ic, label, go]) => (
+              /* 2026-12 : quatre tuiles de la même matière (lumière en haut), icône en relief argenté. */
+              <KPressable key={ic} onPress={go} haptic="light" pressScale={0.94} accessibilityRole="button" accessibilityLabel={label} style={{ flex: 1, height: 92, borderRadius: 18, borderWidth: 1, borderColor: colors.border, borderTopColor: colors.rim, overflow: 'hidden' }}>
+                <LinearGradient colors={[colors.surface2, colors.surface1]} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+                  <ReliefIcon name={ic} size={34} />
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontSize: 13, lineHeight: 17, fontFamily: fontFamily.semibold, color: colors.text }}>{label}</Text>
+                </LinearGradient>
               </KPressable>
             ))}
           </View>

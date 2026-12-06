@@ -64,6 +64,8 @@ const BAR_GAP = 10;
 const ORB_RING = 0;
 /** Disque de l'onglet actif. */
 const DOT = 54;
+/** Hauteur de la pastille active (icône + libellé). */
+const PILL_H = 60;
 
 const TABS: { key: MainTab; icon: IconName; label: (t: (k: Key) => string) => string }[] = [
   { key: 'home', icon: 'tabHome', label: (t) => t('navHome') },
@@ -86,22 +88,21 @@ const FAN_R = 132;
 const FAN_ANGLES = [-158, -116, -64, -22].map((d) => (d * Math.PI) / 180);
 
 function NavItem({ icon, label, on }: { icon: IconName; label: string; on: boolean }) {
-  const { colors, mode, tints } = useTheme();
-  // En Nuit l'icône active prend la lueur pêche ; en Crème, l'encre sur le disque pastel.
-  void mode; void tints;
-  const onInk = colors.text;
+  const { colors } = useTheme();
   const reduce = useReduceMotion();
   const p = useSharedValue(on ? 1 : 0);
   useEffect(() => {
     p.value = reduce ? (on ? 1 : 0) : withSpring(on ? 1 : 0, springs.snappy);
   }, [on, reduce, p]);
-  const iconStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.08 * p.value }] }));
-  void label;
-  // Icônes seules (2026-12) : l'onglet actif se lit par son rond, comme les néobanques.
+  const iconStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.06 * p.value }] }));
+  // 2026-12 : icône ET libellé (on sait ce que fait chaque onglet) ; l'actif s'allume et passe en gras.
   return (
-    <Reanimated.View style={[{ width: DOT, height: DOT, alignItems: 'center', justifyContent: 'center' }, iconStyle]}>
-      <Icon name={icon} size={26} color={on ? onInk : colors.textSecondary} />
-    </Reanimated.View>
+    <View style={{ alignItems: 'center', justifyContent: 'center', gap: 3 }}>
+      <Reanimated.View style={iconStyle}>
+        <Icon name={icon} size={23} color={on ? colors.text : colors.textSecondary} />
+      </Reanimated.View>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1.1} style={{ fontSize: 10.5, lineHeight: 13, fontFamily: on ? fontFamily.bold : fontFamily.medium, color: on ? colors.text : colors.textSecondary }}>{label}</Text>
+    </View>
   );
 }
 
@@ -157,7 +158,8 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
   const slot = w / 5;
   const dark = mode === 'dark';
   const padB = Math.max(insets.bottom, 8);
-  const pillW = DOT;
+  // Pastille de l'onglet actif : un carré arrondi qui couvre icône et libellé.
+  const pillW = Math.max(DOT, slot - 8);
   const glass = useGlass();
   const { width: screenW } = useWindowDimensions();
   const sideM = Math.max(24, (screenW - BAR_MAX_W) / 2);
@@ -269,7 +271,7 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
           >
             <GlassSkin r={NAV_H / 2} />
             {slot ? (
-              <Reanimated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: (NAV_H - DOT) / 2, height: DOT, width: DOT, borderRadius: radii.full, backgroundColor: dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)', borderWidth: 1, borderColor: glass.rim }, pillStyle]} />
+              <Reanimated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: (NAV_H - PILL_H) / 2, height: PILL_H, width: pillW, borderRadius: 20, backgroundColor: dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)', borderWidth: 1, borderColor: glass.rim }, pillStyle]} />
             ) : null}
             {TABS.slice(0, 2).map((it) => (
               <TabButton key={it.key} it={it} active={active} t={t} onPress={() => navigation.navigate(it.key)} />

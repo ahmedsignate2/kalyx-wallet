@@ -7,8 +7,8 @@ import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { Text, Divider, TokenIcon, Pressable, Card } from './kit';
+import { fontFamily } from './tokens';
 import { space } from './tokens';
-import { Icon } from './icon';
 import { useTheme } from './theme';
 import { useSettings, useT, fiatSymbol } from '../lib/settingsStore';
 import { getMarkets, sortMarkets, formatFiat, type MarketCoin } from '../src';
@@ -55,22 +55,19 @@ export function MarketPanel() {
           <React.Fragment key={m.id}>
             <Pressable noScale onPress={() => router.push(`/token/${m.id}`)}>
               <View style={{ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[4] }}>
-                <TokenIcon symbol={m.symbol} logo={m.image} seed={m.id} size={32} />
+                <TokenIcon symbol={m.symbol} logo={m.image} seed={m.id} size={36} />
+                {/* Même écriture que l'onglet Marché : nom en gras, symbole sur 15, ▲/▼ et chiffre en gras. */}
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text variant="body" numberOfLines={1}>{m.name}</Text>
-                  <Text variant="caption" tone="secondary">{m.symbol.toUpperCase()}</Text>
+                  <Text numberOfLines={1} style={{ fontSize: 17, lineHeight: 22, fontFamily: fontFamily.bold, color: colors.text }}>{m.name}</Text>
+                  <Text numberOfLines={1} style={{ fontSize: 15, lineHeight: 20, color: colors.textSecondary }}>{m.symbol.toUpperCase()}</Text>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
-                  <Text variant="body" tabular>
+                  <Text tabular numberOfLines={1} style={{ fontSize: 17, lineHeight: 22, fontFamily: fontFamily.bold, color: colors.text }}>
                     {formatFiat(m.price, m.price >= 100 ? 0 : 2)} {fiatSymbol(fiat)}
                   </Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <Icon name={m.change24h >= 0 ? 'trendUp' : 'trendDown'} size={14} color={m.change24h >= 0 ? colors.up : colors.down} />
-                    <Text variant="caption" tone={m.change24h >= 0 ? 'up' : 'down'} tabular>
-                      {m.change24h >= 0 ? '+' : '−'}
-                      {Math.abs(m.change24h).toFixed(1).replace('.', ',')} %
-                    </Text>
-                  </View>
+                  <Text tabular style={{ fontSize: 15, lineHeight: 20, fontFamily: fontFamily.bold, color: m.change24h >= 0 ? colors.up : colors.down }}>
+                    {m.change24h >= 0 ? '▲' : '▼'} {Math.abs(m.change24h).toFixed(1).replace('.', ',')} %
+                  </Text>
                 </View>
               </View>
             </Pressable>
