@@ -24,6 +24,9 @@ import { toast } from '../lib/toast';
 import { haptic } from '../lib/haptics';
 import { catalogEntry } from '../src/domain/web/dappCatalog';
 
+/** Points de coupure possibles après chaque « . » (espace de largeur nulle). */
+const breakHost = (h: string) => h.replace(/\./g, '.\u200B');
+
 export default function ConnectedSites() {
   const t = useT();
   const { colors } = useTheme();
@@ -107,7 +110,8 @@ export default function ConnectedSites() {
                   divider={i > 0}
                   wrap
                   left={<DappLogo host={s.host} size={34} />}
-                  title={entry ? `${entry.name} · ${s.host}` : s.host}
+                  // Un domaine long passe à la ligne après un point (« pay.walletconnect. / com »), jamais au milieu d'un mot.
+                  title={entry ? `${entry.name} · ${breakHost(s.host)}` : breakHost(s.host)}
                   subtitle={subtitle(s)}
                   right={
                     <KPressable onPress={() => forget(s)} haptic="light" accessibilityRole="button" accessibilityLabel={`${t('forget')} ${s.host}`} style={{ paddingHorizontal: 12, height: 34, borderRadius: radii.full, justifyContent: 'center', borderWidth: 1, borderColor: colors.danger }}>

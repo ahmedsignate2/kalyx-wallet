@@ -641,7 +641,7 @@ function SwapInner() {
       usePortfolioStore.getState().invalidate();
       haptic.success();
       sound.success();
-      const summary = `${amount} ${fromTok.symbol} → ≈ ${formatTokenAmount(quote.toAmount, quote.toToken.decimals)} ${toTok.symbol}`;
+      const summary = `${amount.replace('.', ',')} ${fromTok.symbol} → ≈ ${formatTokenAmount(quote.toAmount, quote.toToken.decimals)} ${toTok.symbol}`;
       stopCountdown();
       reset();
       setConfirming(false);

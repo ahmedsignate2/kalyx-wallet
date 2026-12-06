@@ -617,6 +617,9 @@ export default function Home() {
   const rollDir: 'up' | 'down' | 'none' =
     pf.total === prevTotal.current ? 'none' : pf.total > prevTotal.current ? 'up' : 'down';
   const pnlUp = (pf.pnl24h ?? 0) >= 0;
+  // Variation nulle à l'affichage (moins d'un centime, moins de 0,05 %) : ni signe, ni rouge, ni flèche qui descend.
+  const pnlFlat = Math.abs(pf.pnl24h ?? 0) < 0.01 || (pf.pnl24hPct != null && Math.abs(pf.pnl24hPct) < 0.05 && Math.abs(pf.pnl24h ?? 0) < 1);
+  const pnlSign = pnlFlat ? '' : pnlUp ? '+' : '−';
   const chartWidth = screenW - M * 2;
 
   const openHolding = (h: Holding) => {
@@ -697,8 +700,8 @@ export default function Home() {
           >
             <Text variant="bodyStrong" tabular numberOfLines={1}>{pf.error && pf.holdings.length === 0 ? '—' : `${formatFiat(pf.total)} ${sym}`}</Text>
             {pf.pnl24hPct != null ? (
-              <Text variant="caption" tone={pnlUp ? 'up' : 'down'} tabular>
-                {pnlUp ? '+' : '−'}{Math.abs(pf.pnl24hPct).toFixed(1).replace('.', decimalSeparator())} %
+              <Text variant="caption" tone={pnlFlat ? 'secondary' : pnlUp ? 'up' : 'down'} tabular>
+                {pnlSign}{Math.abs(pf.pnl24hPct).toFixed(1).replace('.', decimalSeparator())} %
               </Text>
             ) : null}
           </View>
@@ -778,10 +781,10 @@ export default function Home() {
             ) : hidden || initialLoading ? null : pf.pnl24h != null ? (
               /* Un appui ouvre l'analyse du portefeuille (Kalyx AI, calculée par l'app). */
               <KPressable onPress={() => router.push('/insights')} haptic="light" accessibilityRole="button" accessibilityLabel={t('insOpen')} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 26, paddingHorizontal: 10, borderRadius: radii.full, backgroundColor: colors.surface2 }}>
-                <Icon name={pnlUp ? 'trendUp' : 'trendDown'} size={13} color={pnlUp ? colors.up : colors.down} />
+                <Icon name={pnlUp || pnlFlat ? 'trendUp' : 'trendDown'} size={13} color={pnlFlat ? colors.textSecondary : pnlUp ? colors.up : colors.down} />
                 {/* Sur le ciel, le texte reste crème (lisible sur tout ciel) : le sens est dans le signe et la flèche colorée. */}
                 <Text tabular style={{ fontSize: 12, lineHeight: 16, fontFamily: fontFamily.bold, color: colors.text }}>
-                {pnlUp ? '+' : '−'}{formatFiat(Math.abs(pf.pnl24h))} {sym} · {t("today")}{pf.pnl24hPct != null ? ` (${pnlUp ? '+' : '−'}${Math.abs(pf.pnl24hPct).toFixed(1).replace('.', decimalSeparator())} %)` : ''}
+                {pnlSign}{formatFiat(Math.abs(pf.pnl24h))} {sym} · {t("today")}{pf.pnl24hPct != null ? ` (${pnlSign}${Math.abs(pf.pnl24hPct).toFixed(1).replace('.', decimalSeparator())} %)` : ''}
                 </Text>
               <Icon name="chevron" size={11} color={colors.textSecondary} />
               </KPressable>

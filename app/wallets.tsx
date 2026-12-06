@@ -104,7 +104,8 @@ export default function Wallets() {
                   onPress={() => { setEditing(w.id); setEditLabel(walletDisplayName(w, walletPosition(wallets, w.id), t)); }}
                   hitSlop={10}
                   accessibilityLabel={t('name')}
-                  style={{ marginRight: spacing(1) }}
+                  // Écart > 2 × hitSlop : les zones tactiles de « renommer » et « supprimer » ne se chevauchent plus.
+                  style={{ marginRight: spacing(3) }}
                 >
                   <IconDisc name="sign" size={34} />
                 </KPressable>

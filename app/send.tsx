@@ -1053,22 +1053,22 @@ function SendInner() {
           <FadeInUp style={{ flex: 1, gap: space[5] }}>
             {/* Le token, qu'on change d'un appui, et les raccourcis de montant. */}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 16, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
-              <KPressable noScale onPress={() => !presetToken && !isPrefilledPayment && setPickToken(true)} disabled={presetToken || isPrefilledPayment} accessibilityRole="button" accessibilityLabel={t('sendChooseToken')} style={{ flex: 1, minWidth: 96, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <TokenIcon symbol={symbol} logo={picked ? holdingIcon(picked, chain, chainIconUrl(chain.id)).logo : chainIconUrl(chain.id)} seed={picked?.contract ?? chain.id} size={44} badge={picked ? holdingIcon(picked, chain, chainIconUrl(chain.id)).badge : null} />
+              <KPressable noScale onPress={() => !presetToken && !isPrefilledPayment && setPickToken(true)} disabled={presetToken || isPrefilledPayment} accessibilityRole="button" accessibilityLabel={t('sendChooseToken')} style={{ flex: 1, minWidth: 110, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <TokenIcon symbol={symbol} logo={picked ? holdingIcon(picked, chain, chainIconUrl(chain.id)).logo : chainIconUrl(chain.id)} seed={picked?.contract ?? chain.id} size={38} badge={picked ? holdingIcon(picked, chain, chainIconUrl(chain.id)).badge : null} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={{ flexShrink: 1, fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{symbol}</Text>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1.15} style={{ flexShrink: 1, fontSize: 17, fontFamily: fontFamily.bold, color: colors.text }}>{symbol}</Text>
                     {!presetToken && !isPrefilledPayment ? <Icon name="chevron" size={14} color={colors.textSecondary} /> : null}
                   </View>
                   {balance == null ? <Skeleton width={70} height={12} /> : <Text numberOfLines={1} maxFontSizeMultiplier={1.15} tabular style={{ fontSize: 14, color: colors.textSecondary }}><Icon name="wallet" size={13} color={colors.textSecondary} /> {price > 0 ? ((Number(balance) / 10 ** decimals) * price > 0 && (Number(balance) / 10 ** decimals) * price < 0.01 ? `<${formatFiat(0.01)} ${sym}` : `${formatFiat((Number(balance) / 10 ** decimals) * price)} ${sym}`) : `${formatTokenAmount(balance, decimals)} ${symbol}`}</Text>}
                 </View>
               </KPressable>
               {price > 0 ? ['10', '25'].map((v) => (
-                <KPressable key={v} onPress={() => { setInFiat(true); setAmount(v); setAmountError(null); }} haptic="light" accessibilityRole="button" accessibilityLabel={`${v} ${sym}`} style={{ height: 36, paddingHorizontal: 11, borderRadius: 18, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                <KPressable key={v} onPress={() => { setInFiat(true); setAmount(v); setAmountError(null); }} haptic="light" accessibilityRole="button" accessibilityLabel={`${v} ${sym}`} style={{ height: 36, paddingHorizontal: 9, borderRadius: 18, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
                   <Text numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ fontSize: 13.5, fontFamily: fontFamily.bold, color: colors.text }}>{v} {sym}</Text>
                 </KPressable>
               )) : null}
-              <KPressable onPress={setMax} haptic="light" accessibilityRole="button" accessibilityLabel={t("chipMax")} style={{ height: 36, paddingHorizontal: 11, borderRadius: 18, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+              <KPressable onPress={setMax} haptic="light" accessibilityRole="button" accessibilityLabel={t("chipMax")} style={{ height: 36, paddingHorizontal: 9, borderRadius: 18, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
                 <Text numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ fontSize: 13.5, fontFamily: fontFamily.bold, color: colors.text }}>{t("chipMax")}</Text>
               </KPressable>
             </View>

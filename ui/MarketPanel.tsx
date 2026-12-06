@@ -68,7 +68,7 @@ export function MarketPanel() {
                     <Icon name={m.change24h >= 0 ? 'trendUp' : 'trendDown'} size={14} color={m.change24h >= 0 ? colors.up : colors.down} />
                     <Text variant="caption" tone={m.change24h >= 0 ? 'up' : 'down'} tabular>
                       {m.change24h >= 0 ? '+' : '−'}
-                      {Math.abs(m.change24h).toFixed(1)} %
+                      {Math.abs(m.change24h).toFixed(1).replace('.', ',')} %
                     </Text>
                   </View>
                 </View>

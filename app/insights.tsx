@@ -50,8 +50,11 @@ export default function Insights() {
   /** Logo d'un actif (le premier trouvé parmi les soldes). */
   const logoOf = (symbol: string) => pf.holdings.find((h) => h.symbol.toUpperCase() === symbol.toUpperCase() && h.logo)?.logo;
   const money = (v: number) => `${formatFiat(v)} ${sym}`;
-  const signed = (v: number) => `${v >= 0 ? '+' : '−'}${formatFiat(Math.abs(v))} ${sym}`;
-  const pctTxt = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2).replace('.', ',')} %`;
+  // Moins d'un centime / 0,005 % : pas de signe (« −<0,01 € » ne veut rien dire), couleur neutre.
+  const flat = (v: number) => Math.abs(v) < 0.01;
+  const signed = (v: number) => `${flat(v) ? '' : v >= 0 ? '+' : '−'}${formatFiat(Math.abs(v))} ${sym}`;
+  const pctTxt = (v: number) => `${Math.abs(v) < 0.005 ? '' : v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2).replace('.', ',')} %`;
+  const tone = (v: number) => (flat(v) ? colors.textSecondary : v >= 0 ? colors.up : colors.down);
   const share = (v: number) => `${v.toFixed(v < 10 ? 1 : 0).replace('.', ',')} %`;
 
   // Performance de la période choisie : null = données insuffisantes ; undefined = en cours de calcul.
@@ -110,8 +113,8 @@ export default function Insights() {
         ) : (
           <>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
-              <Text tabular style={{ fontSize: 26, fontFamily: fontFamily.bold, color: perf.abs >= 0 ? colors.up : colors.down }}>{signed(perf.abs)}</Text>
-              <Text tabular style={{ fontSize: 16, fontFamily: fontFamily.semibold, color: perf.abs >= 0 ? colors.up : colors.down }}>{pctTxt(perf.pct)}</Text>
+              <Text tabular style={{ fontSize: 26, fontFamily: fontFamily.bold, color: tone(perf.abs) }}>{signed(perf.abs)}</Text>
+              <Text tabular style={{ fontSize: 16, fontFamily: fontFamily.semibold, color: tone(perf.abs) }}>{pctTxt(perf.pct)}</Text>
             </View>
             {period !== '24h' ? <Text variant="caption" tone="tertiary">{t('insAtCurrent')}</Text> : null}
             <Text variant="caption" tone="secondary" style={{ marginTop: 4 }}>{t('insContrib')}</Text>
@@ -121,7 +124,7 @@ export default function Insights() {
                 <TokenIcon symbol={m.symbol} logo={logoOf(m.symbol)} size={26} />
                 <Text variant="body" style={{ flex: 1 }}>{m.symbol}</Text>
                 <Text tabular variant="caption" tone="secondary">{pctTxt(m.pct)}</Text>
-                <Text tabular style={{ minWidth: 92, textAlign: 'right', fontSize: 15, fontFamily: fontFamily.semibold, color: m.abs >= 0 ? colors.up : colors.down }}>{signed(m.abs)}</Text>
+                <Text tabular style={{ minWidth: 92, textAlign: 'right', fontSize: 15, fontFamily: fontFamily.semibold, color: tone(m.abs) }}>{signed(m.abs)}</Text>
               </View>
             ))}
           </>

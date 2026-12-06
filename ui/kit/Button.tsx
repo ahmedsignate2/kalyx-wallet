@@ -238,9 +238,10 @@ export function Button({
         indicateur, comme avant, faisait rétrécir le bouton au moment précis où
         l'utilisateur attend — le contraire de ce qu'on veut lui montrer (§6.2).
       */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], opacity: busy ? 0 : 1 }}>
+      {/* Libellé long (langue, petit écran) : il rétrécit un peu puis se coupe DANS le bouton, jamais au-delà. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], opacity: busy ? 0 : 1, maxWidth: '100%' }}>
         {icon ? <Icon name={icon} size={size === 'sm' || dense ? 16 : 20} color={fg} /> : null}
-        <Text variant={size === 'sm' || dense ? 'caption' : 'bodyStrong'} style={{ color: fg }} numberOfLines={1}>{label}</Text>
+        <Text variant={size === 'sm' || dense ? 'caption' : 'bodyStrong'} style={{ color: fg, flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text>
       </View>
       {busy ? (
         <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>

@@ -59,6 +59,8 @@ export interface CoinDetail {
   atl: number;
   circulatingSupply: number;
   description: string;
+  /** Langue réelle de la description (CoinGecko n'a souvent que l'anglais). */
+  descriptionLang: string;
   /** Contrats par plateforme CoinGecko (ex. { 'sei-v2': '0x…' }) — vide pour les natifs sans contrat. */
   platforms: Record<string, string>;
 }
@@ -203,6 +205,7 @@ export function parseCoinDetail(json: unknown, vs: string, lang = 'en'): CoinDet
     atl: c.market_data?.atl?.[vs] ?? 0,
     circulatingSupply: c.market_data?.circulating_supply ?? 0,
     description: cleanDescription(c.description?.[lang] || c.description?.en || ''),
+    descriptionLang: c.description?.[lang] ? lang : 'en',
     platforms,
   };
 }

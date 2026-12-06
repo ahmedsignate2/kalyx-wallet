@@ -496,6 +496,7 @@ export default function TokenDetail() {
               {detail?.description ? (
                 <View>
                   <H2>{fill(t('aboutTokenTitle'), { name: detail.name })}</H2>
+                  {(detail.descriptionLang ?? 'en') !== language ? <Text style={[sub, { fontSize: 12.5, marginBottom: 6, color: colors.textTertiary }]}>{t('tokDescEnglish')}</Text> : null}
                   <Text numberOfLines={aboutExpanded ? undefined : 5} style={[sub, { lineHeight: 22, color: colors.text, opacity: 0.85 }]}>{detail.description}</Text>
                   {detail.description.length > 320 ? (
                     <KPressable onPress={() => setAboutExpanded((v) => !v)} hitSlop={8} accessibilityLabel={aboutExpanded ? t('readLess') : t('readMore')}>

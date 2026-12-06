@@ -22,7 +22,7 @@ export function ScreenHeader({ title, right, onBack, fallback = '/home' }: { tit
         <Icon name="back" size={24} color={colors.text} />
       </KPressable>
       {title ? (
-        <RNText numberOfLines={1} style={{ position: 'absolute', left: 60, right: 60, textAlign: 'center', fontSize: 19, lineHeight: 26, fontFamily: fonts.bold, color: colors.text }}>{title}</RNText>
+        <RNText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ position: 'absolute', left: 60, right: 60, textAlign: 'center', fontSize: 19, lineHeight: 26, fontFamily: fonts.bold, color: colors.text }}>{title}</RNText>
       ) : null}
       {right ?? <View style={{ width: 48 }} />}
     </View>

@@ -180,7 +180,7 @@ export function TokenPicker({ visible, onClose, onSelect, initialChainId, addres
           ) : null}
           {mk ? (
             <Text style={{ color: mk.change24h >= 0 ? colors.up : colors.down, fontFamily: fonts.medium, fontSize: fontSize.xs }}>
-              {mk.change24h >= 0 ? '+' : ''}{mk.change24h.toFixed(1)} % · 24 h
+              {mk.change24h >= 0 ? '+' : ''}{mk.change24h.toFixed(1).replace('.', ',')} % · 24 h
             </Text>
           ) : null}
         </View>

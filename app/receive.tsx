@@ -113,7 +113,7 @@ function ReceiveInner() {
       <View style={{ paddingTop: insets.top + 8, paddingHorizontal: SCREEN_MARGIN }}>
         <View style={{ height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <HeadRound icon="back" label={t("back")} onPress={() => goBack()} />
-          <Text numberOfLines={1} style={{ position: 'absolute', left: 60, right: 60, textAlign: 'center', fontSize: 21, lineHeight: 28, fontFamily: fontFamily.bold, color: colors.text }}>{t("receive")}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ position: 'absolute', left: 60, right: 60, textAlign: 'center', fontSize: 21, lineHeight: 28, fontFamily: fontFamily.bold, color: colors.text }}>{t("receive")}</Text>
           <View style={{ width: 48 }} />
         </View>
       </View>

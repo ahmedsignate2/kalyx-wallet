@@ -147,7 +147,7 @@ function Support() {
       ) : undefined}>
         <View style={{ height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <HeadRound icon="back" label={t('back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/menu'))} />
-          <Text numberOfLines={1} style={{ position: 'absolute', left: 60, right: 60, textAlign: 'center', fontSize: 21, lineHeight: 28, fontFamily: fonts.bold, color: colors.text }}>{t('supportKalyxHero')}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ position: 'absolute', left: 60, right: 60, textAlign: 'center', fontSize: 21, lineHeight: 28, fontFamily: fonts.bold, color: colors.text }}>{t('supportKalyxHero')}</Text>
           <View style={{ width: 48 }} />
         </View>
 
@@ -192,7 +192,7 @@ function Support() {
             <KPressable onPress={() => copy(c.address, `${t('addressLabel')} ${c.symbol}`)} haptic="light" accessibilityLabel={t('copyAddress')} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, borderRadius: 18, backgroundColor: colors.surface2, paddingHorizontal: 16 }}>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontSize: 12.5, color: colors.textSecondary }}>{c.domain ? `${c.name} · ${c.domain}` : c.name}</Text>
-                <Text selectable numberOfLines={1} ellipsizeMode="middle" style={{ fontSize: 14.5, fontFamily: fonts.semibold, color: colors.text }}>{c.address}</Text>
+                <Text selectable style={{ fontSize: 14.5, lineHeight: 20, fontFamily: fonts.semibold, color: colors.text }}>{c.address}</Text>
               </View>
               <Icon name="copy" size={18} color={colors.text} />
             </KPressable>

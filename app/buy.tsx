@@ -626,7 +626,7 @@ function BuyScreenInner() {
       <View style={{ paddingTop: insets.top + 8, paddingHorizontal: SCREEN_MARGIN }}>
         <View style={{ height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           {showBack ? <HeadRound icon="back" label={t('back')} onPress={back} /> : <View style={{ width: 48 }} />}
-          <Text numberOfLines={1} style={{ position: 'absolute', left: 60, right: 60, textAlign: 'center', fontSize: 21, lineHeight: 28, fontFamily: fontFamily.bold, color: colors.text }}>{title}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ position: 'absolute', left: 60, right: 60, textAlign: 'center', fontSize: 21, lineHeight: 28, fontFamily: fontFamily.bold, color: colors.text }}>{title}</Text>
           {step === 'amount' && history.length > 0 ? <HeadRound icon="history" label={t('buyHistory')} onPress={() => setHistoryOpen(true)} /> : <View style={{ width: 48 }} />}
         </View>
       </View>

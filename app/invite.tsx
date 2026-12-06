@@ -115,7 +115,7 @@ export default function Invite() {
       }>
         <View style={{ height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <HeadRound icon="back" label={t('back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))} />
-          <Text numberOfLines={1} style={{ position: 'absolute', left: 60, right: 60, textAlign: 'center', fontSize: 21, lineHeight: 28, fontFamily: fonts.bold, color: colors.text }}>{t('refTitle')}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ position: 'absolute', left: 60, right: 60, textAlign: 'center', fontSize: 21, lineHeight: 28, fontFamily: fonts.bold, color: colors.text }}>{t('refTitle')}</Text>
           <HeadRound icon="info" label={t('refHowTitle')} onPress={() => setInfo(true)} />
         </View>
 
@@ -133,7 +133,7 @@ export default function Invite() {
         {/* Économisé : gros chiffre, estompé tant qu'il vaut zéro. */}
         <View style={{ alignItems: 'center', gap: 4, paddingVertical: 10 }}>
           <Text style={{ fontSize: 60, lineHeight: 70, fontFamily: fonts.bold, letterSpacing: -2, color: colors.text, opacity: savedUsd > 0 ? 1 : 0.22, fontVariant: ['tabular-nums'] }}>
-            {`$${savedUsd.toFixed(2)}`}
+            {`${savedUsd.toFixed(2).replace('.', ',')} $`}
           </Text>
           <Text style={{ fontSize: 16, color: colors.textSecondary }}>{t('refSaved')}</Text>
         </View>

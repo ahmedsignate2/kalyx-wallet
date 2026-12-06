@@ -386,16 +386,17 @@ function OpportunityCard({ p, apy, available, price, fiat, onPress }: { p: EarnP
           <ApyBadge apy={apy} size="lg" />
         </View>
         <View style={{ height: 1, backgroundColor: colors.border, marginVertical: spacing(1.5) }} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={typography.muted} numberOfLines={1}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2] }}>
+          {/* Le texte se réduit (…) ; le bouton garde toujours sa largeur, il n'est plus poussé hors de la carte. */}
+          <Text style={[typography.muted, { flex: 1, flexShrink: 1 }]} numberOfLines={1}>
             {t('earnAvailable')} :{' '}
             <Text style={{ color: has ? colors.text : colors.textTertiary, fontFamily: fonts.semibold }}>
               {availStr} {p.underlying.symbol}
             </Text>
             {has && price > 0 ? <Text style={{ color: colors.textTertiary }}> (≈ {money(availNum * price)} {fiatSymbol(fiat)})</Text> : null}
           </Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Text style={{ color: colors.primary, fontFamily: fonts.semibold, fontSize: fontSize.md }}>{p.kind === 'staking' ? t('earnStake') : t('earnDeposit')}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+            <Text style={{ color: colors.primary, fontFamily: fonts.semibold, fontSize: fontSize.md }} numberOfLines={1}>{p.kind === 'staking' ? t('earnStake') : t('earnDeposit')}</Text>
             <Icon name="chevron" size={16} color={colors.primary} />
           </View>
         </View>

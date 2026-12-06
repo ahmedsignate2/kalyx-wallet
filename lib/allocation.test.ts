@@ -23,4 +23,13 @@ describe('allocationSlices', () => {
     expect(s.map((x) => x.label)).toEqual(['ETH', 'Autres']);
     expect(allocationSlices([{ symbol: 'X', name: 'X', chainId: 'ethereum', fiat: 0 }], 'asset', 'Autres')).toEqual([]);
   });
+  it('symbole tel quel et jamais deux parts de la même couleur', () => {
+    const s = allocationSlices([
+      { symbol: 'XAUt0', name: 'Or', chainId: 'solana', fiat: 80, coingeckoId: 'tether-gold' },
+      { symbol: 'ETH', name: 'Ethereum', chainId: 'ethereum', fiat: 20, coingeckoId: 'ethereum' },
+      { symbol: 'WETH', name: 'Wrapped', chainId: 'base', fiat: 10, coingeckoId: 'weth' },
+    ], 'asset', 'Autres');
+    expect(s[0].label).toBe('XAUt0');
+    expect(new Set(s.map((x) => x.color.toLowerCase())).size).toBe(s.length);
+  });
 });

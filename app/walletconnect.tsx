@@ -117,7 +117,7 @@ export default function WalletConnectScreen() {
       {/* En-tête commun (Envoyer, Recevoir, Swap, Acheter) : retour, titre centré, scanner à droite. */}
       <View style={{ height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <HeadRound icon="back" label={t('back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))} />
-        <Text numberOfLines={1} style={{ position: 'absolute', left: 60, right: 60, textAlign: 'center', fontSize: 21, lineHeight: 28, fontFamily: fontFamily.bold, color: colors.text }}>WalletConnect</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ position: 'absolute', left: 60, right: 60, textAlign: 'center', fontSize: 21, lineHeight: 28, fontFamily: fontFamily.bold, color: colors.text }}>WalletConnect</Text>
         <HeadRound icon="scan" label={t('scanQr')} onPress={() => router.push('/scan')} />
       </View>
 
