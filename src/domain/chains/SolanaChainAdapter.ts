@@ -189,7 +189,7 @@ export class SolanaChainAdapter implements ChainAdapter {
     for (let i = 0; i < picked.length; i += 3) {
       const batch = await Promise.all(
         picked.slice(i, i + 3).map((x) =>
-          withRetry(() => this.rpc<SolTxResponse>('getTransaction', [x.signature, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0 }]), 2, 600).catch(() => null),
+          withRetry(() => this.rpc<SolTxResponse>('getTransaction', [x.signature, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 1 }]), 3, 900).catch(() => null),
         ),
       );
       batch.forEach((tx, k) => {
@@ -260,7 +260,7 @@ export class SolanaChainAdapter implements ChainAdapter {
       sigs.map((s) =>
         this.rpc<SolTxResponse>('getTransaction', [
           s.signature,
-          { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0 },
+          { encoding: 'jsonParsed', maxSupportedTransactionVersion: 1 },
         ]).catch(() => null),
       ),
     );
