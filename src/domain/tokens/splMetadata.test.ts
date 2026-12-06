@@ -2,7 +2,7 @@ import { buildSearchUrl, parseSearchResponse, fetchSplMetadata } from './splMeta
 
 const WIF = 'EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm'; // dans KNOWN_MINTS (curé)
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'; // curé (KNOWN_MINTS)
-const RANDOM = 'So11111111111111111111111111111111111111112'; // NON curé
+const RANDOM = '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU'; // NON curé
 const PENGU = '2zMMhcVQEXDtdE6vsFS7S7D5oUodfJHE8vd1gnBouauv'; // NON curé
 
 describe('buildSearchUrl', () => {

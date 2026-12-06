@@ -7,6 +7,7 @@
  */
 export const TOKEN_CG: Record<string, string> = {
   // Solana
+  So11111111111111111111111111111111111111112: 'wrapped-solana',
   EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v: 'usd-coin',
   Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB: 'tether',
   AymATz4TCL9sWNEEV9Kvyz45CHVhDZ6kUgjTJPzLpU9P: 'tether-gold',

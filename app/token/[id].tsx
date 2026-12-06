@@ -31,7 +31,6 @@ import {
   billionSuffix,
   decimalSeparator,
   formatTokenAmount,
-  getAdapter,
   chainIconUrl,
   assessToken,
   formatPercent,
@@ -39,8 +38,10 @@ import {
   shortAddress
 } from '../../src';
 import { useShallow } from 'zustand/react/shallow';
+import { loadTokenHistory } from '../../lib/tokenHistory';
 
 const money = formatFiat;
+const ownedTotalOf = (hs: Holding[]) => hs.reduce((sum, h) => sum + h.fiat, 0);
 function compact(v: number): string {
   const f = (x: number) => x.toFixed(2).replace('.', decimalSeparator());
   if (v >= 1e12) return `${f(v / 1e12)} T`;
@@ -99,7 +100,7 @@ const PRICE_ALERT_ACCESSORY = 'price-alert-target';
 export default function TokenDetail() {
   const { colors, typography } = useTheme();
   const insets = useSafeAreaInsets();
-  const { id, chain: chainParam } = useLocalSearchParams<{ id: string; chain?: string }>();
+  const { id, chain: chainParam, contract: contractParam } = useLocalSearchParams<{ id: string; chain?: string; contract?: string }>();
   const t = useT();
   const { fiat, language, favorites } = useSettings(useShallow((s) => ({ fiat: s.fiat, language: s.language, favorites: s.favorites })));
   const toggleFavorite = useSettings((s) => s.toggleFavorite);
@@ -119,7 +120,7 @@ export default function TokenDetail() {
   const [activity, setActivity] = useState<import('../../src').TxSummary[] | null>(null);
   const [activityError, setActivityError] = useState(false);
   const [aboutExpanded, setAboutExpanded] = useState(false);
-  const [tab, setTab] = useState<'overview' | 'activity'>('overview');
+  const [allTx, setAllTx] = useState(false);
   const [risk, setRisk] = useState<import('../../src').RiskAssessment | null>(null);
   // Point sous le doigt pendant le scrub du graphique (null = pas de scrub).
   const [scrub, setScrub] = useState<ChartPoint | null>(null);
@@ -148,9 +149,10 @@ export default function TokenDetail() {
   // Un ID CoinGecko peut représenter plusieurs natifs (ETH sur L2) ; le
   // réseau de la position est donc prioritaire. Bitcoin ne doit jamais tomber
   // sur Bitlayer/Merlin simplement parce qu'ils partagent l'ID « bitcoin ».
-  const holding = portfolio.holdings.find((h) =>
-    h.id === id || h.coingeckoId === id || h.contract?.toLowerCase() === id?.toLowerCase(),
-  );
+  // Ouvert depuis l'accueil : le jeton EXACT (contrat + réseau), sinon le premier qui correspond.
+  const sameAddr = (a?: string, b?: string) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+  const holding = (contractParam ? portfolio.holdings.find((h) => sameAddr(h.contract, contractParam) && (!chainParam || h.chainId === chainParam)) : undefined)
+    ?? portfolio.holdings.find((h) => h.id === id || h.coingeckoId === id || h.contract?.toLowerCase() === id?.toLowerCase());
   // Repli marché : un token pas encore détenu n'a pas de `holding.chainId`, mais
   // CoinGecko donne ses contrats par plateforme (`detail.platforms`). On matche
   // contre `coingeckoPlatform` de nos 60+ chaînes EVM configurées, pour ne plus
@@ -230,15 +232,9 @@ export default function TokenDetail() {
     setActivity(null);
     setActivityError(false);
     const isNative = !holdingContract && (holdingKind === 'native' || !hasHolding);
-    getAdapter(chain.id).getHistory(address)
-      .then((txs) => {
-        if (!alive) return;
-        const symbol = (holdingSymbol ?? detail?.symbol ?? chain.nativeSymbol).toUpperCase();
-        const filtered = txs.filter((tx) => isNative
-          ? !tx.asset || tx.asset.toUpperCase() === 'NATIVE' || tx.asset.toUpperCase() === symbol
-          : tx.asset?.toUpperCase() === symbol);
-        setActivity(filtered.slice(0, 4));
-      })
+    // Historique de CE jeton (sur Solana, lu sur ses comptes de jeton : commissions et versements compris).
+    loadTokenHistory(chain, address, { contract: isNative ? undefined : holdingContract ?? marketContract, symbol: holdingSymbol ?? detail?.symbol ?? chain.nativeSymbol })
+      .then((txs) => alive && setActivity(txs))
       .catch(() => alive && (setActivityError(true), setActivity([])));
     // Pas de position détenue, mais le contrat est connu via la plateforme CoinGecko
     // du marché (`marketContract`) : on peut quand même afficher l'analyse de sécurité.
@@ -252,13 +248,19 @@ export default function TokenDetail() {
   }, [chain, accounts, activeAccountIndex, detail?.symbol, hasHolding, holdingContract, holdingKind, holdingSymbol, heldEvmContract, marketContract]);
 
   // Prix affiché : celui sous le doigt pendant le scrub, sinon le prix actuel.
-  const shownPrice = scrub ? scrub.v : detail?.price ?? 0;
+  const shownPrice = scrub ? scrub.v : detail?.price ?? holding?.price ?? 0;
   // Variation depuis le début de la période jusqu'au point scrubbé.
   const scrubChange = scrub && chart.length > 1 && chart[0].v > 0 ? ((scrub.v - chart[0].v) / chart[0].v) * 100 : null;
-  const owned = portfolio.holdings.filter((h) => h.coingeckoId === id && h.amount > 0);
+  // Ouvert sur un jeton précis : sa position seulement ; sinon cet actif sur tous les réseaux.
+  const owned = contractParam && holding ? [holding] : portfolio.holdings.filter((h) => h.amount > 0 && (h.coingeckoId === id || h === holding));
+  // Gain ou perte du jour sur la position (variation 24 h de chaque ligne).
+  const dayAbs = owned.reduce((sum, h) => (h.change24h != null && h.fiat > 0 ? sum + (h.fiat * h.change24h) / (100 + h.change24h) : sum), 0);
+  const dayPct = ownedTotalOf(owned) > 0 && owned.some((h) => h.change24h != null) ? (dayAbs / (ownedTotalOf(owned) - dayAbs)) * 100 : null;
+  // Pas de cours (jeton inconnu de CoinGecko) : la fiche montre quand même la position et l'historique.
+  const holdingOnly = failed && !!holding;
   const ownedTotal = owned.reduce((sum, h) => sum + h.fiat, 0);
   const networkLogo = chain ? chainIconUrl(chain.id) : undefined;
-  const assetName = detail?.name ?? (loadingDetail ? '…' : id ?? '');
+  const assetName = detail?.name ?? holding?.name ?? (loadingDetail ? '…' : id ?? '');
   const networkName = chain?.name;
 
   const goSendReceive = (route: '/send' | '/receive') => {
@@ -323,14 +325,16 @@ export default function TokenDetail() {
   const strong = { fontSize: 15, lineHeight: 20, fontFamily: fonts.semibold, color: colors.text, fontVariant: ['tabular-nums'] } satisfies TextStyle;
   const H2 = ({ children }: { children: React.ReactNode }) => <Text style={{ fontSize: 20, lineHeight: 26, fontFamily: fonts.bold, color: colors.text, marginBottom: 4 }}>{children}</Text>;
 
+  // Pied : Vendre / Acheter plus quand on détient le jeton, sinon Swap / Acheter.
+  const sellParams = holding?.contract ? { contract: holding.contract } : {};
   const footer = (
     <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 10) + 6, backgroundColor: colors.bg }}>
-      <KPressable onPress={() => router.push({ pathname: '/swap', params: { to: detail?.symbol ?? '' } })} haptic="light" accessibilityRole="button" accessibilityLabel={t('actionSwap')} style={{ flex: 1, height: 56, borderRadius: 28, backgroundColor: colors.surface2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-        <Icon name="swapVertical" size={20} color={colors.text} />
-        <Text style={{ fontSize: 17, fontFamily: fonts.bold, color: colors.text }}>{t('actionSwap')}</Text>
+      <KPressable onPress={() => { if (chain) setActiveChain(chain.id); router.push(holding ? { pathname: '/swap', params: sellParams } : { pathname: '/swap', params: { to: detail?.symbol ?? '' } }); }} haptic="light" accessibilityRole="button" accessibilityLabel={holding ? t('sell') : t('actionSwap')} style={{ flex: 1, height: 56, borderRadius: 28, backgroundColor: colors.surface2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+        {holding ? null : <Icon name="swapVertical" size={20} color={colors.text} />}
+        <Text style={{ fontSize: 17, fontFamily: fonts.bold, color: colors.text }}>{holding ? t('sell') : t('actionSwap')}</Text>
       </KPressable>
-      <KPressable onPress={() => router.push({ pathname: '/buy', params: { symbol: detail?.symbol ?? '', chain: chain?.id ?? '' } })} haptic="light" accessibilityRole="button" accessibilityLabel={t('buy')} style={{ flex: 1.6, height: 56, borderRadius: 28, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ fontSize: 17, fontFamily: fonts.bold, color: colors.onPrimary }}>{t('buy')}</Text>
+      <KPressable onPress={() => router.push({ pathname: '/buy', params: { symbol: detail?.symbol ?? holding?.symbol ?? '', chain: chain?.id ?? '' } })} haptic="light" accessibilityRole="button" accessibilityLabel={holding ? t('tokBuyMore') : t('buy')} style={{ flex: 1.6, height: 56, borderRadius: 28, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ fontSize: 17, fontFamily: fonts.bold, color: colors.onPrimary }}>{holding ? t('tokBuyMore') : t('buy')}</Text>
       </KPressable>
     </View>
   );
@@ -338,14 +342,14 @@ export default function TokenDetail() {
   return (
     <>
       <Stack.Screen options={{ headerShown: false }} />
-      <Screen scene="none" footer={failed ? undefined : footer}>
+      <Screen scene="none" footer={failed && !holdingOnly ? undefined : footer}>
       {/* En-tête : retour, logo (pastille réseau), symbole et réseau, favori, alerte. */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 }}>
         <HeadRound icon="back" label={t('back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/markets'))} />
         <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          {tokenLogo ? <TokenIcon symbol={detail?.symbol ?? id ?? '?'} logo={tokenLogo} seed={contract ?? id} size={44} badge={showBadge ? networkLogo : null} /> : <Skeleton width={44} height={44} round />}
+          {tokenLogo ? <TokenIcon symbol={detail?.symbol ?? holding?.symbol ?? id ?? '?'} logo={tokenLogo} seed={contract ?? id} size={44} badge={showBadge ? networkLogo : null} /> : <Skeleton width={44} height={44} round />}
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text numberOfLines={1} style={{ fontSize: 18, lineHeight: 23, fontFamily: fonts.bold, color: colors.text }}>{detail?.symbol ?? (loadingDetail ? ' ' : (id ?? '').toUpperCase())}</Text>
+            <Text numberOfLines={1} style={{ fontSize: 18, lineHeight: 23, fontFamily: fonts.bold, color: colors.text }}>{detail?.symbol ?? holding?.symbol ?? (loadingDetail ? ' ' : (id ?? '').toUpperCase())}</Text>
             <Text numberOfLines={1} style={{ fontSize: 14, lineHeight: 18, color: colors.textSecondary }}>{networkName ?? t('multiChainMarket')}</Text>
           </View>
         </View>
@@ -353,7 +357,7 @@ export default function TokenDetail() {
         <HeadRound icon="bell" label={t('actionAlert')} onPress={openAlert} disabled={!detail} />
       </View>
 
-      {failed ? (
+      {failed && !holdingOnly ? (
         <Card variant="glass">
           <Text style={typography.bodyStrong}>{t("failedLoadTokenTitle")}</Text>
           <Text style={typography.muted}>{t("failedLoadTokenDesc")}</Text>
@@ -382,8 +386,10 @@ export default function TokenDetail() {
           </View>
 
           {/* Graphique bord à bord. */}
-          <View style={{ marginHorizontal: -SCREEN_MARGIN, height: 250, justifyContent: 'center', marginTop: -8 }}>
-            {loadingChart && chart.length === 0 ? (
+          <View style={{ marginHorizontal: -SCREEN_MARGIN, height: holdingOnly ? 56 : 250, justifyContent: 'center', marginTop: -8 }}>
+            {holdingOnly ? (
+              <Text style={[typography.muted, { textAlign: 'center', paddingHorizontal: SCREEN_MARGIN }]}>{t('tokNoMarket')}</Text>
+            ) : loadingChart && chart.length === 0 ? (
               <View style={{ paddingHorizontal: SCREEN_MARGIN }}><Skeleton height={200} /></View>
             ) : chart.length < 2 ? (
               <Text style={[typography.muted, { textAlign: 'center' }]}>{t("noChartData")}</Text>
@@ -393,7 +399,7 @@ export default function TokenDetail() {
           </View>
 
           {/* Périodes : texte simple, la période active dans une pastille. */}
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: -10 }}>
+          {holdingOnly ? null : <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: -10 }}>
             {CHART_PERIODS.map((p) => {
               const on = p.key === period;
               return (
@@ -402,46 +408,78 @@ export default function TokenDetail() {
                 </KPressable>
               );
             })}
-          </View>
+          </View>}
+
+          {/*
+            FICHE JETON (refonte 2026-12, à la Phantom) : la POSITION d'abord
+            (valeur, quantité, gain du jour), Envoyer / Recevoir, l'HISTORIQUE
+            de ce jeton, puis le marché, le jeton et sa description.
+          */}
+          {owned.length > 0 ? (
+            <View style={{ padding: 16, borderRadius: 22, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, gap: 12 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                {tokenLogo ? <TokenIcon symbol={holding?.symbol ?? detail?.symbol ?? '?'} logo={tokenLogo} seed={contract ?? id} size={24} /> : null}
+                <Text numberOfLines={1} style={{ flex: 1, fontSize: 16, fontFamily: fonts.bold, color: colors.text }}>{t('yourBalance')}</Text>
+                {owned.length === 1 && networkName ? <Text numberOfLines={1} style={{ fontSize: 14, color: colors.textSecondary }}>{networkName}</Text> : null}
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 28, lineHeight: 34, fontFamily: fonts.bold, color: colors.text, fontVariant: ['tabular-nums'] }}>{ownedTotal > 0 ? `${money(ownedTotal, 2)} ${fiatSym}` : '—'}</Text>
+                  {owned.length === 1 ? <Text numberOfLines={1} style={[sub, { fontVariant: ['tabular-nums'] }]}>{formatTokenAmount(owned[0].raw, owned[0].decimals)} {owned[0].symbol}</Text> : null}
+                </View>
+                {dayPct != null && Math.abs(dayAbs) >= 0.005 ? (
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text numberOfLines={1} style={{ fontSize: 16, lineHeight: 21, fontFamily: fonts.bold, color: dayAbs >= 0 ? colors.up : colors.down, fontVariant: ['tabular-nums'] }}>
+                      {dayAbs >= 0 ? '+' : '−'}{money(Math.abs(dayAbs), 2)} {fiatSym} ({dayAbs >= 0 ? '+' : '−'}{formatPercent(Math.abs(dayPct))})
+                    </Text>
+                    <Text style={[sub, { fontSize: 14 }]}>{t('tokDayChange')}</Text>
+                  </View>
+                ) : null}
+              </View>
+              {/* Le même actif sur plusieurs réseaux : une ligne par réseau. */}
+              {owned.length > 1 ? owned.map((h: Holding) => (
+                <View key={h.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 48, borderTopWidth: 1, borderTopColor: colors.border }}>
+                  {chainIconUrl(h.chainId) ? <LogoImage uri={chainIconUrl(h.chainId)!} size={26} /> : null}
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={strong} numberOfLines={1}>{formatTokenAmount(h.raw, h.decimals)} {h.symbol}</Text>
+                    <Text style={[sub, { fontSize: 13.5 }]} numberOfLines={1}>{ALL_CHAINS.find((c) => c.id === h.chainId)?.name ?? h.chainId}</Text>
+                  </View>
+                  <Text style={strong}>{money(h.fiat, 2)} {fiatSym}</Text>
+                </View>
+              )) : null}
+            </View>
+          ) : null}
 
           {/* Envoyer / Recevoir. */}
           <View style={{ flexDirection: 'row', gap: 10 }}>
             {([['send', t('send'), () => goSendReceive('/send'), chain?.family === 'bitcoin'], ['receive', t('receive'), () => goSendReceive('/receive'), false]] as const).map(([icon, label, onPress, off]) => (
-              <KPressable key={icon} onPress={onPress} disabled={off} haptic="light" accessibilityRole="button" accessibilityLabel={label} style={{ flex: 1, height: 50, borderRadius: 25, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: off ? 0.4 : 1 }}>
+              <KPressable key={icon} onPress={onPress} disabled={off} haptic="light" accessibilityRole="button" accessibilityLabel={label} style={{ flex: 1, height: 52, borderRadius: 26, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: off ? 0.4 : 1 }}>
                 <Icon name={icon} size={19} color={colors.text} />
                 <Text style={{ fontSize: 16, fontFamily: fonts.bold, color: colors.text }}>{label}</Text>
               </KPressable>
             ))}
           </View>
 
-          {/* Onglets Aperçu / Activité. */}
-          <View style={{ flexDirection: 'row', gap: 24, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-            {([['overview', t('tokenOverview')], ['activity', t('activity')]] as const).map(([k, label]) => (
-              <KPressable key={k} noScale onPress={() => setTab(k)} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} accessibilityLabel={label} style={{ paddingBottom: 10, borderBottomWidth: 2, borderBottomColor: tab === k ? colors.text : 'transparent', marginBottom: -1 }}>
-                <Text style={{ fontSize: 18, fontFamily: fonts.bold, color: tab === k ? colors.text : colors.textSecondary }}>{label}</Text>
-              </KPressable>
-            ))}
-          </View>
-
-          {tab === 'overview' ? (
-            <>
-              {/* Ta position : valeur, puis le détail par réseau. */}
-              {owned.length > 0 ? (
-                <View>
-                  <H2>{t('yourBalance')}</H2>
-                  <Text style={{ fontSize: 28, lineHeight: 34, fontFamily: fonts.bold, color: colors.text, fontVariant: ['tabular-nums'] }} numberOfLines={1} adjustsFontSizeToFit>{money(ownedTotal, 2)} {fiatSym}</Text>
-                  {owned.map((h: Holding) => (
-                    <View key={h.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 56 }}>
-                      {chainIconUrl(h.chainId) ? <LogoImage uri={chainIconUrl(h.chainId)!} size={28} /> : null}
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={strong} numberOfLines={1}>{formatTokenAmount(h.raw, h.decimals)} {h.symbol}</Text>
-                        <Text style={[sub, { fontSize: 13.5 }]} numberOfLines={1}>{ALL_CHAINS.find((c) => c.id === h.chainId)?.name ?? h.chainId}</Text>
-                      </View>
-                      <Text style={strong}>{money(h.fiat, 2)} {fiatSym}</Text>
-                    </View>
-                  ))}
-                </View>
+          {/* Historique de ce jeton : 5 lignes, « Tout voir » pour les 20 dernières. */}
+          <View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <H2>{t('history')}</H2>
+              {activity && activity.length > 5 ? (
+                <KPressable noScale onPress={() => setAllTx((v) => !v)} hitSlop={8} accessibilityRole="button" accessibilityLabel={allTx ? t('tokSeeLess') : t('tokSeeAll')}>
+                  <Text style={{ fontSize: 15, fontFamily: fonts.semibold, color: colors.textSecondary }}>{allTx ? t('tokSeeLess') : t('tokSeeAll')}</Text>
+                </KPressable>
               ) : null}
+            </View>
+            {activity === null ? (
+              <View style={{ gap: 10 }}>{[0, 1, 2].map((i) => <Skeleton key={i} height={52} />)}</View>
+            ) : activityError ? (
+              <Text style={sub}>{t("activityUnavailable")}</Text>
+            ) : activity.length === 0 ? (
+              <Text style={sub}>{t("noTxFound")}</Text>
+            ) : (
+              activity.slice(0, allTx ? 20 : 5).map((tx, i) => <TxRow key={tx.hash} tx={tx} symbol={holding?.symbol ?? detail?.symbol ?? id ?? ''} decimals={tx.decimals ?? decimals ?? chain?.nativeDecimals ?? 18} logoUri={tokenLogo} price={detail?.price ?? holding?.price} fiatSymbol={fiatSym} divider={i > 0} explorerUrl={chain?.explorerUrl} />)
+            )}
+          </View>
 
               {/* Statistiques du marché, lignes à pointillés. */}
               {detail ? (
@@ -505,21 +543,6 @@ export default function TokenDetail() {
                   ) : null}
                 </View>
               ) : null}
-            </>
-          ) : (
-            /* Activité de ce token. */
-            <View>
-              {activity === null ? (
-                <View style={{ gap: 10 }}>{[0, 1, 2].map((i) => <Skeleton key={i} height={52} />)}</View>
-              ) : activityError ? (
-                <Text style={sub}>{t("activityUnavailable")}</Text>
-              ) : activity.length === 0 ? (
-                <Text style={sub}>{t("noTxFound")}</Text>
-              ) : (
-                activity.map((tx, i) => <TxRow key={tx.hash} tx={tx} symbol={detail?.symbol ?? id ?? ''} decimals={tx.decimals ?? decimals ?? chain?.nativeDecimals ?? 18} logoUri={tokenLogo} price={detail?.price} fiatSymbol={fiatSym} divider={i > 0} explorerUrl={chain?.explorerUrl} />)
-              )}
-            </View>
-          )}
         </>
       )}
 

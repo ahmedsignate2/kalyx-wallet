@@ -22,7 +22,7 @@ import { parseAmount } from '../validation/amount';
 import { WalletError } from '../errors';
 import { tryInOrder, withTimeout, withRetry } from './net';
 import { buildTransferMessage, signAndSerialize } from './solTx';
-import { parseSolanaTx, type SolTxResponse } from './solHistory';
+import { parseSolanaTx, tokenDeltaTx, type SolTxResponse } from './solHistory';
 import {
   parseTokenAccounts,
   mergeTokenAccounts,
@@ -164,6 +164,41 @@ export class SolanaChainAdapter implements ChainAdapter {
    */
   async getHistory(address: string): Promise<TxSummary[]> {
     return (await this.fetchHistory(address)).map((tx) => ({ ...tx, chain: this.config.id }));
+  }
+
+  /**
+   * HISTORIQUE D'UN JETON SPL. Un jeton vit sur un COMPTE DE JETON (l'ATA), pas
+   * sur l'adresse : un versement qui ne touche que ce compte (commission
+   * Jupiter, distribution d'un programme) n'apparaît jamais dans l'historique
+   * de l'adresse. On lit donc les signatures des comptes du jeton, puis le même
+   * parseur que l'historique RPC, du point de vue du propriétaire.
+   */
+  async getTokenHistory(address: string, mint: string, limit = 20, symbol?: string): Promise<TxSummary[]> {
+    if (!isValidSolanaAddress(address) || !isValidSolanaAddress(mint)) return [];
+    const res = await this.rpc<{ value?: Array<{ pubkey: string }> }>('getTokenAccountsByOwner', [address, { mint }, { encoding: 'jsonParsed' }]);
+    const accounts = (res?.value ?? []).map((a) => a.pubkey).slice(0, 3);
+    const sigs: Array<{ signature: string; blockTime?: number | null }> = [];
+    for (const acc of accounts) {
+      const list = await this.rpc<Array<{ signature: string; blockTime?: number | null }>>('getSignaturesForAddress', [acc, { limit }]).catch(() => []);
+      for (const x of Array.isArray(list) ? list : []) if (!sigs.some((y) => y.signature === x.signature)) sigs.push(x);
+    }
+    sigs.sort((a, b) => (b.blockTime ?? 0) - (a.blockTime ?? 0));
+    // Trois requêtes à la fois : un nœud public refuse (429) une rafale de 20.
+    const picked = sigs.slice(0, limit);
+    const out: TxSummary[] = [];
+    for (let i = 0; i < picked.length; i += 3) {
+      const batch = await Promise.all(
+        picked.slice(i, i + 3).map((x) =>
+          withRetry(() => this.rpc<SolTxResponse>('getTransaction', [x.signature, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0 }]), 2, 600).catch(() => null),
+        ),
+      );
+      batch.forEach((tx, k) => {
+        if (!tx) return;
+        const sum = tokenDeltaTx(address, mint, picked[i + k].signature, tx, symbol);
+        if (sum) out.push({ ...sum, chain: this.config.id });
+      });
+    }
+    return out;
   }
 
   /** Historique brut : Helius si disponible, sinon les signatures RPC. */

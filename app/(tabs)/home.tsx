@@ -624,19 +624,17 @@ export default function Home() {
   const pnlSign = pnlFlat ? '' : pnlUp ? '+' : '−';
   const chartWidth = screenW - M * 2;
 
+  // Toucher un jeton ouvre SA fiche (position, historique, envoyer, échanger), plus une boîte système.
   const openHolding = (h: Holding) => {
-    if (h.kind === 'native' && h.coingeckoId) return router.push({ pathname: '/token/[id]', params: { id: h.coingeckoId, chain: h.chainId } });
+    const open = () => router.push({ pathname: '/token/[id]', params: { id: h.coingeckoId ?? h.contract ?? h.id, chain: h.chainId, ...(h.contract ? { contract: h.contract } : {}) } });
     if (!h.verified) {
-      return Alert.alert(t("unverifiedTokenTitle"), fill(t('unverifiedTokenDesc'), { name: h.name, symbol: h.symbol }), [{ text: t("actionUnderstoodShort") }]);
+      // Jeton non vérifié : on prévient d'abord (sosie possible), puis on peut ouvrir sa fiche.
+      return Alert.alert(t("unverifiedTokenTitle"), fill(t('unverifiedTokenDesc'), { name: h.name, symbol: h.symbol }), [
+        { text: t("actionCancel"), style: 'cancel' },
+        { text: t("actionUnderstoodShort"), onPress: open },
+      ]);
     }
-    const tokenKey = h.kind === 'spl' ? 'mint' : h.kind === 'jetton' ? 'jetton' : 'contract';
-    const sendParams = { [tokenKey]: h.contract!, symbol: h.symbol, decimals: String(h.decimals), chain: h.chainId };
-    Alert.alert(`${h.symbol} · ${getAdapter(h.chainId).config.name}`, `${formatTokenAmount(h.raw, h.decimals)} ${h.symbol}`, [
-      { text: t("actionSend"), onPress: () => { useWallet.getState().setActiveChain(h.chainId); router.push({ pathname: '/send', params: sendParams }); } },
-      // Pas d'échange pour un jetton TON : le moteur d'échange (LI.FI) ne couvre pas TON.
-      ...(h.kind === 'jetton' ? [] : [{ text: t("actionSwap"), onPress: () => { useWallet.getState().setActiveChain(h.chainId); router.push({ pathname: '/swap', params: { contract: h.contract! } }); } }]),
-      { text: t("actionCancel"), style: 'cancel' as const },
-    ]);
+    open();
   };
 
   return (

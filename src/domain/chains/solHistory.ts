@@ -256,3 +256,41 @@ export function parseSolanaTx(address: string, tx: SolTxResponse): TxParsed | nu
 function abs(v: bigint): bigint {
   return v < 0n ? -v : v;
 }
+
+
+/**
+ * Mouvement d'UN jeton pour un propriétaire dans une transaction : différence
+ * entre ses soldes de ce mint avant et après (tous ses comptes de jeton). Le
+ * reste de la transaction (swap, programme) ne compte pas : c'est la ligne de
+ * l'historique de ce jeton. Contrepartie : celui dont le solde du même mint a
+ * bougé en sens inverse, s'il y en a un.
+ */
+export function tokenDeltaTx(owner: string, mint: string, signature: string, tx: SolTxResponse, symbol?: string): Omit<TxSummary, 'chain'> | null {
+  const sumOf = (list: SolTokenBalance[] | undefined, who?: string) =>
+    (list ?? []).filter((b) => b.mint === mint && (who ? b.owner === who : true)).reduce((acc, b) => acc + BigInt(b.uiTokenAmount?.amount ?? '0'), 0n);
+  const pre = sumOf(tx.meta?.preTokenBalances, owner);
+  const post = sumOf(tx.meta?.postTokenBalances, owner);
+  const delta = post - pre;
+  if (delta === 0n) return null;
+  const decimals = [...(tx.meta?.postTokenBalances ?? []), ...(tx.meta?.preTokenBalances ?? [])].find((b) => b.mint === mint)?.uiTokenAmount?.decimals ?? 0;
+  // Contrepartie : un autre propriétaire dont le solde du même mint a bougé à l'opposé.
+  const owners = new Set([...(tx.meta?.preTokenBalances ?? []), ...(tx.meta?.postTokenBalances ?? [])].filter((b) => b.mint === mint && b.owner && b.owner !== owner).map((b) => b.owner!));
+  let other = '';
+  for (const o of owners) {
+    const d = sumOf(tx.meta?.postTokenBalances, o) - sumOf(tx.meta?.preTokenBalances, o);
+    if ((delta > 0n && d < 0n) || (delta < 0n && d > 0n)) { other = o; break; }
+  }
+  const incoming = delta > 0n;
+  return {
+    hash: signature,
+    timestamp: tx.blockTime ?? 0,
+    from: incoming ? other || '' : owner,
+    to: incoming ? owner : other || '',
+    value: incoming ? delta : -delta,
+    direction: incoming ? 'in' : 'out',
+    status: tx.meta?.err ? 'failed' : 'success',
+    asset: symbol ?? KNOWN_MINTS[mint]?.symbol ?? `${mint.slice(0, 4)}…`,
+    decimals,
+    contract: mint,
+  };
+}

@@ -26,8 +26,8 @@ describe('parseTokenAccounts', () => {
   });
 
   it('mint inconnu → symbole tronqué + nom générique', () => {
-    const r = parseTokenAccounts([acc('So11111111111111111111111111111111111111112', '42', 9)]);
-    expect(r[0].symbol).toBe('So11…');
+    const r = parseTokenAccounts([acc('4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU', '42', 9)]);
+    expect(r[0].symbol).toBe('4zMM…');
     expect(r[0].name).toBe('Token SPL');
   });
 

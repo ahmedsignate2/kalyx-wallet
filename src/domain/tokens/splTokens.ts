@@ -19,6 +19,8 @@ const CG = 'https://assets.coingecko.com/coins/images';
 
 /** Mints SPL répandus (mainnet). */
 export const KNOWN_MINTS: Record<string, KnownMint> = {
+  // SOL « emballé » (compte de jeton) : à ne pas confondre avec le SOL natif de la même adresse.
+  So11111111111111111111111111111111111111112: { symbol: 'wSOL', name: 'Wrapped SOL', logo: `${CG}/4128/large/solana.png` },
   EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v: { symbol: 'USDC', name: 'USD Coin', logo: `${CG}/6319/large/usdc.png` },
   Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB: { symbol: 'USDT', name: 'Tether USD', logo: `${CG}/325/large/Tether.png` },
   JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN: { symbol: 'JUP', name: 'Jupiter', logo: `${CG}/34188/large/jup.png` },

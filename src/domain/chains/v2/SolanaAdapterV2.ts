@@ -137,6 +137,11 @@ export class SolanaAdapterV2 implements ChainAdapterV2<SolanaPayload> {
     return this.v1.getHistory(address);
   }
 
+  /** Historique d'un jeton SPL (ses comptes de jeton), voir SolanaChainAdapter.getTokenHistory. */
+  getTokenHistory(address: string, mint: string, limit?: number, symbol?: string): Promise<TxSummary[]> {
+    return this.v1.getTokenHistory(address, mint, limit, symbol);
+  }
+
   async listTokens(address: string): Promise<TokenHolding[]> {
     const tokens = await this.v1.getSplTokens(address);
     return tokens.map((t) => ({
