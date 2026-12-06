@@ -181,7 +181,7 @@ export default {
     return new Response(text, { status: res.status, headers });
   },
 
-  /** Tâche planifiée (toutes les 5 minutes) : transferts reçus → notifications push. */
+  /** Tâche planifiée (toutes les minutes) : transferts reçus → notifications push. */
   async scheduled(_event: unknown, env: Env, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(runPush(env, ctx).catch(() => undefined));
   },
