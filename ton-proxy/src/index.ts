@@ -17,6 +17,7 @@ import { euRules, formBody, isSessionId, keyMode, pairsFor, pickQuote, stripeCod
 import { lifiContractFor } from '../../src/domain/swap/lifiContracts.ts';
 import { ACTIVE_USD, addrKey, DAY, codeFor, isAddress, isCode, isDeviceId, maskAddress, MAX_NEW_REFEREES_PER_DAY, JUPITER_PROGRAM, MIGRATIONS, parseSwapReport, rateFor, savedOn, SCHEMA, type RefFacts } from './referral';
 import { ALCHEMY_SLUGS } from './rpc';
+import { publicCanServe, publicNodes, raceNodes, staleAllowed, STALE_SECONDS, validReply } from './rpcFallback';
 import { ambassadorVerdict, claimMessage, NFT_SCHEMA, COLLECTIONS, CORE_PROGRAM, compileMessage, freshSigner, importSigner, inLaunchWindow, isBetaCode, isNftKind, isSolAddress, launchVerdict, mintIx, NFT_DESCRIPTIONS, NFT_NAMES, PENDING_MS, serializeTx, sign, toBase64, LAUNCH_CAP, LAUNCH_START, type NftKind, type Verdict } from './nft';
 import { recoverSigner } from './evmSig';
 import { API_HOST, buyParams, canonicalIp, isTxId, quoteQuery, signedBuyUrl, trimCurrencies, trimQuote, trimRegion, trimTx, type MoonpayEnvName } from './moonpay';
@@ -408,6 +409,9 @@ async function rpc(request: Request, url: URL, env: Env, ctx: ExecutionContext, 
     const hit = await caches.default.match(key);
     if (hit) return new Response(hit.body, { status: 200, headers: { 'content-type': 'application/json; charset=utf-8', ...corsHeaders } });
   }
+  // Dernière réponse connue, pour les écrans d'AFFICHAGE seulement (soldes, historique) : rendue en
+  // tout dernier recours, jamais pour construire ou diffuser une transaction (voir rpcFallback.ts).
+  const staleKey = !s.write && staleAllowed(s.methods) ? internal(`rpcstale/${r.slug}/${await sha256(s.body)}`) : null;
   // 421 et non 503 : un réseau mal apparié ne doit pas mettre en pause tous les autres côté client.
   if (r.provider === 'alchemy' && !(await chainVerified(r.slug, env.ALCHEMY_KEY!, ctx))) return json(421, { error: 'chain not verified' }, corsHeaders);
 
@@ -429,6 +433,9 @@ async function rpc(request: Request, url: URL, env: Env, ctx: ExecutionContext, 
     if (key && res.ok && !/"error"/.test(text)) {
       ctx.waitUntil(caches.default.put(key, new Response(text, { headers: { 'content-type': 'application/json', 'cache-control': `max-age=${s.cacheSeconds}` } })));
     }
+    if (staleKey && res.ok && validReply(s.body, text)) {
+      ctx.waitUntil(caches.default.put(staleKey, new Response(text, { headers: { 'content-type': 'application/json', 'cache-control': `max-age=${STALE_SECONDS}` } })));
+    }
     // Statut et corps seulement : aucun en-tête amont.
     return new Response(text, { status: res.status, headers: { 'content-type': 'application/json; charset=utf-8', ...corsHeaders } });
   };
@@ -436,7 +443,23 @@ async function rpc(request: Request, url: URL, env: Env, ctx: ExecutionContext, 
   if (first && first.status < 500) return first;
   // Helius saturé ou en panne : la même requête part chez Alchemy Solana.
   const second = backup ? await attempt(backup, 'alchemy') : null;
-  return second ?? first ?? quotaReply(corsHeaders);
+  const fromProvider = [second, first].find((x) => x && x.status < 500);
+  if (fromProvider) return fromProvider;
+
+  // SECOURS 1 : nœuds publics, tous interrogés en parallèle, première réponse valide.
+  // Seulement pour les méthodes qu'un nœud public comprend ; les envois y sont aussi diffusés.
+  const nodes = publicCanServe(s.methods) ? publicNodes(r.slug) : [];
+  const viaPublic = nodes.length ? await raceNodes(nodes, s.body, (u, init) => fetch(u, init)) : null;
+  if (viaPublic) {
+    if (staleKey) ctx.waitUntil(caches.default.put(staleKey, new Response(viaPublic.text, { headers: { 'content-type': 'application/json', 'cache-control': `max-age=${STALE_SECONDS}` } })));
+    return new Response(viaPublic.text, { status: 200, headers: { 'content-type': 'application/json; charset=utf-8', 'x-kalyx-source': 'public', ...corsHeaders } });
+  }
+
+  // SECOURS 2 : dernière réponse connue (affichage seulement), signalée au client.
+  const old = staleKey ? await caches.default.match(staleKey) : undefined;
+  if (old) return new Response(await old.text(), { status: 200, headers: { 'content-type': 'application/json; charset=utf-8', 'x-kalyx-stale': '1', ...corsHeaders } });
+
+  return first ?? second ?? quotaReply(corsHeaders);
 }
 
 /**
