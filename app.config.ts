@@ -1,5 +1,17 @@
 import type { ExpoConfig } from 'expo/config';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+
+/** Chemin du google-services.json s'il existe ET décrit l'application `pkg` ; sinon `null`. */
+function googleServicesFor(pkg: string): string | null {
+  const path = process.env.GOOGLE_SERVICES_JSON || './google-services.json';
+  try {
+    if (!existsSync(path)) return null;
+    const j = JSON.parse(readFileSync(path, 'utf8')) as { client?: { client_info?: { android_client_info?: { package_name?: string } } }[] };
+    return j.client?.some((c) => c.client_info?.android_client_info?.package_name === pkg) ? path : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Sauvegarde Google Drive (lib/googleDrive.ts) : Google redirige vers le schéma
@@ -140,8 +152,10 @@ const config: ExpoConfig = {
     // Notifications push (Android) : Firebase. Le fichier est un SECRET de projet, pas dans le dépôt :
     // variable de fichier EAS `GOOGLE_SERVICES_JSON`, ou `google-services.json` posé à la racine pour
     // un build local. Sans lui, la compilation reste valide et les notifications distantes sont inactives.
-    ...(process.env.GOOGLE_SERVICES_JSON || existsSync('./google-services.json')
-      ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON ?? './google-services.json' }
+    // Il n'est pris que s'il contient l'application de CE build (la version de test et la vraie app
+    // ont des identifiants différents : un fichier d'une autre app ferait échouer la compilation).
+    ...(googleServicesFor(process.env.APP_VARIANT === 'test' ? 'com.kalyx.wallet.test' : 'com.kalyx.wallet')
+      ? { googleServicesFile: googleServicesFor(process.env.APP_VARIANT === 'test' ? 'com.kalyx.wallet.test' : 'com.kalyx.wallet')! }
       : {}),
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-icon.png',
