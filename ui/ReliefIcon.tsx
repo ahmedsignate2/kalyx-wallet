@@ -131,3 +131,66 @@ export function TabIcon({ name, size = 24, color, on }: { name: TabGlyph; size?:
     </Svg>
   );
 }
+
+export type GlowName = 'bell' | 'scan' | 'security';
+
+/**
+ * Icônes des boutons ronds de l'en-tête (cloche, QR, bouclier) : trait arrondi
+ * avec un HALO doux. Le halo est le même tracé, plus large et presque
+ * transparent, sous le trait : il reste net à 24 px, sans flou. En Crème, pas
+ * de halo (une lueur claire sur fond clair ne se voit pas, elle salit).
+ */
+export function GlowIcon({ name, size = 24, color }: { name: GlowName; size?: number; color: string }) {
+  const { mode } = useTheme();
+  const glow = mode === 'dark';
+  const shapes = (stroke: string, width: number, opacity: number, fills: boolean) => {
+    const s = { fill: 'none', stroke, strokeWidth: width, strokeOpacity: opacity, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+    const dot = fills ? { fill: stroke, fillOpacity: opacity } : { fill: 'none' };
+    if (name === 'bell') {
+      return (
+        <G>
+          <Path d="M6.4 16.4V11a5.6 5.6 0 0 1 11.2 0v5.4l1.7 1.9H4.7l1.7-1.9Z" {...s} />
+          <Path d="M12 4.2v1.2M10 20.3a2 2 0 0 0 4 0M17.9 3.4a4.4 4.4 0 0 1 2 3.6" {...s} />
+          <Ellipse cx={20.1} cy={9.7} rx={0.7} ry={0.7} {...dot} />
+        </G>
+      );
+    }
+    if (name === 'scan') {
+      // Vrai motif de QR sur une grille : trois repères (carré + point) et des modules espacés.
+      const M = 1.25;
+      const mods: [number, number][] = [
+        [11.4, 6.3], [11.4, 8.7], // entre les deux repères du haut
+        [6.3, 11.4], [8.7, 11.4], [11.4, 11.4], [14.1, 11.4], [16.6, 11.4], // rangée du milieu
+        [11.4, 14.1], [11.4, 16.6], // sous le centre
+        [14.1, 14.1], [16.6, 14.1], [15.35, 15.35], [14.1, 16.6], [16.6, 16.6], // coin bas droit en damier
+      ];
+      const thin = { ...s, strokeWidth: width * 0.75 };
+      return (
+        <G>
+          <Path d="M3.5 7.2V5.6a2.1 2.1 0 0 1 2.1-2.1h1.6M16.8 3.5h1.6a2.1 2.1 0 0 1 2.1 2.1v1.6M20.5 16.8v1.6a2.1 2.1 0 0 1-2.1 2.1h-1.6M7.2 20.5H5.6a2.1 2.1 0 0 1-2.1-2.1v-1.6" {...s} />
+          {[[6.1, 6.1], [13.7, 6.1], [6.1, 13.7]].map(([x, y]) => (
+            <G key={`f${x}-${y}`}>
+              <Rect x={x} y={y} width={4.2} height={4.2} rx={1} {...thin} />
+              {fills ? <Rect x={x + 1.5} y={y + 1.5} width={1.2} height={1.2} rx={0.3} {...dot} /> : null}
+            </G>
+          ))}
+          {fills ? mods.map(([x, y]) => <Rect key={`${x}-${y}`} x={x} y={y} width={M} height={M} rx={0.3} {...dot} />) : null}
+        </G>
+      );
+    }
+    return (
+      <G>
+        <Path d="M12 3.4 19 6v5.3c0 4.4-3 7.7-7 9.3-4-1.6-7-4.9-7-9.3V6l7-2.6Z" {...s} />
+        <Path d="M8.9 12.1 11.1 14.3 15.3 10" {...s} />
+      </G>
+    );
+  };
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      {/* Halo : deux passes larges et très transparentes, puis le trait. */}
+      {glow ? shapes(color, name === 'scan' ? 4 : 5.2, name === 'scan' ? 0.06 : 0.08, false) : null}
+      {glow ? shapes(color, name === 'scan' ? 2.8 : 3.4, name === 'scan' ? 0.12 : 0.16, false) : null}
+      {shapes(color, name === 'scan' ? 1.7 : 1.9, 1, true)}
+    </Svg>
+  );
+}

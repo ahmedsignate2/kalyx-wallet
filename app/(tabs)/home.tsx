@@ -76,7 +76,7 @@ import {
 import { useSpamOf, useHistoryChains } from '../../lib/historySpam';
 import { useShallow } from 'zustand/react/shallow';
 import { useCaptureTarget } from '../../lib/devAudit/captureTarget';
-import { ReliefIcon } from '../../ui/ReliefIcon';
+import { ReliefIcon, GlowIcon, type GlowName } from '../../ui/ReliefIcon';
 
 const HIDE_KEY = 'kalyx.hideBalance';
 const SMALL_KEY = 'kalyx.showSmallBalances';
@@ -117,11 +117,11 @@ const M = 16;
 const GAP = 14;
 
 /** Bouton rond de l'en-tête (40 px), avec un point optionnel. */
-function HeadButton({ icon, label, onPress, dot }: { icon: IconName; label: string; onPress: () => void; dot?: string }) {
+function HeadButton({ icon, label, onPress, dot }: { icon: GlowName; label: string; onPress: () => void; dot?: string }) {
   const { colors } = useTheme();
   return (
     <KPressable onPress={onPress} haptic="light" accessibilityRole="button" accessibilityLabel={label} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name={icon} size={24} color={colors.text} />
+      <GlowIcon name={icon} size={26} color={colors.text} />
       {dot ? <View pointerEvents="none" style={{ position: 'absolute', top: 3, right: 3, width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: colors.bg, backgroundColor: dot }} /> : null}
     </KPressable>
   );
