@@ -1,10 +1,15 @@
 import type { ExpoConfig } from 'expo/config';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 /** Chemin du google-services.json s'il existe ET décrit l'application `pkg` ; sinon `null`. */
 function googleServicesFor(pkg: string): string | null {
-  const path = process.env.GOOGLE_SERVICES_JSON || './google-services.json';
+  let path = process.env.GOOGLE_SERVICES_JSON || './google-services.json';
   try {
+    // Variable EAS de type texte : la valeur est le CONTENU du fichier (variable de type fichier : un chemin).
+    if (path.trimStart().startsWith('{')) {
+      writeFileSync('./google-services.json', path);
+      path = './google-services.json';
+    }
     if (!existsSync(path)) return null;
     const j = JSON.parse(readFileSync(path, 'utf8')) as { client?: { client_info?: { android_client_info?: { package_name?: string } } }[] };
     return j.client?.some((c) => c.client_info?.android_client_info?.package_name === pkg) ? path : null;
