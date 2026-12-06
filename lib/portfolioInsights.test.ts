@@ -49,8 +49,13 @@ describe('performance 7 j / 30 j et répartition par réseau', () => {
     expect(p.movers[1].abs).toBeCloseTo(10);
   });
   it('historique manquant sur une vraie part du portefeuille → données insuffisantes (null), jamais un chiffre inventé', () => {
-    expect(periodPerformance([H('BTC', 1, 900, 'bitcoin'), H('ABC', 1, 100, undefined)], { bitcoin: 1000 })).toBeNull();
+    expect(periodPerformance([H('BTC', 1, 800, 'bitcoin'), H('ABC', 1, 200, undefined)], { bitcoin: 1000 })).toBeNull();
     expect(periodsForAi({ d7: null }, 'eur')).toMatch(/données insuffisantes/);
+  });
+  it('un petit jeton sans historique (2 %) ne masque plus la performance ; la couverture est indiquée', () => {
+    const r = periodPerformance([H('BTC', 1, 980, 'bitcoin'), H('ABC', 1, 20, undefined)], { bitcoin: 1000 });
+    expect(r).not.toBeNull();
+    expect(Math.round(r!.coverage)).toBe(98);
   });
   it('par réseau', () => {
     const c = chainAllocation([H('ETH', 1, 300, 'ethereum'), H('SOL', 1, 100, 'solana', 'solana')]);

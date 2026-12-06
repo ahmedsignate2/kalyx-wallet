@@ -31,7 +31,8 @@ export interface Mover {
 export interface PortfolioInsights {
   total: number;
   /** Variation du total sur 24 h (devise et %), si connue. */
-  change: { abs: number; pct: number } | null;
+  /** `coverage` : part de la valeur dont la variation est connue (%, 100 = tout). */
+  change: { abs: number; pct: number; coverage: number } | null;
   /** Actifs regroupés par symbole (l'USDC de trois réseaux = un seul USDC), du plus gros au plus petit. */
   allocation: AllocationSlice[];
   /** Plus grosse position. */
@@ -83,11 +84,13 @@ export function computeInsights(holdings: Holding[]): PortfolioInsights | null {
     .map(([key, v]) => ({ symbol: label.get(key) ?? key, abs: v.change, pct: (v.change / v.prev) * 100 }))
     .sort((a, b) => Math.abs(b.abs) - Math.abs(a.abs));
 
-  // Variation du total : seulement si TOUS les cours ont une variation connue (sinon elle serait fausse).
-  const allKnown = [...bySymbol.values()].every((v) => v.known);
+  // Variation du total : calculée sur les actifs dont la variation est connue, si ils couvrent
+  // au moins MIN_COVERAGE % de la valeur (sinon elle serait fausse) ; la part couverte est indiquée.
+  const knownFiat = [...bySymbol.values()].filter((v) => v.known).reduce((a, v) => a + v.fiat, 0);
+  const coverage = (knownFiat / total) * 100;
   const prevTotal = [...bySymbol.values()].reduce((a, v) => a + v.prev, 0);
   const changeAbs = [...bySymbol.values()].reduce((a, v) => a + v.change, 0);
-  const change = allKnown && prevTotal > 0 ? { abs: changeAbs, pct: (changeAbs / prevTotal) * 100 } : null;
+  const change = coverage >= MIN_COVERAGE && prevTotal > 0 ? { abs: changeAbs, pct: (changeAbs / prevTotal) * 100, coverage } : null;
 
   const stablePct = allocation.filter((a) => isStablecoin(a.symbol)).reduce((a, s) => a + s.pct, 0);
   // Un portefeuille 100 % stablecoin n'est pas « concentré » au sens du risque de cours.
@@ -142,8 +145,10 @@ export interface PeriodPerf {
 /**
  * Au-delà de cette part de valeur sans historique de cours, la performance
  * n'est PAS calculée : « données insuffisantes », plutôt qu'un chiffre faux.
+ * 90 % : un petit jeton sans cours (2 % du portefeuille) ne doit pas masquer
+ * le reste ; l'écran indique alors la part réellement couverte.
  */
-export const MIN_COVERAGE = 98;
+export const MIN_COVERAGE = 90;
 
 /**
  * Performance sur une période (7 j, 30 j), À SOLDES ACTUELS : ce que valaient

@@ -58,7 +58,7 @@ export default function Insights() {
   const share = (v: number) => `${v.toFixed(v < 10 ? 1 : 0).replace('.', ',')} %`;
 
   // Performance de la période choisie : null = données insuffisantes ; undefined = en cours de calcul.
-  const perf: { abs: number; pct: number; movers: Mover[] } | null | undefined =
+  const perf: { abs: number; pct: number; movers: Mover[]; coverage?: number } | null | undefined =
     period === '24h' ? (ins?.change ? { ...ins.change, movers: ins.movers } : null)
     : !periods ? undefined
     : period === '7d' ? (periods.d7 as PeriodPerf | null) : (periods.d30 as PeriodPerf | null);
@@ -117,6 +117,7 @@ export default function Insights() {
               <Text tabular style={{ fontSize: 16, fontFamily: fontFamily.semibold, color: tone(perf.abs) }}>{pctTxt(perf.pct)}</Text>
             </View>
             {period !== '24h' ? <Text variant="caption" tone="tertiary">{t('insAtCurrent')}</Text> : null}
+            {perf.coverage != null && perf.coverage < 99.5 ? <Text variant="caption" tone="tertiary">{fill(t('insCoverage'), { pct: String(Math.round(perf.coverage)) })}</Text> : null}
             <Text variant="caption" tone="secondary" style={{ marginTop: 4 }}>{t('insContrib')}</Text>
             {perf.movers.length === 0 ? <Text variant="caption" tone="tertiary">{t('insNoChange')}</Text> : null}
             {perf.movers.slice(0, 5).map((m) => (
