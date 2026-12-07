@@ -142,14 +142,14 @@ async function writeStatusCache(address: string, st: RefStatus) {
   for (const k of keys.slice(0, Math.max(0, keys.length - 10))) delete all[k];
   await AsyncStorage.setItem(STATUS_KEY, JSON.stringify(all)).catch(() => {});
 }
-type Persisted = { registered: string[]; firstFreeUsed: string[] };
+type Persisted = { registered: string[]; /** Adresses ouvertes AVEC l'appareil déclaré au relais (versions récentes). */ deviced: string[]; firstFreeUsed: string[] };
 
 async function readPersisted(): Promise<Persisted> {
   try {
     const p = JSON.parse((await AsyncStorage.getItem(KEY)) ?? '{}') as Partial<Persisted>;
-    return { registered: Array.isArray(p.registered) ? p.registered : [], firstFreeUsed: Array.isArray(p.firstFreeUsed) ? p.firstFreeUsed : [] };
+    return { registered: Array.isArray(p.registered) ? p.registered : [], deviced: Array.isArray(p.deviced) ? p.deviced : [], firstFreeUsed: Array.isArray(p.firstFreeUsed) ? p.firstFreeUsed : [] };
   } catch {
-    return { registered: [], firstFreeUsed: [] };
+    return { registered: [], deviced: [], firstFreeUsed: [] };
   }
 }
 const writePersisted = (p: Persisted) => AsyncStorage.setItem(KEY, JSON.stringify(p)).catch(() => {});
@@ -220,9 +220,10 @@ export const useReferral = create<State>((set, get) => ({
     set({ loading: true });
     const p = await readPersisted();
     set({ firstFreeUsed: p.firstFreeUsed.includes(address.toLowerCase()) });
-    if (!p.registered.includes(address.toLowerCase())) {
-      const r = await api<{ code: string }>('/referral/register', { method: 'POST', body: JSON.stringify({ address }) });
-      if (r.ok) void writePersisted({ ...p, registered: [...p.registered, address.toLowerCase()].slice(-20) });
+    // Une fois par adresse ET avec l'appareil : le relais refuse qu'un filleul vienne de l'appareil de son parrain.
+    if (!p.deviced.includes(address.toLowerCase())) {
+      const r = await api<{ code: string }>('/referral/register', { method: 'POST', body: JSON.stringify({ address, device: await deviceId() }) });
+      if (r.ok) void writePersisted({ ...p, registered: [...p.registered, address.toLowerCase()].slice(-20), deviced: [...p.deviced, address.toLowerCase()].slice(-20) });
     }
     const r = await api<RefStatus>(`/referral/status?address=${encodeURIComponent(address)}`);
     if (get().address !== address) return; // compte changé entre-temps
@@ -246,7 +247,7 @@ export const useReferral = create<State>((set, get) => ({
       get().applyRate();
       return null;
     }
-    const map: Record<string, RedeemError> = { 'unknown code': 'unknown', 'own code': 'own', 'already referred': 'used', 'device used': 'used', circular: 'used', 'already swapped': 'swapped' };
+    const map: Record<string, RedeemError> = { 'unknown code': 'unknown', 'own code': 'own', 'already referred': 'used', 'device used': 'used', 'same device': 'own', circular: 'used', 'already swapped': 'swapped' };
     return map[r.error] ?? 'network';
   },
 

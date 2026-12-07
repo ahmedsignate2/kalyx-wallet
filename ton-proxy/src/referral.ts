@@ -141,4 +141,7 @@ export const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS ref_links_referrer ON ref_links (referrer)`,
   `CREATE TABLE IF NOT EXISTS ref_swaps (tx TEXT PRIMARY KEY, address TEXT NOT NULL, usd REAL NOT NULL, standard_bps INTEGER NOT NULL, applied_bps INTEGER NOT NULL, created_at INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS ref_swaps_address ON ref_swaps (address)`,
+  // Appareils d'où un wallet a ouvert son code : un filleul venu du même appareil que son parrain est refusé.
+  `CREATE TABLE IF NOT EXISTS ref_devices (address TEXT NOT NULL, device TEXT NOT NULL, first_seen INTEGER NOT NULL, PRIMARY KEY (address, device))`,
+  `CREATE INDEX IF NOT EXISTS ref_devices_device ON ref_devices (device)`,
 ];

@@ -752,6 +752,8 @@ async function referral(request: Request, url: URL, env: Env, corsHeaders: Recor
       if (!isAddress(b.address)) return reply(400, { error: 'bad address' });
       const code = await codeFor(b.address);
       await db.prepare('INSERT OR IGNORE INTO ref_codes (code, address, created_at) VALUES (?, ?, ?)').bind(code, addrKey(b.address), now).run();
+      // Appareil d'où le code est ouvert (facultatif : les anciennes versions de l'app ne l'envoient pas).
+      if (isDeviceId(b.device)) await db.prepare('INSERT OR IGNORE INTO ref_devices (address, device, first_seen) VALUES (?, ?, ?)').bind(addrKey(b.address), b.device, now).run();
       return reply(200, { code });
     }
 
@@ -763,6 +765,9 @@ async function referral(request: Request, url: URL, env: Env, corsHeaders: Recor
       const owner = await db.prepare('SELECT address FROM ref_codes WHERE code = ?').bind(b.code).first<{ address: string }>();
       if (!owner) return reply(404, { error: 'unknown code' });
       if (owner.address === key) return reply(409, { error: 'own code' });
+      // Jamais sur l'appareil du parrain : ni celui d'où il a ouvert son code, ni celui avec lequel il a saisi un code lui-même.
+      if (await db.prepare('SELECT 1 FROM ref_devices WHERE address = ? AND device = ?').bind(owner.address, b.device).first()) return reply(409, { error: 'same device' });
+      if (await db.prepare('SELECT 1 FROM ref_links WHERE address = ? AND device = ?').bind(owner.address, b.device).first()) return reply(409, { error: 'same device' });
       if (await db.prepare('SELECT 1 FROM ref_links WHERE address = ?').bind(key).first()) return reply(409, { error: 'already referred' });
       if (await db.prepare('SELECT 1 FROM ref_links WHERE device = ?').bind(b.device).first()) return reply(409, { error: 'device used' });
       if (await db.prepare('SELECT 1 FROM ref_swaps WHERE address = ?').bind(key).first()) return reply(409, { error: 'already swapped' });
