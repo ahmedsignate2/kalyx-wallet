@@ -233,6 +233,10 @@ interface SimulateResponse {
   fee_units?: string;
 }
 
+/** Routeur que Kalyx accepte de signer : v2 officiel (liste), pTON 2.1. Le verrouillage se vérifie à part. */
+const routerAccepted = (j: SimulateResponse): boolean =>
+  !!j.router_address && STONFI_ROUTERS.has(raw(j.router_address)) && j.router?.major_version === 2 && raw(j.router?.pton_master_address ?? STONFI_TON) === PTON_V2_1_MASTER;
+
 export interface StonfiQuoteParams {
   fromToken: string;
   toToken: string;
@@ -287,7 +291,7 @@ export async function getStonfiQuote(p: StonfiQuoteParams, fetchImpl: typeof fet
         .slice(0, 3);
       for (const pool of pools) {
         const r = await simulate(pool.address);
-        if (r.ok && r.j?.router_address && !r.j.router?.is_locked) {
+        if (r.ok && r.j?.router_address && !r.j.router?.is_locked && routerAccepted(r.j)) {
           ok = true;
           j = r.j;
           break;
