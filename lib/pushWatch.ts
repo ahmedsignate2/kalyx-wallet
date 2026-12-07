@@ -12,8 +12,8 @@ export const PUSH_SLUG: Record<string, string> = {
 export type PushWatch = { chain: string; address: string };
 
 /**
- * Adresses à surveiller : le compte actif, sur Solana, TON et Bitcoin (si le compte en a une) et sur les réseaux EVM où
- * le portefeuille détient quelque chose. Sans information, Ethereum et Base. Au plus `MAX_WATCH`.
+ * Adresses à surveiller : le compte actif, sur Solana, TON et Bitcoin (si le compte en a une) et sur Ethereum, Base et les autres
+ * réseaux EVM où le portefeuille détient quelque chose. Au plus `MAX_WATCH`.
  */
 export function watchList(opts: { evmAddress?: string; solAddress?: string; tonAddress?: string; btcAddress?: string; heldChains: string[] }): PushWatch[] {
   const out: PushWatch[] = [];
@@ -22,7 +22,8 @@ export function watchList(opts: { evmAddress?: string; solAddress?: string; tonA
   if (opts.btcAddress) out.push({ chain: 'btc-mainnet', address: opts.btcAddress });
   if (opts.evmAddress) {
     const held = opts.heldChains.map((c) => PUSH_SLUG[c]).filter((s): s is string => !!s && s !== 'solana-mainnet' && s !== 'ton-mainnet' && s !== 'btc-mainnet');
-    const evm = [...new Set(held.length ? held : ['eth-mainnet', 'base-mainnet'])];
+    // Ethereum et Base toujours : un premier dépôt arrive sur un réseau où le solde est encore nul, donc « non détenu ».
+    const evm = [...new Set(['eth-mainnet', 'base-mainnet', ...held])];
     for (const chain of evm) out.push({ chain, address: opts.evmAddress });
   }
   return out.slice(0, MAX_WATCH);
