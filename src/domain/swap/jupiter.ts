@@ -157,6 +157,12 @@ export async function getJupiterQuote(params: QuoteParams): Promise<SwapQuote | 
       });
     }
     const feeAccount = feeBps === 0 ? null : await feeAccountFor(inputMint, outputMint);
+    /*
+     * Pas de compte de commission pour cette paire (ni SOL, ni USDC, ni USDT) : Jupiter ne pourrait prélever RIEN, et
+     * son prix, sans commission, battrait celui de LI.FI qui en prend une. On renonce donc à Jupiter pour cette paire
+     * plutôt que de laisser passer un échange gratuit ; LI.FI couvre Solana.
+     */
+    if (feeBps > 0 && !feeAccount) throw new SwapError('NO_ROUTE', 'Jupiter : pas de compte de commission pour cette paire');
     const data = await fetchQuote(feeAccount ? feeBps : 0);
     // Le fee n'est réellement appliqué que si Jupiter le confirme dans sa réponse.
     const appliedFeeBps = feeAccount ? Number(data.platformFee?.feeBps ?? 0) : 0;

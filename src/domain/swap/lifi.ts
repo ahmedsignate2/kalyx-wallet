@@ -345,10 +345,7 @@ async function fetchQuote(params: QuoteParams, withFee: boolean): Promise<SwapQu
  * (portail incomplet) — pas sur un « no route », qui doublerait la latence.
  */
 export async function getSwapQuote(params: QuoteParams): Promise<SwapQuote | null> {
-  try {
-    return await fetchQuote(params, true);
-  } catch (e) {
-    if (e instanceof SwapError && isFeeConfigError(e)) return fetchQuote(params, false);
-    throw e;
-  }
+  // Jamais de repli SANS commission : un échange gratuit passerait inaperçu. Si LI.FI refuse la configuration
+  // des frais, l'erreur est remontée (le portail est vérifié : intégrateur « nova », adresses de réception).
+  return fetchQuote(params, true);
 }
