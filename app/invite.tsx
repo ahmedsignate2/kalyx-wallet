@@ -12,6 +12,7 @@ import QRCode from 'react-native-qrcode-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable as KPressable, Button, Screen, Sheet, CopyGlyph, useCopyFlash } from '../ui/kit';
 import { HeadRound } from '../ui/TabHeader';
+import { ConfirmUnlock } from '../ui/ConfirmUnlock';
 import { KalyxLogo } from '../ui/KalyxLogo';
 import { Icon } from '../ui/icon';
 import { fonts, useTheme } from '../ui/theme';
@@ -21,6 +22,8 @@ import { useT } from '../lib/settingsStore';
 import { fill } from '../lib/i18n';
 import { useWallet } from '../lib/walletStore';
 import { AMBASSADOR_FRIENDS, BETA_FRIENDS, GOLD_FRIENDS, REF_TIERS, fmtBps, isReferralCode, nextTier, normalizeCode, referralAddress, referralCode, referralLink, useReferral, REF_CODE_LEN, type RedeemError } from '../lib/referral';
+import { enrollPartner, isPartnerCode, normalizePartnerCode, type PartnerError } from '../lib/partnerEnroll';
+import { isWalletError } from '../src';
 import { STANDARD_FEE_BPS } from '../src/domain/swap/feeRate';
 
 /** Groupe Telegram des bêta-testeurs (même lien que l'écran Suggérer). */
@@ -53,6 +56,8 @@ export default function Invite() {
   const [error, setError] = useState<string | null>(null);
   const [thanks, setThanks] = useState<string | null>(null);
   const [friendsOpen, setFriendsOpen] = useState(false);
+  // Code d'inscription partenaire en attente de déverrouillage (signature du wallet).
+  const [partnerCode, setPartnerCode] = useState<string | null>(null);
   const friends = status?.friends ?? [];
   const canRedeem = !redeemed && status?.canRedeem !== false;
   const badge = activeFriends >= GOLD_FRIENDS ? t('refBadgeGold') : activeFriends >= AMBASSADOR_FRIENDS ? t('refBadgeAmbassador') : null;
@@ -73,6 +78,7 @@ export default function Invite() {
     toast.success(t('copied'), t('linkCopied'));
   };
   const submit = async () => {
+    if (isPartnerCode(input)) return setPartnerCode(normalizePartnerCode(input));
     const c = normalizeCode(input);
     if (!isReferralCode(c)) return setError(t('refCodeInvalid'));
     if (c === code) return setError(t('refCodeOwn'));
@@ -283,7 +289,7 @@ export default function Invite() {
           <Text style={{ fontSize: 22, fontFamily: fonts.bold, color: colors.text }}>{t('refEnterCode')}</Text>
           <TextInput
             value={input}
-            onChangeText={(v) => { setInput(normalizeCode(v).slice(0, REF_CODE_LEN)); setError(null); }}
+            onChangeText={(v) => { const n = normalizeCode(v); setInput(n.startsWith('KP') ? n.slice(0, 18) : n.slice(0, REF_CODE_LEN)); setError(null); }}
             autoCapitalize="characters"
             autoCorrect={false}
             autoFocus
@@ -293,7 +299,7 @@ export default function Invite() {
             style={[{ height: 62, borderRadius: 14, backgroundColor: colors.surface2, paddingHorizontal: 20, fontSize: 22, letterSpacing: 4, fontFamily: fonts.bold, color: colors.text, borderWidth: 1, borderColor: error ? colors.danger : 'transparent' }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null]}
           />
           {error ? <Text style={{ fontSize: 14, color: colors.danger }}>{error}</Text> : null}
-          <Button label={t('refValidate')} onPress={() => void submit()} loading={busy} disabled={input.length !== REF_CODE_LEN || busy} />
+          <Button label={t('refValidate')} onPress={() => void submit()} loading={busy} disabled={(input.length !== REF_CODE_LEN && !isPartnerCode(input)) || busy} />
         </View>
       </Sheet>
 
@@ -308,6 +314,35 @@ export default function Invite() {
           <Button label={t('refThanksCta')} onPress={() => setThanks(null)} style={{ alignSelf: 'stretch', marginTop: 6 }} />
         </View>
       </Sheet>
+
+      {/* Code d'inscription partenaire : le wallet le signe (déverrouillage), le relais vérifie qu'il est neuf. */}
+      <ConfirmUnlock
+        visible={!!partnerCode}
+        title={t('partnerTitle')}
+        perform={async (unlock) => {
+          if (!partnerCode) return;
+          let err: PartnerError | null;
+          try {
+            err = await enrollPartner(unlock, partnerCode, address);
+          } catch (e) {
+            // Code PIN faux ou biométrie refusée : la fenêtre de déverrouillage gère.
+            if (isWalletError(e) && ['WRONG_PIN', 'BIOMETRIC_REFUSED', 'BIOMETRIC_NOT_SET'].includes(e.code)) throw e;
+            err = 'network';
+          }
+          if (err) {
+            haptic.error();
+            const key = { code: 'partnerErrCode', new: 'partnerErrNew', wait: 'partnerErrWait', network: 'refErrNetwork' } as const;
+            setError(t(key[err]));
+            return;
+          }
+          haptic.success();
+          setEntry(false);
+          setInput('');
+          toast.success(t('partnerDone'));
+        }}
+        onDone={() => setPartnerCode(null)}
+        onCancel={() => setPartnerCode(null)}
+      />
     </>
   );
 }

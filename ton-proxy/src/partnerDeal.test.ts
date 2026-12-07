@@ -115,3 +115,9 @@ test("l'ordre des lignes en entrée ne change pas le résultat", () => {
   assert.deepEqual(a, b);
   assert.deepEqual(a.counted.map((c) => c.tx), ['t1', 't2']);
 });
+
+test('filleul écarté pour un lien d\'argent avec le partenaire (vu sur la chaîne)', () => {
+  const s = statement(DEAL, [link(A, 'dev-a-000000000000000000'), link(B, 'dev-b-000000000000000000')], [swap('t1', A, 5000), swap('t2', B, 5000)], dev, [{ address: A.toUpperCase().replace('0X', '0x'), reason: "a reçu de l'argent du partenaire" }]);
+  assert.deepEqual(s.counted.map((c) => c.tx), ['t2']);
+  assert.equal(s.refusedReferees[0].reason, "a reçu de l'argent du partenaire");
+});

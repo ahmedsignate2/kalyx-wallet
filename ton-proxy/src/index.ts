@@ -22,6 +22,7 @@ import { MAX_HOOK_BYTES, nextCursor, parseHookReceipts, parseHooks, SAFETY_EVERY
 import { publicCanServe, publicNodes, raceNodes, staleAllowed, STALE_SECONDS, validReply } from './rpcFallback';
 import { ambassadorVerdict, claimMessage, NFT_SCHEMA, COLLECTIONS, CORE_PROGRAM, compileMessage, freshSigner, importSigner, inLaunchWindow, isBetaCode, isNftKind, isSolAddress, launchVerdict, mintIx, NFT_DESCRIPTIONS, NFT_NAMES, PENDING_MS, serializeTx, sign, toBase64, LAUNCH_CAP, LAUNCH_START, type NftKind, type Verdict } from './nft';
 import { recoverSigner } from './evmSig';
+import { dealWindow, enrollMessage, enrollVerdict, MAX_FAILED_PER_HOUR, parseEnroll, partnerCodeHash, PARTNER_SCHEMA, walletIsFresh } from './partnerEnroll';
 import { API_HOST, buyParams, canonicalIp, isTxId, quoteQuery, signedBuyUrl, trimCurrencies, trimQuote, trimRegion, trimTx, type MoonpayEnvName } from './moonpay';
 
 export interface Env {
@@ -101,6 +102,7 @@ export default {
     }
     if (url.pathname.startsWith('/referral/')) return referral(request, url, env, corsHeaders);
     if (url.pathname === '/hook/alchemy') return alchemyHook(request, env, ctx);
+    if (url.pathname.startsWith('/partner/')) return partnerRoute(request, url, env, corsHeaders);
     if (url.pathname.startsWith('/push/')) return pushRoute(request, url, env, ctx, corsHeaders);
     if (url.pathname.startsWith('/kalyx-nft/')) return kalyxNft(request, url, env, corsHeaders);
     if (url.pathname.startsWith('/rpc/')) return rpc(request, url, env, ctx, corsHeaders);
@@ -681,7 +683,7 @@ async function referral(request: Request, url: URL, env: Env, corsHeaders: Recor
     if (!success) return json(429, { error: 'rate limited' }, { ...corsHeaders, 'retry-after': '10' });
   }
   if (!refSchemaReady) {
-    await db.batch(SCHEMA.map((q) => db.prepare(q)));
+    await db.batch([...SCHEMA, ...PARTNER_SCHEMA].map((q) => db.prepare(q)));
     for (const m of MIGRATIONS) {
       try {
         await db.prepare(m).run();
@@ -765,6 +767,8 @@ async function referral(request: Request, url: URL, env: Env, corsHeaders: Recor
       const owner = await db.prepare('SELECT address FROM ref_codes WHERE code = ?').bind(b.code).first<{ address: string }>();
       if (!owner) return reply(404, { error: 'unknown code' });
       if (owner.address === key) return reply(409, { error: 'own code' });
+      // Un partenaire inscrit ne peut jamais être filleul de personne.
+      if (await db.prepare('SELECT 1 FROM partner_deals WHERE partner = ?').bind(key).first()) return reply(409, { error: 'partner' });
       // Jamais sur l'appareil du parrain : ni celui d'où il a ouvert son code, ni celui avec lequel il a saisi un code lui-même.
       if (await db.prepare('SELECT 1 FROM ref_devices WHERE address = ? AND device = ?').bind(owner.address, b.device).first()) return reply(409, { error: 'same device' });
       if (await db.prepare('SELECT 1 FROM ref_links WHERE address = ? AND device = ?').bind(owner.address, b.device).first()) return reply(409, { error: 'same device' });
@@ -1323,5 +1327,74 @@ async function alchemyHook(request: Request, env: Env, _ctx: ExecutionContext): 
     return reply(200, { ok: true, notified: per.size });
   } catch {
     return reply(502, { error: 'hook unavailable' });
+  }
+}
+
+/* ── Accord partenaire : inscription par code à usage unique, voir src/partnerEnroll.ts ──────────────── */
+
+const PARTNER_NETWORKS = ['eth-mainnet', 'base-mainnet', 'bnb-mainnet', 'polygon-mainnet', 'arb-mainnet', 'opt-mainnet', 'avax-mainnet'];
+
+async function partnerRoute(request: Request, url: URL, env: Env, corsHeaders: Record<string, string>): Promise<Response> {
+  const reply = (status: number, body: unknown) => json(status, body, { ...corsHeaders, 'cache-control': 'no-store' });
+  const db = env.REF_DB;
+  if (!db || !env.ALCHEMY_KEY) return reply(503, { error: 'not configured' });
+  if (url.pathname !== '/partner/enroll') return reply(404, { error: 'not found' });
+  if (request.method !== 'POST') return reply(405, { error: 'method not allowed' });
+  const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
+  if (env.LIMITER_WRITE) {
+    const { success } = await env.LIMITER_WRITE.limit({ key: `partner:${ip}` });
+    if (!success) return json(429, { error: 'rate limited' }, { ...corsHeaders, 'retry-after': '10' });
+  }
+  if (Number(request.headers.get('content-length') ?? '0') > 2048) return reply(413, { error: 'body too large' });
+  const now = Date.now();
+  const who = await sha256(`kalyx-partner-ip:${ip}`);
+  try {
+    await db.batch(PARTNER_SCHEMA.map((q) => db.prepare(q)));
+    await db.prepare('DELETE FROM partner_attempts WHERE at < ?').bind(now - 3_600_000).run();
+    const failed = await db.prepare('SELECT COUNT(*) AS n FROM partner_attempts WHERE who = ? AND at > ?').bind(who, now - 3_600_000).first<{ n: number }>();
+    if ((failed?.n ?? 0) >= MAX_FAILED_PER_HOUR) return json(429, { error: 'too many attempts' }, { ...corsHeaders, 'retry-after': '600' });
+    /** Toute réponse d'échec est comptée : un code ne se devine pas par essais successifs. */
+    const refuse = async (status: number, error: string) => {
+      await db.prepare('INSERT INTO partner_attempts (who, at) VALUES (?, ?)').bind(who, now).run();
+      return reply(status, { error });
+    };
+    const p = parseEnroll(await request.json().catch(() => null));
+    if (!p.ok) return refuse(400, p.error);
+    const { code, address, device, sig } = p.value;
+    const hash = await partnerCodeHash(code);
+    const row = await db.prepare('SELECT status, expires_at FROM partner_deals WHERE code_hash = ?').bind(hash).first<{ status: string; expires_at: number }>();
+    const verdict = enrollVerdict(row, now);
+    if (verdict !== 'ok') return refuse(verdict === 'unknown' ? 404 : 409, verdict === 'unknown' ? 'unknown code' : `code ${verdict}`);
+    // 1) La clé du wallet a bien signé ce code, ce wallet et cet appareil.
+    const signer = await recoverSigner(enrollMessage(code, address, device), sig, `https://eth-mainnet.g.alchemy.com/v2/${env.ALCHEMY_KEY}`);
+    if (signer !== address) return refuse(400, 'bad signature');
+    // 2) Wallet neuf : aucune transaction sortante, jamais, sur aucun des 7 réseaux. Réseau muet = refus.
+    const nonces = await Promise.all(
+      PARTNER_NETWORKS.map(async (slug) => {
+        const u = upstreamUrl('alchemy', slug, { alchemy: env.ALCHEMY_KEY });
+        if (!u) return null;
+        try {
+          const res = await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_getTransactionCount', params: [address, 'latest'] }) });
+          return parseHex(((await res.json().catch(() => null)) as { result?: unknown } | null)?.result);
+        } catch {
+          return null;
+        }
+      }),
+    );
+    if (!walletIsFresh(nonces, PARTNER_NETWORKS.length)) return refuse(409, 'wallet not new');
+    // 3) Ni déjà filleul, ni déjà lié à un autre accord.
+    if (await db.prepare('SELECT 1 FROM ref_links WHERE address = ?').bind(address).first()) return refuse(409, 'already referred');
+    if (await db.prepare('SELECT 1 FROM partner_deals WHERE partner = ?').bind(address).first()) return refuse(409, 'already enrolled');
+    // 4) Le code est brûlé en une seule opération : deux demandes en même temps ne peuvent pas toutes deux réussir.
+    const claim = await db.prepare("UPDATE partner_deals SET status = 'used', partner = ?, device = ?, enrolled_at = ? WHERE code_hash = ? AND status = 'open' AND expires_at > ?").bind(address, device, now, hash, now).run();
+    if ((claim.meta?.changes ?? 0) !== 1) return refuse(409, 'code used');
+    await db.batch([
+      db.prepare('INSERT OR IGNORE INTO ref_codes (code, address, created_at) VALUES (?, ?, ?)').bind(await codeFor(address), addrKey(address), now),
+      db.prepare('INSERT OR IGNORE INTO ref_devices (address, device, first_seen) VALUES (?, ?, ?)').bind(addrKey(address), device, now),
+    ]);
+    const w = dealWindow(now);
+    return reply(200, { ok: true, code: await codeFor(address), startMs: w.startMs, endMs: w.endMs });
+  } catch {
+    return reply(502, { error: 'partner unavailable' });
   }
 }

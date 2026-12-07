@@ -70,8 +70,9 @@ export const commissionCents = (usd: number, appliedBps: number): number => Math
 /**
  * `partnerDevices` : appareils connus du partenaire (déclarés à l'inscription de son code, ou saisis par lui comme filleul).
  * `links` et `swaps` : lignes de D1, sans filtre : c'est ce module qui filtre.
+ * `blocked` : filleuls écartés pour une raison trouvée ailleurs (argent échangé avec le partenaire, vu sur la chaîne).
  */
-export function statement(deal: Deal, links: LinkRow[], swaps: SwapRow[], partnerDevices: string[]): Statement {
+export function statement(deal: Deal, links: LinkRow[], swaps: SwapRow[], partnerDevices: string[], blocked: RefereeNote[] = []): Statement {
   const out: Statement = { counted: [], excluded: [], refusedReferees: [], eligibleReferees: [], commissionCents: 0, payoutCents: 0, capReached: false, warnings: [] };
   const bad = validDeal(deal);
   if (bad) {
@@ -86,6 +87,7 @@ export function statement(deal: Deal, links: LinkRow[], swaps: SwapRow[], partne
   const partnerReferrers = new Set(links.filter((l) => addrKey(l.address) === partner).map((l) => addrKey(l.referrer)));
   if (devices.size === 0) out.warnings.push("aucun appareil connu pour le partenaire : le contrôle « même appareil » est impossible, à régler avant de payer");
 
+  const blockedBy = new Map(blocked.map((b) => [addrKey(b.address), b.reason]));
   const seenDevices = new Set<string>();
   const eligible = new Set<string>();
   for (const l of links) {
@@ -93,6 +95,7 @@ export function statement(deal: Deal, links: LinkRow[], swaps: SwapRow[], partne
     const a = addrKey(l.address);
     const refuse = (reason: string) => out.refusedReferees.push({ address: a, reason });
     if (a === partner) refuse('le partenaire lui-même');
+    else if (blockedBy.has(a)) refuse(blockedBy.get(a)!);
     else if (!inWindow(l.created_at, deal)) refuse('inscrit hors de la période');
     else if (devices.has(l.device)) refuse('même appareil que le partenaire');
     else if (partnerReferrers.has(a)) refuse('a parrainé le partenaire');
