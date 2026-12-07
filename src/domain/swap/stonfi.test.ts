@@ -75,6 +75,31 @@ describe('STON.fi : garde-fous', () => {
     await expect(getStonfiQuote(base, api({ offer_units: '5' }))).rejects.toMatchObject({ code: 'PROVIDER_UNAVAILABLE' });
   });
 
+  it('routeur verrouillé : devis refait sur un pool actif et profond, sinon pas de route', async () => {
+    const PTON_MASTER = 'EQBnGWMCf3-FZZq1W4IWcWiGAc3PHuZ0_H-7sad2oY00o83S';
+    const good = { offer_units: '100000000', ask_units: '83277', min_ask_units: '82444', offer_jetton_wallet: PTON_W, ask_jetton_wallet: USDT_W_ROUTER, router_address: ROUTER, router: { major_version: 2, pton_master_address: PTON_MASTER, is_locked: false } };
+    const locked = { ...good, router: { ...good.router, is_locked: true } };
+    const calls: string[] = [];
+    const api = (pools: object[], simulateByPool: Record<string, object>) =>
+      (async (url: string) => {
+        calls.push(url);
+        if (url.includes('/v1/pools/by_market/')) return { ok: true, json: async () => ({ pool_list: pools }) };
+        const pool = new URL(url).searchParams.get('pool_address');
+        return { ok: true, json: async () => (pool ? simulateByPool[pool] ?? locked : locked) };
+      }) as unknown as typeof fetch;
+    const base = { fromToken: 'ton', toToken: 'EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs', fromAmount: 100_000_000n, fromAddress: USER, nowSeconds: NOW };
+    // Le plus profond d'abord (le pool minuscule du routeur verrouillé n'est pas retenu), le déprécié est ignoré.
+    const pools = [{ address: 'POOL_TINY', lp_total_supply_usd: '9' }, { address: 'POOL_DEEP', lp_total_supply_usd: '3800000' }, { address: 'POOL_OLD', deprecated: true, lp_total_supply_usd: '9999999' }];
+    const q = await getStonfiQuote(base, api(pools, { POOL_DEEP: good }));
+    expect(q?.toAmountMin).toBe(82444n);
+    expect(calls.some((u) => u.includes('pool_address=POOL_DEEP'))).toBe(true);
+    expect(calls.some((u) => u.includes('pool_address=POOL_OLD'))).toBe(false);
+    // Tous les pools sur routeur verrouillé : refus net.
+    await expect(getStonfiQuote(base, api(pools, {}))).rejects.toMatchObject({ code: 'NO_ROUTE' });
+    // Liste de pools illisible : refus net aussi.
+    await expect(getStonfiQuote(base, (async () => { throw new Error('réseau'); }) as unknown as typeof fetch)).rejects.toBeDefined();
+  });
+
   it('échange depuis TON : le portefeuille pTON doit être celui du routeur, relu sur la chaîne', async () => {
     const tx = { messages: [{ ...buildSwapMessage({ user: USER, router: ROUTER, offerIsTon: true, offerJettonWallet: PTON_W, askJettonWallet: USDT_W_ROUTER, askIsTon: false, offerAmount: 1n, minAskAmount: 1n, nowSeconds: NOW }) }], router: Address.parse(ROUTER).toRawString(), ptonWallet: Address.parse(PTON_W).toRawString() };
     const ok = async (owner: string, master: string) => (Address.parse(owner).toRawString() === tx.router && master === PTON_V2_1_MASTER ? Address.parse(PTON_W).toRawString() : null);

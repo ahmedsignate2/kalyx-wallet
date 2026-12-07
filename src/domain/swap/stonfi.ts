@@ -228,7 +228,7 @@ interface SimulateResponse {
   offer_jetton_wallet?: string;
   ask_jetton_wallet?: string;
   router_address?: string;
-  router?: { major_version?: number; pton_master_address?: string };
+  router?: { major_version?: number; pton_master_address?: string; is_locked?: boolean };
   price_impact?: string;
   fee_units?: string;
 }
@@ -263,9 +263,42 @@ export async function getStonfiQuote(p: StonfiQuoteParams, fetchImpl: typeof fet
     referral_address: TON_FEE_RECIPIENT,
     referral_fee_bps: String(tonFeeBps()),
   });
-  const res = await withTimeout(fetchImpl(`${API}/v1/swap/simulate?${qs}`, { method: 'POST' }), TIMEOUT, () => new SwapError('NETWORK', 'STON.fi : délai dépassé'));
-  const j = (await res.json().catch(() => null)) as SimulateResponse | null;
-  if (!res.ok || !j?.router_address || !j.min_ask_units || !j.ask_jetton_wallet || !j.offer_jetton_wallet) {
+  const simulate = async (pool?: string): Promise<{ ok: boolean; j: SimulateResponse | null }> => {
+    const q = new URLSearchParams(qs);
+    if (pool) q.set('pool_address', pool);
+    const res = await withTimeout(fetchImpl(`${API}/v1/swap/simulate?${q}`, { method: 'POST' }), TIMEOUT, () => new SwapError('NETWORK', 'STON.fi : délai dépassé'));
+    return { ok: res.ok, j: (await res.json().catch(() => null)) as SimulateResponse | null };
+  };
+  let { ok, j } = await simulate();
+  /*
+   * STON.fi choisit parfois, surtout pour un petit montant, un pool d'un routeur VERROUILLÉ : l'échange est alors
+   * REFUSÉ et REMBOURSÉ (code `transfer_bounce_locked`) sans rien rapporter. On cherche un pool profond sur un
+   * routeur actif et on refait le devis dessus ; sinon, pas de route plutôt qu'un échange condamné.
+   */
+  if (ok && j?.router?.is_locked) {
+    ok = false;
+    j = null;
+    try {
+      const pr = await withTimeout(fetchImpl(`${API}/v1/pools/by_market/${qs.get('offer_address')}/${qs.get('ask_address')}`), TIMEOUT, () => new SwapError('NETWORK', 'STON.fi : délai dépassé'));
+      const list = ((await pr.json().catch(() => null)) as { pool_list?: { address?: string; deprecated?: boolean; lp_total_supply_usd?: string }[] } | null)?.pool_list ?? [];
+      const pools = list
+        .filter((x) => !x.deprecated && typeof x.address === 'string')
+        .sort((a, b) => Number(b.lp_total_supply_usd ?? 0) - Number(a.lp_total_supply_usd ?? 0))
+        .slice(0, 3);
+      for (const pool of pools) {
+        const r = await simulate(pool.address);
+        if (r.ok && r.j?.router_address && !r.j.router?.is_locked) {
+          ok = true;
+          j = r.j;
+          break;
+        }
+      }
+    } catch {
+      /* aucun pool actif trouvé */
+    }
+    if (!ok) throw new SwapError('NO_ROUTE', 'STON.fi : aucun pool actif pour cette paire');
+  }
+  if (!ok || !j?.router_address || !j.min_ask_units || !j.ask_jetton_wallet || !j.offer_jetton_wallet) {
     throw new SwapError('NO_ROUTE', 'STON.fi : aucune route');
   }
   if (BigInt(j.offer_units ?? '0') !== p.fromAmount) throw new SwapError('PROVIDER_UNAVAILABLE', 'STON.fi : montant du devis incohérent');
