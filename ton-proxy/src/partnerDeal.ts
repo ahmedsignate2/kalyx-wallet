@@ -7,7 +7,7 @@
  * Règles, toutes appliquées ici :
  *  - un filleul ne compte que s'il a saisi le code du partenaire PENDANT la période ;
  *  - jamais le partenaire lui-même, jamais un appareil du partenaire, jamais un parrain du partenaire ;
- *  - un échange ne compte que s'il est dans la période, vérifié par le relais, et sa commission atteint le minimum ;
+ *  - un échange ne compte que s'il est dans la période, vérifié par le relais, et que le swap vaut au moins le minimum (5 $) ;
  *  - la part du partenaire est un pourcentage de la commission, et le total versé ne dépasse jamais le plafond ;
  *  - tous les montants sont des entiers en CENTIMES : aucune erreur d'arrondi flottant.
  */
@@ -21,16 +21,16 @@ export type Deal = {
   endMs: number;
   /** Part de la commission reversée, en points de base (5000 = 50 %). */
   shareBps: number;
-  /** Un échange dont la commission est plus petite ne compte pas (centimes). */
-  minCommissionCents: number;
+  /** Un swap qui vaut moins que ce montant ne compte pas (dollars). Le minimum porte sur le swap, pas sur la commission. */
+  minSwapUsd: number;
   /** Total maximal reversé au partenaire (centimes). */
   capCents: number;
   /** Au-delà, le montant déclaré par l'app est jugé suspect et l'échange est mis de côté (dollars). */
   maxSwapUsd: number;
 };
 
-/** Valeurs de l'accord décidé : 50 %, commission d'au moins 5 $ par échange, 200 $ au plus au total. */
-export const DEFAULT_DEAL = { shareBps: 5000, minCommissionCents: 500, capCents: 20_000, maxSwapUsd: 100_000 } as const;
+/** Valeurs de l'accord décidé : 50 % de la commission, swaps d'au moins 5 $, 200 $ au plus au total. */
+export const DEFAULT_DEAL = { shareBps: 5000, minSwapUsd: 5, capCents: 20_000, maxSwapUsd: 100_000 } as const;
 
 export type LinkRow = { address: string; referrer: string; device: string; created_at: number };
 export type SwapRow = { tx: string; address: string; usd: number; applied_bps: number; created_at: number };
@@ -56,7 +56,7 @@ export type Statement = {
 const validDeal = (d: Deal): string | null => {
   if (!d.partner || !Number.isFinite(d.startMs) || !Number.isFinite(d.endMs) || !(d.endMs > d.startMs)) return 'période invalide';
   if (!Number.isInteger(d.shareBps) || d.shareBps < 0 || d.shareBps > 10_000) return 'part invalide';
-  if (!Number.isInteger(d.minCommissionCents) || d.minCommissionCents < 0) return 'minimum invalide';
+  if (!(d.minSwapUsd >= 0) || !Number.isFinite(d.minSwapUsd)) return 'minimum invalide';
   if (!Number.isInteger(d.capCents) || d.capCents < 0) return 'plafond invalide';
   if (!(d.maxSwapUsd > 0)) return 'montant maximal invalide';
   return null;
@@ -127,14 +127,19 @@ export function statement(deal: Deal, links: LinkRow[], swaps: SwapRow[], partne
       let c: number | null = null;
       if (proofs) {
         const proven = proofs[s.tx];
-        if (typeof proven === 'number' && Number.isInteger(proven) && proven > 0) c = proven;
-        else skip('commission non prouvée sur la blockchain');
+        if (!(typeof proven === 'number' && Number.isInteger(proven) && proven > 0)) skip('commission non prouvée sur la blockchain');
+        else if (!(Number.isInteger(s.applied_bps) && s.applied_bps > 0 && s.applied_bps <= 1000)) skip('taux invalide');
+        // Le montant déclaré par l'app n'est pas fiable : on déduit la valeur du swap de la commission lue sur la chaîne.
+        // Borne haute (+1 centime) pour ne pas écarter à tort un swap pile au minimum à cause de l'arrondi.
+        else if (((proven + 1) * 100) / s.applied_bps < deal.minSwapUsd) skip('swap sous le minimum');
+        else c = proven;
       } else if (!(typeof s.usd === 'number' && Number.isFinite(s.usd) && s.usd > 0)) skip('montant invalide');
       else if (s.usd > deal.maxSwapUsd) skip('montant déclaré suspect, à vérifier à la main');
       else if (!(Number.isInteger(s.applied_bps) && s.applied_bps >= 0 && s.applied_bps <= 1000)) skip('taux invalide');
+      else if (s.usd < deal.minSwapUsd) skip(`swap sous le minimum (${s.usd.toFixed(2)} $)`);
       else c = commissionCents(s.usd, s.applied_bps);
       if (c !== null) {
-        if (c < deal.minCommissionCents) skip(`commission sous le minimum (${(c / 100).toFixed(2)} $)`);
+        if (c <= 0) skip('aucune commission sur cet échange');
         else if (remaining <= 0) skip('plafond atteint');
         else {
           const share = Math.min(Math.floor((c * deal.shareBps) / 10_000), remaining);

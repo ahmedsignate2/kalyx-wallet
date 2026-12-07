@@ -22,7 +22,7 @@ test('commission en centimes entiers, arrondie vers le bas', () => {
   assert.equal(dollars(1234), '12.34 $');
 });
 
-test('cas simple : 50 % de la commission, minimum 5 $ atteint', () => {
+test('cas simple : 50 % de la commission, swap au-dessus de 5 $', () => {
   const s = statement(DEAL, [link(A, 'dev-a-000000000000000000')], [swap('t1', A, 2000)], dev);
   assert.equal(s.counted.length, 1);
   assert.equal(s.commissionCents, 1000);
@@ -30,8 +30,8 @@ test('cas simple : 50 % de la commission, minimum 5 $ atteint', () => {
   assert.deepEqual(s.warnings, []);
 });
 
-test('minimum : une commission de 4,99 $ ne compte pas, 5,00 $ compte', () => {
-  const s = statement(DEAL, [link(A, 'dev-a-000000000000000000')], [swap('t1', A, 999.99), swap('t2', A, 1000)], dev);
+test('minimum : un swap de 4,99 $ ne compte pas, 5,00 $ compte', () => {
+  const s = statement(DEAL, [link(A, 'dev-a-000000000000000000')], [swap('t1', A, 4.99), swap('t2', A, 5)], dev);
   assert.equal(s.counted.map((c) => c.tx).join(), 't2');
   assert.match(s.excluded[0].reason, /minimum/);
 });
@@ -86,7 +86,7 @@ test('transaction en double, montant suspect, taux invalide, gratuit', () => {
   const why = Object.fromEntries(s.excluded.map((e) => [e.tx, e.reason]));
   assert.match(why.t2, /suspect/);
   assert.equal(why.t3, 'taux invalide');
-  assert.match(why.t4, /minimum/);
+  assert.match(why.t4, /aucune commission/);
   assert.equal(why.t5, 'montant invalide');
   assert.equal(why.t6, 'montant invalide');
   assert.equal(s.excluded.filter((e) => e.reason === 'transaction en double').length, 1);
@@ -124,8 +124,8 @@ test('filleul écarté pour un lien d\'argent avec le partenaire (vu sur la cha�
 
 test('avec preuves : seule la commission lue sur la blockchain compte, jamais le montant déclaré', () => {
   const swaps = [swap('t1', A, 5_000_000, 50, day(2)), swap('t2', A, 3, 50, day(3)), swap('t3', A, 100, 50, day(4))];
-  const s = statement(DEAL, [link(A, 'dev-a-000000000000000000')], swaps, dev, [], { t1: 1_000, t2: 600, t3: 499 });
-  // t1 déclaré 5 000 000 $ mais prouvé 10,00 $ -> part 5,00 $ ; t2 déclaré 3 $ mais prouvé 6,00 $ -> part 3,00 $ ; t3 sous le minimum
+  const s = statement(DEAL, [link(A, 'dev-a-000000000000000000')], swaps, dev, [], { t1: 1_000, t2: 600, t3: 1 });
+  // t1 déclaré 5 000 000 $ mais prouvé 10,00 $ -> part 5,00 $ ; t2 déclaré 3 $ mais prouvé 6,00 $ -> part 3,00 $ ; t3 prouvé 1 centime à 0,50 % = swap d'environ 2 $, sous le minimum de 5 $
   assert.deepEqual(s.counted.map((c) => [c.tx, c.commissionCents, c.shareCents]), [['t1', 1_000, 500], ['t2', 600, 300]]);
   assert.equal(s.payoutCents, 800);
   assert.match(s.excluded[0].reason, /minimum/);
@@ -149,4 +149,11 @@ test('avec preuves : preuve invalide (négative, décimale, texte) = pas de preu
   const s = statement(DEAL, [link(A, 'dev-a-000000000000000000')], swaps, dev, [], { t1: -1000, t2: 1000.5, t3: '1000' as unknown as number });
   assert.equal(s.counted.length, 0);
   assert.equal(s.excluded.length, 3);
+});
+
+test('minimum sur le swap : en mode preuves, la valeur vient de la commission lue, pas du montant déclaré', () => {
+  // déclaré 1 000 $ mais commission prouvée de 1 centime à 0,50 % : le swap vaut environ 2 $, il ne compte pas
+  const s = statement(DEAL, [link(A, 'dev-a-000000000000000000')], [swap('t1', A, 1000), swap('t2', A, 1, 50, day(3))], dev, [], { t1: 1, t2: 2 });
+  assert.deepEqual(s.counted.map((c) => c.tx), ['t2']); // 2 centimes à 0,50 % = 4 $ + tolérance d'arrondi d'1 centime -> borne haute 6 $ >= 5 $
+  assert.match(s.excluded[0].reason, /minimum/);
 });

@@ -1,6 +1,6 @@
 // Relevé de l'accord partenaire, à partir de lignes lues dans D1 (voir src/partnerDeal.ts).
 //   node --experimental-strip-types scripts/partnerStatement.ts données.json
-// données.json : { "deal": { partner, startMs, endMs, shareBps?, minCommissionCents?, capCents?, maxSwapUsd? }, "links": [...], "swaps": [...], "partnerDevices": [...] }
+// données.json : { "deal": { partner, startMs, endMs, shareBps?, minSwapUsd?, capCents?, maxSwapUsd? }, "links": [...], "swaps": [...], "partnerDevices": [...] }
 import { readFileSync } from 'node:fs';
 import { DEFAULT_DEAL, dollars, statement } from '../src/partnerDeal.ts';
 
