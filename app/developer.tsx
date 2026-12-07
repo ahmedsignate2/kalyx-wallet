@@ -16,7 +16,6 @@
  * affichés ; abonnements actifs seulement tant que l'écran (et l'onglet) est ouvert.
  */
 import { NovaHero, SectionLabel, SettingRow, TextTabs } from '../ui/nova';
-import { devAuditEnabled } from '../lib/devAudit/gate';
 import { ScreenHeader, Pressable as KPressable, Button, Card, Chip, Notice, Screen, Switch, SegmentedControl } from '../ui/kit';
 import { ConfirmUnlock } from '../ui/ConfirmUnlock';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -200,8 +199,6 @@ function EnvTab({ tx, colors, typography }: TabProps) {
         <Card>
           <SettingRow icon="history" title={tx('dxJournalSwitch')} hint={tx('dxJournalSwitchHint')} right={<Switch value={journalOn} onValueChange={setJournalOn} />} />
           <SettingRow divider icon="history" tone="gold" title={t('journalTitle')} onPress={() => router.push('/journal')} />
-          {/* Audit IA : version TEST seulement (lib/devAudit/gate.ts), jamais dans la vraie app. */}
-          {devAuditEnabled() ? <SettingRow divider icon="sparkles" tone="gold" title="Audit IA (développement)" hint="Réseaux, prix, sécurité, journal, fuites d'adresses" onPress={() => router.push('/dev-audit')} /> : null}
         </Card>
       </View>
 

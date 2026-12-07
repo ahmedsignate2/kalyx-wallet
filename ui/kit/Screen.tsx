@@ -21,7 +21,6 @@ import { useScreenEntrance } from './entrance';
 import { useTheme } from '../theme';
 import { SCREEN_MARGIN, spaces } from '../tokens';
 import { SceneDunes } from '../Landscape';
-import { useCaptureTarget, AUDIT_LIST_PROPS } from '../../lib/devAudit/captureTarget';
 
 /** Hauteur réservée sous le contenu quand un pied ou la barre d'onglets le recouvre. */
 const OVERLAY_SPACE = 120;
@@ -57,7 +56,6 @@ export function Screen({
   const { width, height } = useWindowDimensions();
   const entrance = useScreenEntrance();
   const form = layout === 'form';
-  const captureRef = useCaptureTarget<ScrollView>();
   const content = form
     ? { flexGrow: 1, padding: spaces.xxl, paddingTop: spaces.xs, paddingBottom: spaces.xxl + insets.bottom, gap: spaces.lg }
     : {
@@ -76,7 +74,6 @@ export function Screen({
         <Reanimated.View style={[{ flex: 1 }, entrance]}>
           {scroll ? (
             <ScrollView
-              ref={captureRef}
               style={{ flex: 1 }}
               contentContainerStyle={content}
               showsVerticalScrollIndicator={false}
@@ -117,7 +114,6 @@ export function ScreenList<T>({
   const { width, height } = useWindowDimensions();
   const entrance = useScreenEntrance();
   const gap = spaces.xl;
-  const captureRef = useCaptureTarget<FlatList<T>>();
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       {/* Les dunes de scène, comme sur tous les écrans (voir Screen). */}
@@ -126,8 +122,6 @@ export function ScreenList<T>({
         <Reanimated.View style={[{ flex: 1 }, entrance]}>
           <FlatList<T>
             {...list}
-            {...AUDIT_LIST_PROPS}
-            ref={captureRef}
             ListHeaderComponent={header ? <View style={{ gap, paddingBottom: gap }}>{header}</View> : null}
             ListFooterComponent={listFooter ? <View style={{ gap, paddingTop: gap }}>{listFooter}</View> : null}
             contentContainerStyle={{
