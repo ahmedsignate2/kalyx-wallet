@@ -22,6 +22,7 @@ const REVIEWED = {
   'app/security.tsx': 3, // idem
   'app/wallet-born.tsx': 1, // affichage après création
   'ui/BtcAccelerate.tsx': 1, // ouvert sur Bitcoin actif
+  'ui/ProfileDrawer.tsx': 1, // affichage et copie de l'adresse du réseau affiché (le tiroir du profil)
   'ui/TokenPicker.tsx': 5, // variable locale, calculée par addressForChain (TON compris)
   'lib/walletStore.ts': 13, // le coffre lui-même
   'lib/solanaProvider.ts': 2, // script injecté : `account` y est le compte Wallet Standard renvoyé par sol_connect (toujours Solana)
