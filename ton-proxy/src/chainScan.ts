@@ -119,10 +119,14 @@ export async function firstBlockAtOrAfter(rpc: Rpc, url: string, ts: number, lat
 
 type EvmLog = { transactionHash?: string; address?: string; topics?: string[] };
 
-/** `eth_getLogs` par tranches de blocs, réduites de moitié quand le nœud refuse la plage (limites des nœuds publics). */
+/** Plus grande plage de blocs acceptée par chaque nœud, apprise au fil des refus : on ne la redécouvre pas à chaque requête. */
+const learnedSpan = new Map<string, number>();
+
+/** `eth_getLogs` par tranches de blocs, réduites quand le nœud refuse la plage (limites des nœuds publics). */
 export async function logsChunked(rpc: Rpc, url: string, filter: { address: string; topics: unknown[] }, from: number, to: number, span = 1_000_000): Promise<EvmLog[]> {
   const out: EvmLog[] = [];
   let a = from;
+  span = Math.min(span, learnedSpan.get(url) ?? span);
   while (a <= to) {
     const b = Math.min(a + span - 1, to);
     try {
@@ -132,7 +136,10 @@ export async function logsChunked(rpc: Rpc, url: string, filter: { address: stri
       a = b + 1;
     } catch (e) {
       if (span <= 1000) throw e;
-      span = Math.max(1000, Math.floor(span / 4));
+      // Le nœud dit souvent sa limite (« exceed maximum block range: 50000 ») : on la prend telle quelle.
+      const said = Number(/(?:range|limit|blocks?)\D{0,40}?(\d{4,9})/i.exec(String((e as Error)?.message ?? e))?.[1]);
+      span = Number.isFinite(said) && said >= 1000 && said < span ? said : Math.max(1000, Math.floor(span / 4));
+      learnedSpan.set(url, span);
     }
   }
   return out;
@@ -143,23 +150,19 @@ export const evmLogs = (rpc: Rpc, url: string, token: string, feeOwner: string, 
   logsChunked(rpc, url, { address: token, topics: [TRANSFER_TOPIC, null, pad(feeOwner)] }, from, to);
 
 export async function evmScan(rpc: Rpc, chains: EvmChain[], feeOwner: string, referees: Set<string>, startMs: number, endMs: number): Promise<Scan> {
-  const scan: Scan = { received: [], manual: [], warnings: [] };
-  const seen = new Set<string>();
-  for (const c of chains) {
+  const one = async (c: EvmChain): Promise<Scan> => {
+    const scan: Scan = { received: [], manual: [], warnings: [] };
     const tokens = Object.keys(EVM_STABLES[c.id] ?? {});
-    if (tokens.length === 0) continue;
+    if (tokens.length === 0) return scan;
     try {
       const latest = hexToNum(await rpc(c.url, 'eth_blockNumber', []));
       if (!Number.isFinite(latest)) throw new Error('bloc courant illisible');
       const from = await firstBlockAtOrAfter(rpc, c.url, Math.floor(startMs / 1000), latest);
       const to = Math.min(latest, (await firstBlockAtOrAfter(rpc, c.url, Math.floor(endMs / 1000), latest)) - 1);
-      if (to < from) continue;
+      if (to < from) return scan;
       const hashes = new Set<string>();
       for (const token of tokens) for (const l of await evmLogs(rpc, c.url, token, feeOwner, from, to)) if (l.transactionHash) hashes.add(l.transactionHash.toLowerCase());
       for (const h of hashes) {
-        const key = `${c.id}:${h}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
         const t = (await rpc(c.url, 'eth_getTransactionByHash', [h])) as { from?: string } | null;
         const payer = typeof t?.from === 'string' ? t.from.toLowerCase() : '';
         if (!referees.has(payer)) continue; // pas un filleul : ne regarde pas ce partenariat
@@ -173,8 +176,11 @@ export async function evmScan(rpc: Rpc, chains: EvmChain[], feeOwner: string, re
     } catch (e) {
       scan.warnings.push(`${c.name} : lecture impossible (${String(e).slice(0, 80)}), les commissions de ce réseau ne sont pas comptées`);
     }
-  }
-  return scan;
+    return scan;
+  };
+  // Un réseau = un hôte : on les lit en parallèle.
+  const parts = await Promise.all(chains.map(one));
+  return { received: parts.flatMap((p) => p.received), manual: parts.flatMap((p) => p.manual), warnings: parts.flatMap((p) => p.warnings) };
 }
 
 /* ── Contrôle « le partenaire n'a jamais financé un filleul » ────────────── */
@@ -219,14 +225,14 @@ export async function solanaFunding(rpc: Rpc, url: string, partnerSol: Set<strin
  * Les envois en monnaie native (ETH, BNB…) ne laissent pas de trace dans les journaux : ils ne sont PAS vus ici.
  */
 export async function evmFunding(rpc: Rpc, chains: EvmChain[], partnerEvm: Set<string>, referees: Set<string>, startMs: number, endMs: number): Promise<{ blocked: Funding[]; warnings: string[] }> {
-  const blocked: Funding[] = [];
   const warnings = ["envois en monnaie native (ETH, BNB, POL…) du partenaire vers un filleul : non détectables ici, à vérifier à la main sur un explorateur"];
   const refTopics = [...referees].map(pad);
   const parTopics = [...partnerEvm].map(pad);
-  if (refTopics.length === 0 || parTopics.length === 0) return { blocked, warnings };
-  for (const c of chains) {
+  if (refTopics.length === 0 || parTopics.length === 0) return { blocked: [], warnings };
+  const one = async (c: EvmChain): Promise<{ blocked: Funding[]; warnings: string[] }> => {
+    const res = { blocked: [] as Funding[], warnings: [] as string[] };
     const tokens = Object.keys(EVM_STABLES[c.id] ?? {});
-    if (tokens.length === 0) continue;
+    if (tokens.length === 0) return res;
     try {
       const latest = hexToNum(await rpc(c.url, 'eth_blockNumber', []));
       const from = await firstBlockAtOrAfter(rpc, c.url, Math.floor(startMs / 1000), latest);
@@ -235,13 +241,15 @@ export async function evmFunding(rpc: Rpc, chains: EvmChain[], partnerEvm: Set<s
           const logs = await logsChunked(rpc, c.url, { address: token, topics: [TRANSFER_TOPIC, a as unknown as string[], b as unknown as string[]] }, from, latest);
           for (const l of logs) {
             const other = `0x${(l.topics?.[a === parTopics ? 2 : 1] ?? '').slice(26)}`.toLowerCase();
-            if (referees.has(other)) blocked.push({ address: other, reason: `transfert de stables avec le partenaire sur ${c.name}` });
+            if (referees.has(other)) res.blocked.push({ address: other, reason: `transfert de stables avec le partenaire sur ${c.name}` });
           }
         }
       }
     } catch (e) {
-      warnings.push(`${c.name} : contrôle de financement impossible (${String(e).slice(0, 80)})`);
+      res.warnings.push(`${c.name} : contrôle de financement impossible (${String(e).slice(0, 80)})`);
     }
-  }
-  return { blocked, warnings };
+    return res;
+  };
+  const parts = await Promise.all(chains.map(one));
+  return { blocked: parts.flatMap((p) => p.blocked), warnings: [...warnings, ...parts.flatMap((p) => p.warnings)] };
 }

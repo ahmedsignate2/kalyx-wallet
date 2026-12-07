@@ -53,7 +53,7 @@ const rpc: Rpc = async (url, method, params) => {
     // Une erreur renvoyée par le nœud (plage trop grande…) est définitive : on la remonte tout de suite, sans insister.
     if (!j) throw new Error(`HTTP ${res.status}`);
     if (j.error) throw new Error(j.error.message ?? 'erreur RPC');
-    await sleep(120);
+    await sleep(60);
     return j.result ?? null;
   }
   throw new Error(last);
