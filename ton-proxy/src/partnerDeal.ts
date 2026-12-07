@@ -71,8 +71,11 @@ export const commissionCents = (usd: number, appliedBps: number): number => Math
  * `partnerDevices` : appareils connus du partenaire (déclarés à l'inscription de son code, ou saisis par lui comme filleul).
  * `links` et `swaps` : lignes de D1, sans filtre : c'est ce module qui filtre.
  * `blocked` : filleuls écartés pour une raison trouvée ailleurs (argent échangé avec le partenaire, vu sur la chaîne).
+ * `proofs` : commission RÉELLEMENT reçue pour chaque transaction, lue sur la blockchain (voir commissionProof.ts), en centimes.
+ *   Quand il est fourni, c'est la seule source du montant : ce que l'app a déclaré (`usd`, `applied_bps`) ne sert plus,
+ *   et un échange sans preuve est écarté. Sans `proofs`, le montant est une ESTIMATION (usd × taux) : à ne pas payer tel quel.
  */
-export function statement(deal: Deal, links: LinkRow[], swaps: SwapRow[], partnerDevices: string[], blocked: RefereeNote[] = []): Statement {
+export function statement(deal: Deal, links: LinkRow[], swaps: SwapRow[], partnerDevices: string[], blocked: RefereeNote[] = [], proofs?: Record<string, number>): Statement {
   const out: Statement = { counted: [], excluded: [], refusedReferees: [], eligibleReferees: [], commissionCents: 0, payoutCents: 0, capReached: false, warnings: [] };
   const bad = validDeal(deal);
   if (bad) {
@@ -120,19 +123,26 @@ export function statement(deal: Deal, links: LinkRow[], swaps: SwapRow[], partne
     }
     seenTx.add(s.tx);
     if (!inWindow(s.created_at, deal)) skip('hors de la période');
-    else if (!(typeof s.usd === 'number' && Number.isFinite(s.usd) && s.usd > 0)) skip('montant invalide');
-    else if (s.usd > deal.maxSwapUsd) skip('montant déclaré suspect, à vérifier à la main');
-    else if (!(Number.isInteger(s.applied_bps) && s.applied_bps >= 0 && s.applied_bps <= 1000)) skip('taux invalide');
     else {
-      const c = commissionCents(s.usd, s.applied_bps);
-      if (c < deal.minCommissionCents) skip(`commission sous le minimum (${(c / 100).toFixed(2)} $)`);
-      else if (remaining <= 0) skip('plafond atteint');
-      else {
-        const share = Math.min(Math.floor((c * deal.shareBps) / 10_000), remaining);
-        remaining -= share;
-        out.commissionCents += c;
-        out.payoutCents += share;
-        out.counted.push({ tx: s.tx, referee: a, at: s.created_at, usd: s.usd, appliedBps: s.applied_bps, commissionCents: c, shareCents: share });
+      let c: number | null = null;
+      if (proofs) {
+        const proven = proofs[s.tx];
+        if (typeof proven === 'number' && Number.isInteger(proven) && proven > 0) c = proven;
+        else skip('commission non prouvée sur la blockchain');
+      } else if (!(typeof s.usd === 'number' && Number.isFinite(s.usd) && s.usd > 0)) skip('montant invalide');
+      else if (s.usd > deal.maxSwapUsd) skip('montant déclaré suspect, à vérifier à la main');
+      else if (!(Number.isInteger(s.applied_bps) && s.applied_bps >= 0 && s.applied_bps <= 1000)) skip('taux invalide');
+      else c = commissionCents(s.usd, s.applied_bps);
+      if (c !== null) {
+        if (c < deal.minCommissionCents) skip(`commission sous le minimum (${(c / 100).toFixed(2)} $)`);
+        else if (remaining <= 0) skip('plafond atteint');
+        else {
+          const share = Math.min(Math.floor((c * deal.shareBps) / 10_000), remaining);
+          remaining -= share;
+          out.commissionCents += c;
+          out.payoutCents += share;
+          out.counted.push({ tx: s.tx, referee: a, at: s.created_at, usd: s.usd, appliedBps: s.applied_bps, commissionCents: c, shareCents: share });
+        }
       }
     }
   }

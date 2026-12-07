@@ -121,3 +121,32 @@ test('filleul écarté pour un lien d\'argent avec le partenaire (vu sur la cha�
   assert.deepEqual(s.counted.map((c) => c.tx), ['t2']);
   assert.equal(s.refusedReferees[0].reason, "a reçu de l'argent du partenaire");
 });
+
+test('avec preuves : seule la commission lue sur la blockchain compte, jamais le montant déclaré', () => {
+  const swaps = [swap('t1', A, 5_000_000, 50, day(2)), swap('t2', A, 3, 50, day(3)), swap('t3', A, 100, 50, day(4))];
+  const s = statement(DEAL, [link(A, 'dev-a-000000000000000000')], swaps, dev, [], { t1: 1_000, t2: 600, t3: 499 });
+  // t1 déclaré 5 000 000 $ mais prouvé 10,00 $ -> part 5,00 $ ; t2 déclaré 3 $ mais prouvé 6,00 $ -> part 3,00 $ ; t3 sous le minimum
+  assert.deepEqual(s.counted.map((c) => [c.tx, c.commissionCents, c.shareCents]), [['t1', 1_000, 500], ['t2', 600, 300]]);
+  assert.equal(s.payoutCents, 800);
+  assert.match(s.excluded[0].reason, /minimum/);
+});
+
+test('avec preuves : un échange sans preuve est écarté, même gros', () => {
+  const s = statement(DEAL, [link(A, 'dev-a-000000000000000000')], [swap('t1', A, 90_000), swap('t2', A, 2000)], dev, [], { t2: 1_000 });
+  assert.deepEqual(s.counted.map((c) => c.tx), ['t2']);
+  assert.equal(s.excluded.find((e) => e.tx === 't1')!.reason, 'commission non prouvée sur la blockchain');
+});
+
+test('avec preuves : le plafond de 200 $ tient toujours', () => {
+  const swaps = [swap('t1', A, 1, 50, day(2)), swap('t2', A, 1, 50, day(3)), swap('t3', A, 1, 50, day(4))];
+  const s = statement(DEAL, [link(A, 'dev-a-000000000000000000')], swaps, dev, [], { t1: 30_000, t2: 30_000, t3: 30_000 });
+  assert.equal(s.payoutCents, 20_000);
+  assert.deepEqual(s.counted.map((c) => c.shareCents), [15_000, 5_000]);
+});
+
+test('avec preuves : preuve invalide (négative, décimale, texte) = pas de preuve', () => {
+  const swaps = [swap('t1', A, 5000, 50, day(2)), swap('t2', A, 5000, 50, day(3)), swap('t3', A, 5000, 50, day(4))];
+  const s = statement(DEAL, [link(A, 'dev-a-000000000000000000')], swaps, dev, [], { t1: -1000, t2: 1000.5, t3: '1000' as unknown as number });
+  assert.equal(s.counted.length, 0);
+  assert.equal(s.excluded.length, 3);
+});
