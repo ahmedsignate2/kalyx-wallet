@@ -22,6 +22,8 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS push_subs (id TEXT PRIMARY KEY, token TEXT NOT NULL, lang TEXT NOT NULL, last_seen INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS push_watch (sub_id TEXT NOT NULL, chain TEXT NOT NULL, address TEXT NOT NULL, cursor TEXT, checked INTEGER NOT NULL DEFAULT 0, since INTEGER, PRIMARY KEY (sub_id, chain, address))`,
   `CREATE INDEX IF NOT EXISTS push_watch_checked ON push_watch (checked)`,
+  // Adresses réellement présentes dans un webhook Alchemy (ajoutées seulement une fois l'appel réussi).
+  `CREATE TABLE IF NOT EXISTS push_hooked (chain TEXT NOT NULL, address TEXT NOT NULL, PRIMARY KEY (chain, address))`,
 ];
 
 /** Bases créées avant l'ajout de `since` : la colonne s'ajoute, une erreur « existe déjà » est sans conséquence. */

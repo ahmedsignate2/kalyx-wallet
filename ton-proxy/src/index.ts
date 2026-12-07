@@ -18,6 +18,7 @@ import { lifiContractFor } from '../../src/domain/swap/lifiContracts.ts';
 import { ACTIVE_USD, addrKey, DAY, codeFor, isAddress, isCode, isDeviceId, maskAddress, MAX_NEW_REFEREES_PER_DAY, JUPITER_PROGRAM, MIGRATIONS, parseSwapReport, rateFor, savedOn, SCHEMA, type RefFacts } from './referral';
 import { ALCHEMY_SLUGS } from './rpc';
 import { ACTIVE_EVERY_MS, ACTIVE_WINDOW_MS, btcTxsUrls, chunk, countEvmReceived, IDLE_EVERY_MS, parseBtcReceived, deadTokens, EXPO_PUSH_URL, evmHeadBody, evmTransfersBody, lookbackBlocks, MIGRATIONS as PUSH_MIGRATIONS, parseHex, parseRegistration, parseSolSigs, parseTonReceived, receivedMessage, SCHEMA as PUSH_SCHEMA, solReceived, solSigsBody, solTxBody, SUB_TTL_MS, tonEventsUrl, tonRaw, type PushMessage } from './push';
+import { MAX_HOOK_BYTES, nextCursor, parseHookReceipts, parseHooks, SAFETY_EVERY_MS, UPDATE_ADDRESSES_URL, updateAddressesBody, verifyHook, hookIdOf } from './alchemyHook';
 import { publicCanServe, publicNodes, raceNodes, staleAllowed, STALE_SECONDS, validReply } from './rpcFallback';
 import { ambassadorVerdict, claimMessage, NFT_SCHEMA, COLLECTIONS, CORE_PROGRAM, compileMessage, freshSigner, importSigner, inLaunchWindow, isBetaCode, isNftKind, isSolAddress, launchVerdict, mintIx, NFT_DESCRIPTIONS, NFT_NAMES, PENDING_MS, serializeTx, sign, toBase64, LAUNCH_CAP, LAUNCH_START, type NftKind, type Verdict } from './nft';
 import { recoverSigner } from './evmSig';
@@ -47,6 +48,10 @@ export interface Env {
   ALCHEMY_KEY?: string;
   /** Helius (Solana) — SECRET : `wrangler secret put HELIUS_KEY`. */
   HELIUS_KEY?: string;
+  /** Webhooks Alchemy (notifications de réception) — SECRET : `{"eth-mainnet":{"id":"wh_…","key":"clé de signature"}}`. */
+  ALCHEMY_HOOKS?: string;
+  /** Jeton « Notify » d'Alchemy (modifie la liste d'adresses des webhooks) — SECRET. */
+  ALCHEMY_NOTIFY_TOKEN?: string;
   /** CoinGecko (clé Demo), LI.FI, Relay.link, Etherscan — SECRETS : `wrangler secret put <NOM>`. */
   COINGECKO_KEY?: string;
   LIFI_KEY?: string;
@@ -95,7 +100,8 @@ export default {
       return json(200, { eu: euRules(country), pairs: pairsFor(country) }, { ...corsHeaders, 'cache-control': 'private, max-age=3600' });
     }
     if (url.pathname.startsWith('/referral/')) return referral(request, url, env, corsHeaders);
-    if (url.pathname.startsWith('/push/')) return pushRoute(request, url, env, corsHeaders);
+    if (url.pathname === '/hook/alchemy') return alchemyHook(request, env, ctx);
+    if (url.pathname.startsWith('/push/')) return pushRoute(request, url, env, ctx, corsHeaders);
     if (url.pathname.startsWith('/kalyx-nft/')) return kalyxNft(request, url, env, corsHeaders);
     if (url.pathname.startsWith('/rpc/')) return rpc(request, url, env, ctx, corsHeaders);
     if (url.pathname === '/v1/erc20') return erc20(request, env, ctx, corsHeaders);
@@ -1031,7 +1037,7 @@ async function pushSchema(db: D1Database) {
 
 const subId = (token: string) => sha256(`kalyx-push:${token}`);
 
-async function pushRoute(request: Request, url: URL, env: Env, corsHeaders: Record<string, string>): Promise<Response> {
+async function pushRoute(request: Request, url: URL, env: Env, ctx: ExecutionContext, corsHeaders: Record<string, string>): Promise<Response> {
   const reply = (status: number, body: unknown) => json(status, body, { ...corsHeaders, 'cache-control': 'no-store' });
   const db = env.REF_DB;
   if (!db) return reply(503, { error: 'push not configured' });
@@ -1058,6 +1064,9 @@ async function pushRoute(request: Request, url: URL, env: Env, corsHeaders: Reco
         stmts.push(db.prepare('INSERT INTO push_watch (sub_id, chain, address, cursor, checked, since) VALUES (?, ?, ?, ?, 0, ?)').bind(id, w.chain, w.address, had?.cursor ?? null, had?.since ?? now));
       }
       await db.batch(stmts);
+      const kept = new Set(watch.map((w) => `${w.chain}:${w.address}`));
+      const dropped = [...cur.values()].filter((r) => !kept.has(`${r.chain}:${r.address}`));
+      ctx.waitUntil(syncHooks(env, db, watch, dropped).catch(() => undefined));
       return reply(200, { ok: true, watching: watch.length });
     }
     if (url.pathname === '/push/unregister') {
@@ -1065,7 +1074,9 @@ async function pushRoute(request: Request, url: URL, env: Env, corsHeaders: Reco
       const parsed = parseRegistration({ token, watch: [] });
       if (!parsed.ok) return reply(400, { error: parsed.error });
       const id = await subId(parsed.value.token);
+      const had = (await db.prepare('SELECT chain, address FROM push_watch WHERE sub_id = ?').bind(id).all<{ chain: string; address: string }>()).results ?? [];
       await db.batch([db.prepare('DELETE FROM push_watch WHERE sub_id = ?').bind(id), db.prepare('DELETE FROM push_subs WHERE id = ?').bind(id)]);
+      ctx.waitUntil(syncHooks(env, db, [], had).catch(() => undefined));
       return reply(200, { ok: true });
     }
   } catch {
@@ -1087,8 +1098,14 @@ async function runPush(env: Env, ctx: ExecutionContext): Promise<void> {
     db.prepare('DELETE FROM push_subs WHERE last_seen < ?').bind(now - SUB_TTL_MS),
     db.prepare('DELETE FROM push_watch WHERE sub_id NOT IN (SELECT id FROM push_subs)'),
   ]);
+  // Réseaux couverts par un webhook : l'interrogation ne sert plus que de rattrapage, bien plus rare.
+  const hooked = parseHooks(env.ALCHEMY_HOOKS).map((h) => h.slug);
+  if (hooked.length && env.ALCHEMY_NOTIFY_TOKEN) {
+    const orphans = (await db.prepare('SELECT h.chain, h.address FROM push_hooked h WHERE NOT EXISTS (SELECT 1 FROM push_watch w WHERE w.chain = h.chain AND w.address = h.address) LIMIT 50').all<{ chain: string; address: string }>()).results ?? [];
+    if (orphans.length) await syncHooks(env, db, [], orphans).catch(() => undefined);
+  }
   // Rythme : une adresse dont l'app a été ouverte il y a moins de 15 min est vérifiée chaque minute, les autres toutes les 5 min.
-  const rows = (await db.prepare('SELECT w.sub_id, w.chain, w.address, w.cursor, w.since, s.token, s.lang FROM push_watch w JOIN push_subs s ON s.id = w.sub_id WHERE w.checked <= ? - CASE WHEN s.last_seen >= ? THEN ? ELSE ? END ORDER BY w.checked ASC LIMIT ?').bind(now, now - ACTIVE_WINDOW_MS, ACTIVE_EVERY_MS, IDLE_EVERY_MS, PUSH_BATCH).all<WatchRow>()).results ?? [];
+  const rows = (await db.prepare(`SELECT w.sub_id, w.chain, w.address, w.cursor, w.since, s.token, s.lang FROM push_watch w JOIN push_subs s ON s.id = w.sub_id WHERE w.checked <= ? - CASE WHEN w.chain IN (${['\'\''].concat(hooked.map(() => '?')).join(',')}) THEN ? WHEN s.last_seen >= ? THEN ? ELSE ? END ORDER BY w.checked ASC LIMIT ?`).bind(now, ...hooked, SAFETY_EVERY_MS, now - ACTIVE_WINDOW_MS, ACTIVE_EVERY_MS, IDLE_EVERY_MS, PUSH_BATCH).all<WatchRow>()).results ?? [];
   if (!rows.length) return;
 
   const keys = { alchemy: env.ALCHEMY_KEY, helius: env.HELIUS_KEY };
@@ -1202,7 +1219,11 @@ async function runPush(env: Env, ctx: ExecutionContext): Promise<void> {
     cur.chains.push(o.row.chain);
     per.set(o.row.token, cur);
   }
-  const messages: PushMessage[] = [...per.entries()].map(([token, v]) => receivedMessage(token, v.lang, v.chains));
+  await sendPush(db, [...per.entries()].map(([token, v]) => receivedMessage(token, v.lang, v.chains)));
+}
+
+/** Envoi par lots via Expo ; un jeton que l'appareil ne reconnaît plus est oublié. */
+async function sendPush(db: D1Database, messages: PushMessage[]): Promise<void> {
   for (const batch of chunk(messages, 100)) {
     try {
       const res = await fetch(EXPO_PUSH_URL, { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify(batch) });
@@ -1214,5 +1235,88 @@ async function runPush(env: Env, ctx: ExecutionContext): Promise<void> {
     } catch {
       /* la prochaine fois : le curseur a déjà avancé, ce transfert ne sera pas renotifié */
     }
+  }
+}
+
+/* ── Webhooks Alchemy : réception immédiate, voir src/alchemyHook.ts ───────── */
+
+/**
+ * Tient la liste d'adresses des webhooks à jour. Ajout : seulement les adresses pas encore présentes, noté en base une
+ * fois l'appel réussi. Retrait : seulement si plus aucun appareil ne suit l'adresse. Sans webhook configuré, ne fait rien.
+ */
+async function syncHooks(env: Env, db: D1Database, adds: { chain: string; address: string }[], removes: { chain: string; address: string }[]): Promise<void> {
+  const hooks = new Map(parseHooks(env.ALCHEMY_HOOKS).map((h) => [h.slug, h]));
+  const token = env.ALCHEMY_NOTIFY_TOKEN;
+  if (!hooks.size || !token) return;
+  await pushSchema(db);
+  const patch = async (id: string, add: string[], remove: string[]): Promise<boolean> => {
+    try {
+      const res = await fetch(UPDATE_ADDRESSES_URL, { method: 'PATCH', headers: { 'content-type': 'application/json', 'x-alchemy-token': token }, body: updateAddressesBody(id, add, remove) });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  };
+  const addBy = new Map<string, string[]>();
+  for (const a of adds) {
+    if (!hooks.has(a.chain)) continue;
+    const there = await db.prepare('SELECT 1 AS x FROM push_hooked WHERE chain = ? AND address = ?').bind(a.chain, a.address).first();
+    if (!there) addBy.set(a.chain, [...(addBy.get(a.chain) ?? []), a.address]);
+  }
+  for (const [chain, list] of addBy) {
+    for (const part of chunk(list, 100)) {
+      if (await patch(hooks.get(chain)!.id, part, [])) await db.batch(part.map((address) => db.prepare('INSERT OR IGNORE INTO push_hooked (chain, address) VALUES (?, ?)').bind(chain, address)));
+    }
+  }
+  for (const r of removes) {
+    if (!hooks.has(r.chain)) continue;
+    const still = await db.prepare('SELECT 1 AS x FROM push_watch WHERE chain = ? AND address = ? LIMIT 1').bind(r.chain, r.address).first();
+    if (still) continue;
+    if (await patch(hooks.get(r.chain)!.id, [], [r.address])) await db.prepare('DELETE FROM push_hooked WHERE chain = ? AND address = ?').bind(r.chain, r.address).run();
+  }
+}
+
+/** POST d'Alchemy : transferts d'un bloc. Signature vérifiée avant tout, puis une notification par appareil concerné. */
+async function alchemyHook(request: Request, env: Env, _ctx: ExecutionContext): Promise<Response> {
+  const reply = (status: number, body: unknown) => json(status, body, { 'cache-control': 'no-store' });
+  if (request.method !== 'POST') return reply(405, { error: 'method not allowed' });
+  const hooks = parseHooks(env.ALCHEMY_HOOKS);
+  const db = env.REF_DB;
+  if (!db || !hooks.length) return reply(503, { error: 'hook not configured' });
+  if (Number(request.headers.get('content-length') ?? '0') > MAX_HOOK_BYTES) return reply(413, { error: 'body too large' });
+  const text = await request.text();
+  if (text.length > MAX_HOOK_BYTES) return reply(413, { error: 'body too large' });
+  let payload: unknown;
+  try {
+    payload = JSON.parse(text);
+  } catch {
+    return reply(400, { error: 'bad body' });
+  }
+  const hook = hooks.find((h) => h.id === hookIdOf(payload));
+  if (!hook || !(await verifyHook(text, request.headers.get('x-alchemy-signature'), hook.key))) return reply(401, { error: 'bad signature' });
+  const { block, to } = parseHookReceipts(hook.slug, payload);
+  if (!to.length) return reply(200, { ok: true, notified: 0 });
+  try {
+    await pushSchema(db);
+    const now = Date.now();
+    const per = new Map<string, { lang: string; chains: string[] }>();
+    const moves: D1PreparedStatement[] = [];
+    for (const part of chunk(to.slice(0, 200), 50)) {
+      const rows = (await db.prepare(`SELECT w.sub_id, w.address, w.cursor, s.token, s.lang FROM push_watch w JOIN push_subs s ON s.id = w.sub_id WHERE w.chain = ? AND w.address IN (${part.map(() => '?').join(',')})`).bind(hook.slug, ...part).all<{ sub_id: string; address: string; cursor: string | null; token: string; lang: string }>()).results ?? [];
+      for (const r of rows) {
+        const n = block == null ? { cursor: r.cursor, fresh: true } : nextCursor(r.cursor, block);
+        if (!n.fresh) continue;
+        const cur = per.get(r.token) ?? { lang: r.lang, chains: [] };
+        if (!cur.chains.includes(hook.slug)) cur.chains.push(hook.slug);
+        per.set(r.token, cur);
+        moves.push(db.prepare('UPDATE push_watch SET cursor = ?, checked = ? WHERE sub_id = ? AND chain = ? AND address = ?').bind(n.cursor, now, r.sub_id, hook.slug, r.address));
+      }
+    }
+    // Le curseur avance AVANT l'envoi : un transfert notifié ici ne l'est pas une seconde fois par l'interrogation.
+    for (const part of chunk(moves, 50)) await db.batch(part);
+    await sendPush(db, [...per.entries()].map(([t, v]) => receivedMessage(t, v.lang, v.chains)));
+    return reply(200, { ok: true, notified: per.size });
+  } catch {
+    return reply(502, { error: 'hook unavailable' });
   }
 }
