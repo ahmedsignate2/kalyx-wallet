@@ -20,19 +20,23 @@ export const SUB_TTL_MS = 90 * 86_400_000;
 
 export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS push_subs (id TEXT PRIMARY KEY, token TEXT NOT NULL, lang TEXT NOT NULL, last_seen INTEGER NOT NULL)`,
-  `CREATE TABLE IF NOT EXISTS push_watch (sub_id TEXT NOT NULL, chain TEXT NOT NULL, address TEXT NOT NULL, cursor TEXT, checked INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (sub_id, chain, address))`,
+  `CREATE TABLE IF NOT EXISTS push_watch (sub_id TEXT NOT NULL, chain TEXT NOT NULL, address TEXT NOT NULL, cursor TEXT, checked INTEGER NOT NULL DEFAULT 0, since INTEGER, PRIMARY KEY (sub_id, chain, address))`,
   `CREATE INDEX IF NOT EXISTS push_watch_checked ON push_watch (checked)`,
 ];
+
+/** Bases créées avant l'ajout de `since` : la colonne s'ajoute, une erreur « existe déjà » est sans conséquence. */
+export const MIGRATIONS = [`ALTER TABLE push_watch ADD COLUMN since INTEGER`];
 
 export const isExpoToken = (t: unknown): t is string => typeof t === 'string' && /^Expo(?:nent)?PushToken\[[A-Za-z0-9_-]{10,60}\]$/.test(t);
 const isEvm = (a: unknown): a is string => typeof a === 'string' && /^0x[0-9a-fA-F]{40}$/.test(a);
 const isSol = (a: unknown): a is string => typeof a === 'string' && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a);
+const isTon = (a: unknown): a is string => typeof a === 'string' && (/^[A-Za-z0-9_-]{48}$/.test(a) || /^-?\d:[0-9a-fA-F]{64}$/.test(a));
 
 export type Watch = { chain: string; address: string };
 export type Registration = { token: string; lang: string; watch: Watch[] };
 
 /** `chain` : slug Alchemy (`eth-mainnet`…) ou `solana-mainnet`. Les réseaux d'essai ne sont pas surveillés. */
-export const isWatchedChain = (c: string): boolean => c === 'solana-mainnet' || (c in ALCHEMY_SLUGS && !/sepolia|testnet/.test(c));
+export const isWatchedChain = (c: string): boolean => c === 'solana-mainnet' || c === 'ton-mainnet' || (c in ALCHEMY_SLUGS && !/sepolia|testnet/.test(c));
 
 export function parseRegistration(body: unknown): { ok: true; value: Registration } | { ok: false; error: string } {
   if (!body || typeof body !== 'object') return { ok: false, error: 'bad body' };
@@ -44,9 +48,9 @@ export function parseRegistration(body: unknown): { ok: true; value: Registratio
   for (const w of watch) {
     const { chain, address } = (w ?? {}) as Record<string, unknown>;
     if (typeof chain !== 'string' || !isWatchedChain(chain)) return { ok: false, error: 'bad chain' };
-    const okAddr = chain === 'solana-mainnet' ? isSol(address) : isEvm(address);
+    const okAddr = chain === 'solana-mainnet' ? isSol(address) : chain === 'ton-mainnet' ? isTon(address) : isEvm(address);
     if (!okAddr) return { ok: false, error: 'bad address' };
-    const norm = chain === 'solana-mainnet' ? (address as string) : (address as string).toLowerCase();
+    const norm = chain === 'solana-mainnet' || chain === 'ton-mainnet' ? (address as string) : (address as string).toLowerCase();
     const k = `${chain}:${norm}`;
     if (seen.has(k)) continue;
     seen.add(k);
@@ -78,16 +82,16 @@ const BODY: Record<string, string> = {
 };
 
 const CHAIN_LABEL: Record<string, string> = {
-  'solana-mainnet': 'Solana', 'eth-mainnet': 'Ethereum', 'bnb-mainnet': 'BNB Chain', 'polygon-mainnet': 'Polygon',
+  'solana-mainnet': 'Solana', 'ton-mainnet': 'TON', 'eth-mainnet': 'Ethereum', 'bnb-mainnet': 'BNB Chain', 'polygon-mainnet': 'Polygon',
   'base-mainnet': 'Base', 'arb-mainnet': 'Arbitrum', 'opt-mainnet': 'Optimism', 'avax-mainnet': 'Avalanche',
 };
 export const chainLabel = (slug: string): string => CHAIN_LABEL[slug] ?? slug.replace(/-mainnet$/, '');
 
-export type PushMessage = { to: string; title: string; body: string; sound: null; channelId: string; data: { kind: 'received' } };
+export type PushMessage = { to: string; title: string; body: string; sound: null; priority: 'high'; channelId: string; data: { kind: 'received' } };
 
 export function receivedMessage(token: string, lang: string, chains: string[]): PushMessage {
   const names = [...new Set(chains.map(chainLabel))].join(', ');
-  return { to: token, title: TITLE, body: (BODY[lang] ?? BODY.en).replace('{chain}', names), sound: null, channelId: 'default', data: { kind: 'received' } };
+  return { to: token, title: TITLE, body: (BODY[lang] ?? BODY.en).replace('{chain}', names), sound: null, priority: 'high', channelId: 'default', data: { kind: 'received' } };
 }
 
 export const chunk = <T>(list: T[], n: number): T[][] => {
@@ -115,9 +119,20 @@ export const evmHeadBody = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_
 export function evmTransfersBody(address: string, fromBlock: number): string {
   return JSON.stringify({
     jsonrpc: '2.0', id: 2, method: 'alchemy_getAssetTransfers',
-    params: [{ toAddress: address, fromBlock: `0x${fromBlock.toString(16)}`, category: ['external', 'erc20'], excludeZeroValue: true, maxCount: '0xa', order: 'desc' }],
+    params: [{ toAddress: address, fromBlock: `0x${Math.max(0, fromBlock).toString(16)}`, category: ['external', 'erc20'], excludeZeroValue: true, withMetadata: true, maxCount: '0xa', order: 'desc' }],
   });
 }
+
+/**
+ * À la PREMIÈRE vérification d'une adresse on remonte d'une dizaine de minutes (en blocs) : un transfert
+ * envoyé juste après l'activation, avant ce premier passage, serait sinon perdu. Seuls les transferts
+ * postérieurs à l'inscription (`since`) comptent.
+ */
+export const LOOKBACK_BLOCKS: Record<string, number> = {
+  'eth-mainnet': 60, 'bnb-mainnet': 250, 'polygon-mainnet': 300, 'base-mainnet': 300, 'arb-mainnet': 2400,
+  'opt-mainnet': 300, 'avax-mainnet': 300,
+};
+export const lookbackBlocks = (slug: string): number => LOOKBACK_BLOCKS[slug] ?? 300;
 
 export const parseHex = (v: unknown): number | null => (typeof v === 'string' && /^0x[0-9a-fA-F]{1,16}$/.test(v) ? parseInt(v, 16) : null);
 
@@ -126,14 +141,18 @@ export const parseHex = (v: unknown): number | null => (typeof v === 'string' &&
  * jeton CONNU du réseau — les jetons inconnus sont presque toujours des envois
  * indésirables (« airdrops » de spam), qu'on ne notifie pas.
  */
-export function countEvmReceived(slug: string, address: string, reply: unknown): number {
+export function countEvmReceived(slug: string, address: string, reply: unknown, sinceMs = 0): number {
   const transfers = (reply as { result?: { transfers?: unknown } } | null)?.result?.transfers;
   if (!Array.isArray(transfers)) return 0;
   const known = new Set((KNOWN_ERC20_BY_CHAIN[ALCHEMY_SLUGS[slug]] ?? []).map((a) => a.toLowerCase()));
   let n = 0;
   for (const t of transfers) {
-    const x = t as { to?: string; category?: string; value?: number | null; rawContract?: { address?: string | null } };
+    const x = t as { to?: string; category?: string; value?: number | null; rawContract?: { address?: string | null }; metadata?: { blockTimestamp?: string } };
     if ((x.to ?? '').toLowerCase() !== address.toLowerCase()) continue;
+    if (sinceMs > 0) {
+      const at = Date.parse(x.metadata?.blockTimestamp ?? '');
+      if (!(at >= sinceMs)) continue;
+    }
     if (!(typeof x.value === 'number' && x.value > 0)) continue;
     if (x.category === 'external') n += 1;
     else if (x.category === 'erc20' && known.has((x.rawContract?.address ?? '').toLowerCase())) n += 1;
@@ -147,12 +166,16 @@ export function solSigsBody(address: string, until: string | null, limit: number
   return JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getSignaturesForAddress', params: [address, { limit, commitment: 'confirmed', ...(until ? { until } : {}) }] });
 }
 
-/** Signatures réussies, de la plus récente à la plus ancienne ; `newest` = la plus récente (même en échec : le curseur avance). */
-export function parseSolSigs(reply: unknown): { newest: string | null; ok: string[] } {
+/**
+ * Signatures réussies, de la plus récente à la plus ancienne ; `newest` = la plus récente (même en échec : le curseur
+ * avance). `sinceMs` : ne garde que celles postérieures à l'inscription (première vérification).
+ */
+export function parseSolSigs(reply: unknown, sinceMs = 0): { newest: string | null; ok: string[] } {
   const list = (reply as { result?: unknown } | null)?.result;
   if (!Array.isArray(list) || !list.length) return { newest: null, ok: [] };
-  const rows = list as { signature?: string; err?: unknown }[];
-  return { newest: rows[0]?.signature ?? null, ok: rows.filter((r) => r.err == null && typeof r.signature === 'string').map((r) => r.signature as string) };
+  const rows = list as { signature?: string; err?: unknown; blockTime?: number | null }[];
+  const recent = (r: { blockTime?: number | null }) => sinceMs <= 0 || (typeof r.blockTime === 'number' && r.blockTime * 1000 >= sinceMs);
+  return { newest: rows[0]?.signature ?? null, ok: rows.filter((r) => r.err == null && typeof r.signature === 'string' && recent(r)).map((r) => r.signature as string) };
 }
 
 export function solTxBody(signature: string): string {
@@ -190,3 +213,52 @@ export function solReceived(owner: string, reply: unknown): boolean {
 }
 
 type TokBal = { owner?: string; mint?: string; uiTokenAmount?: { amount?: string } };
+
+
+/* ── TON : événements du compte (TonAPI) ───────────────────────────────────── */
+
+/** Adresse TON conviviale (base64url, 48 car.) ou brute → forme brute `0:hex` en minuscules ; `null` si illisible. */
+export function tonRaw(address: string): string | null {
+  const raw = /^(-?\d+):([0-9a-fA-F]{64})$/.exec(address);
+  if (raw) return `${raw[1]}:${raw[2].toLowerCase()}`;
+  if (!/^[A-Za-z0-9_-]{48}$/.test(address)) return null;
+  const b64 = address.replace(/-/g, '+').replace(/_/g, '/');
+  let bin: string;
+  try {
+    bin = atob(b64);
+  } catch {
+    return null;
+  }
+  if (bin.length !== 36) return null;
+  const wc = bin.charCodeAt(1) > 127 ? bin.charCodeAt(1) - 256 : bin.charCodeAt(1);
+  const hex = [...bin.slice(2, 34)].map((c) => c.charCodeAt(0).toString(16).padStart(2, '0')).join('');
+  return `${wc}:${hex}`;
+}
+
+export const tonEventsUrl = (address: string): string => `https://tonapi.io/v2/accounts/${encodeURIComponent(address)}/events?limit=10&subject_only=true`;
+
+/** TON reçu en dessous de ce seuil (0,01 TON) : poussière, pas un transfert. */
+export const TON_DUST_NANO = 10_000_000;
+
+/**
+ * Événements TON reçus depuis `afterSec` (secondes). TON natif au-dessus du seuil, ou jeton de la liste blanche de
+ * TonAPI (les autres sont du spam). `newest` : horodatage du plus récent événement terminé, pour avancer le curseur.
+ */
+export function parseTonReceived(ownerRaw: string, reply: unknown, afterSec: number): { newest: number | null; received: boolean } {
+  const events = (reply as { events?: unknown } | null)?.events;
+  if (!Array.isArray(events)) return { newest: null, received: false };
+  let newest: number | null = null;
+  let received = false;
+  for (const e of events) {
+    const ev = e as { timestamp?: number; in_progress?: boolean; actions?: { type?: string; status?: string; TonTransfer?: { recipient?: { address?: string }; amount?: number }; JettonTransfer?: { recipient?: { address?: string }; jetton?: { verification?: string } } }[] };
+    if (ev.in_progress || typeof ev.timestamp !== 'number') continue;
+    if (newest == null || ev.timestamp > newest) newest = ev.timestamp;
+    if (ev.timestamp <= afterSec) continue;
+    for (const a of ev.actions ?? []) {
+      if (a.status !== 'ok') continue;
+      if (a.type === 'TonTransfer' && a.TonTransfer?.recipient?.address === ownerRaw && Number(a.TonTransfer.amount ?? 0) >= TON_DUST_NANO) received = true;
+      if (a.type === 'JettonTransfer' && a.JettonTransfer?.recipient?.address === ownerRaw && a.JettonTransfer.jetton?.verification === 'whitelist') received = true;
+    }
+  }
+  return { newest, received };
+}

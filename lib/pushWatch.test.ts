@@ -22,6 +22,12 @@ describe('liste des adresses surveillées (notifications de réception)', () => 
     expect(new Set(w.map((x) => x.chain)).size).toBe(6);
     expect(w.some((x) => x.chain === 'inconnu')).toBe(false);
   });
+  it('TON surveillé aussi, juste après Solana ; un TON détenu ne devient pas un réseau EVM', () => {
+    const TON = 'UQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+    const w = watchList({ evmAddress: EVM, solAddress: SOL, tonAddress: TON, heldChains: ['ton', 'base'] });
+    expect(w.map((x) => x.chain)).toEqual(['solana-mainnet', 'ton-mainnet', 'base-mainnet']);
+    expect(w[1].address).toBe(TON);
+  });
   it('aucune adresse : rien à surveiller', () => {
     expect(watchList({ heldChains: ['base'] })).toEqual([]);
   });

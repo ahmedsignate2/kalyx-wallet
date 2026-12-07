@@ -13,6 +13,7 @@ import { getPushToken, notifPermissionGranted } from './notifications';
 import { isDecoySession } from './sessionMode';
 import { RELAY_URL } from '../src/domain/net/relay';
 import { watchList } from './pushWatch';
+import { addressForChain } from './accountAddress';
 
 async function post(path: string, body: unknown): Promise<boolean> {
   if (!RELAY_URL) return false;
@@ -40,7 +41,8 @@ export async function syncPush(interactive = false): Promise<boolean> {
   } catch {
     /* pas de portefeuille chargé : réseaux par défaut */
   }
-  const watch = watchList({ evmAddress: acc.evmAddress || undefined, solAddress: acc.solAddress, heldChains: held });
+  const ton = addressForChain(acc, { family: 'ton', testnet: false });
+  const watch = watchList({ evmAddress: acc.evmAddress || undefined, solAddress: acc.solAddress, tonAddress: ton || undefined, heldChains: held });
   if (!watch.length) return false;
   return post('/push/register', { token, lang: useSettings.getState().language, watch });
 }

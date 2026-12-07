@@ -17,7 +17,7 @@ import { euRules, formBody, isSessionId, keyMode, pairsFor, pickQuote, stripeCod
 import { lifiContractFor } from '../../src/domain/swap/lifiContracts.ts';
 import { ACTIVE_USD, addrKey, DAY, codeFor, isAddress, isCode, isDeviceId, maskAddress, MAX_NEW_REFEREES_PER_DAY, JUPITER_PROGRAM, MIGRATIONS, parseSwapReport, rateFor, savedOn, SCHEMA, type RefFacts } from './referral';
 import { ALCHEMY_SLUGS } from './rpc';
-import { chunk, countEvmReceived, deadTokens, EXPO_PUSH_URL, evmHeadBody, evmTransfersBody, parseHex, parseRegistration, parseSolSigs, receivedMessage, SCHEMA as PUSH_SCHEMA, solReceived, solSigsBody, solTxBody, SUB_TTL_MS, type PushMessage } from './push';
+import { chunk, countEvmReceived, deadTokens, EXPO_PUSH_URL, evmHeadBody, evmTransfersBody, lookbackBlocks, MIGRATIONS as PUSH_MIGRATIONS, parseHex, parseRegistration, parseSolSigs, parseTonReceived, receivedMessage, SCHEMA as PUSH_SCHEMA, solReceived, solSigsBody, solTxBody, SUB_TTL_MS, tonEventsUrl, tonRaw, type PushMessage } from './push';
 import { publicCanServe, publicNodes, raceNodes, staleAllowed, STALE_SECONDS, validReply } from './rpcFallback';
 import { ambassadorVerdict, claimMessage, NFT_SCHEMA, COLLECTIONS, CORE_PROGRAM, compileMessage, freshSigner, importSigner, inLaunchWindow, isBetaCode, isNftKind, isSolAddress, launchVerdict, mintIx, NFT_DESCRIPTIONS, NFT_NAMES, PENDING_MS, serializeTx, sign, toBase64, LAUNCH_CAP, LAUNCH_START, type NftKind, type Verdict } from './nft';
 import { recoverSigner } from './evmSig';
@@ -1019,6 +1019,13 @@ let pushSchemaReady = false;
 async function pushSchema(db: D1Database) {
   if (pushSchemaReady) return;
   await db.batch(PUSH_SCHEMA.map((q) => db.prepare(q)));
+  for (const m of PUSH_MIGRATIONS) {
+    try {
+      await db.prepare(m).run();
+    } catch {
+      /* déjà appliquée */
+    }
+  }
   pushSchemaReady = true;
 }
 
@@ -1042,9 +1049,14 @@ async function pushRoute(request: Request, url: URL, env: Env, corsHeaders: Reco
       await db.prepare('INSERT INTO push_subs (id, token, lang, last_seen) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET lang = excluded.lang, last_seen = excluded.last_seen').bind(id, token, lang, Date.now()).run();
       // La liste devient exactement celle envoyée : les curseurs des adresses gardées ne bougent pas.
       const stmts = [db.prepare('DELETE FROM push_watch WHERE sub_id = ?').bind(id)];
-      const existing = await db.prepare('SELECT chain, address, cursor FROM push_watch WHERE sub_id = ?').bind(id).all<{ chain: string; address: string; cursor: string | null }>();
-      const cur = new Map((existing.results ?? []).map((r) => [`${r.chain}:${r.address}`, r.cursor]));
-      for (const w of watch) stmts.push(db.prepare('INSERT INTO push_watch (sub_id, chain, address, cursor, checked) VALUES (?, ?, ?, ?, 0)').bind(id, w.chain, w.address, cur.get(`${w.chain}:${w.address}`) ?? null));
+      const existing = await db.prepare('SELECT chain, address, cursor, since FROM push_watch WHERE sub_id = ?').bind(id).all<{ chain: string; address: string; cursor: string | null; since: number | null }>();
+      const cur = new Map((existing.results ?? []).map((r) => [`${r.chain}:${r.address}`, r]));
+      const now = Date.now();
+      for (const w of watch) {
+        const had = cur.get(`${w.chain}:${w.address}`);
+        // Adresse déjà suivie : curseur, date d'inscription ET date de dernière vérification restent. Nouvelle : `since` = maintenant.
+        stmts.push(db.prepare('INSERT INTO push_watch (sub_id, chain, address, cursor, checked, since) VALUES (?, ?, ?, ?, 0, ?)').bind(id, w.chain, w.address, had?.cursor ?? null, had?.since ?? now));
+      }
       await db.batch(stmts);
       return reply(200, { ok: true, watching: watch.length });
     }
@@ -1062,7 +1074,7 @@ async function pushRoute(request: Request, url: URL, env: Env, corsHeaders: Reco
   return reply(404, { error: 'not found' });
 }
 
-type WatchRow = { sub_id: string; chain: string; address: string; cursor: string | null; token: string; lang: string };
+type WatchRow = { sub_id: string; chain: string; address: string; cursor: string | null; since: number | null; token: string; lang: string };
 /** Adresses vérifiées à chaque passage (les plus anciennement vérifiées d'abord). */
 const PUSH_BATCH = 120;
 
@@ -1075,7 +1087,7 @@ async function runPush(env: Env, ctx: ExecutionContext): Promise<void> {
     db.prepare('DELETE FROM push_subs WHERE last_seen < ?').bind(now - SUB_TTL_MS),
     db.prepare('DELETE FROM push_watch WHERE sub_id NOT IN (SELECT id FROM push_subs)'),
   ]);
-  const rows = (await db.prepare('SELECT w.sub_id, w.chain, w.address, w.cursor, s.token, s.lang FROM push_watch w JOIN push_subs s ON s.id = w.sub_id ORDER BY w.checked ASC LIMIT ?').bind(PUSH_BATCH).all<WatchRow>()).results ?? [];
+  const rows = (await db.prepare('SELECT w.sub_id, w.chain, w.address, w.cursor, w.since, s.token, s.lang FROM push_watch w JOIN push_subs s ON s.id = w.sub_id ORDER BY w.checked ASC LIMIT ?').bind(PUSH_BATCH).all<WatchRow>()).results ?? [];
   if (!rows.length) return;
 
   const keys = { alchemy: env.ALCHEMY_KEY, helius: env.HELIUS_KEY };
@@ -1110,8 +1122,9 @@ async function runPush(env: Env, ctx: ExecutionContext): Promise<void> {
       ];
       if (!targets.length) return keep;
       const first = row.cursor == null;
-      const sigs = parseSolSigs(await call(targets, solSigsBody(row.address, first || row.cursor === '-' ? null : row.cursor, first ? 1 : 10)));
-      if (first) return { ...keep, cursor: sigs.newest ?? '-' };
+      // Première vérification : les 5 dernières signatures, retenues seulement si postérieures à l'inscription.
+      const sigs = parseSolSigs(await call(targets, solSigsBody(row.address, first || row.cursor === '-' ? null : row.cursor, first ? 5 : 10)), first ? row.since ?? now : 0);
+      if (first && !sigs.newest) return { ...keep, cursor: '-' };
       if (!sigs.newest) return keep;
       let notify = false;
       for (const sig of sigs.ok.slice(0, 3)) {
@@ -1122,17 +1135,38 @@ async function runPush(env: Env, ctx: ExecutionContext): Promise<void> {
       }
       return { row, cursor: sigs.newest, notify };
     }
+    if (row.chain === 'ton-mainnet') {
+      const raw = tonRaw(row.address);
+      if (!raw || !env.TONAPI_KEY || (await quotaHit('tonapi'))) return keep;
+      let reply: unknown = null;
+      try {
+        const res = await fetch(tonEventsUrl(row.address), { headers: { authorization: `Bearer ${env.TONAPI_KEY}`, accept: 'application/json' } });
+        if (res.status === 429) {
+          rememberQuota('tonapi', 60, ctx);
+          return keep;
+        }
+        if (!res.ok) return keep;
+        reply = await res.json();
+      } catch {
+        return keep;
+      }
+      const first = row.cursor == null;
+      // Première vérification : événements postérieurs à l'inscription. Ensuite : postérieurs au curseur.
+      const after = first ? Math.floor((row.since ?? now) / 1000) : Number(row.cursor);
+      const r = parseTonReceived(raw, reply, after);
+      return { row, cursor: String(Math.max(r.newest ?? 0, first ? after : Number(row.cursor))), notify: r.received };
+    }
     const url = upstreamUrl('alchemy', row.chain, keys);
     if (!url) return keep;
     const target = [{ url, provider: 'alchemy' as Provider }];
     const head = parseHex(((await call(target, evmHeadBody)) as { result?: unknown } | null)?.result);
     if (head == null) return keep;
-    if (row.cursor == null) return { ...keep, cursor: String(head) };
-    const from = Number(row.cursor) + 1;
-    if (!(head >= from)) return keep;
+    const first = row.cursor == null;
+    const from = first ? head - lookbackBlocks(row.chain) : Number(row.cursor) + 1;
+    if (!first && !(head >= from)) return keep;
     const t = await call(target, evmTransfersBody(row.address, from));
     if (t == null) return keep;
-    return { row, cursor: String(head), notify: countEvmReceived(row.chain, row.address, t) > 0 };
+    return { row, cursor: String(head), notify: countEvmReceived(row.chain, row.address, t, first ? row.since ?? now : 0) > 0 };
   };
 
   const outs: Out[] = [];
