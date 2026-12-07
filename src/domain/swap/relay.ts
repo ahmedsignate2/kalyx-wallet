@@ -93,8 +93,15 @@ export async function getRelayQuote(params: RelayQuoteParams): Promise<SwapQuote
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${KEY}` },
             body: JSON.stringify(body),
           })
-        : // Sans clé, Relay.link refuse les devis : relais seulement ; saturé → LI.FI prend le relais.
-          relayOrDirect('relaylink', '/relaylink/quote', null, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, RELAY_QUOTE_TIMEOUT_MS),
+        : // Par le relais Kalyx ; relais saturé ou en pause → appel direct à Relay.link depuis le téléphone (son adresse IP à lui,
+          // sans clé : l'API répond sans clé avec des limites plus basses). Le devis ne dépend donc plus du relais.
+          relayOrDirect(
+            'relaylink',
+            '/relaylink/quote',
+            () => fetch(`${RELAY_API}/quote`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+            { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+            RELAY_QUOTE_TIMEOUT_MS,
+          ),
       TIMEOUT,
       () => new Error('timeout'),
     );
