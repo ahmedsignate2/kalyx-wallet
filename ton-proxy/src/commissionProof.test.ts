@@ -62,7 +62,7 @@ const transfer = (token: string, to: string, units: bigint) => ({ address: token
 test('EVM : transfert USDC vers le portefeuille de commission', () => {
   const rc = { status: '0x1', logs: [transfer(USDC_BASE, FEE_EVM, 7_500_000n), transfer(USDC_BASE, '0x1111111111111111111111111111111111111111', 99_000_000n)] };
   const p = evmCommission(rc, REFEREE.toUpperCase().replace('0X', '0x'), 8453, FEE_EVM, REFEREE);
-  assert.deepEqual(p, { ok: true, cents: 750, detail: '7500000 unités USDC' });
+  assert.deepEqual(p, { ok: true, cents: 750, micros: 7_500_000, detail: '7500000 unités USDC' });
 });
 
 test('EVM : jeton inconnu, mauvais destinataire, mauvais expéditeur, échec : rien ne compte', () => {
@@ -78,7 +78,7 @@ test('EVM : jeton inconnu, mauvais destinataire, mauvais expéditeur, échec : r
 test('EVM : BNB compte 18 décimales, un faux « Transfer » mal formé est ignoré', () => {
   const USDT_BNB = '0x55d398326f99059fF775485246999027B3197955';
   const rc = { status: '0x1', logs: [transfer(USDT_BNB, FEE_EVM, 5n * 10n ** 18n), { address: USDT_BNB, topics: [TRANSFER_TOPIC, pad(REFEREE)], data: word(10n ** 30n) }, { address: USDT_BNB, topics: [TRANSFER_TOPIC, pad(REFEREE), pad(FEE_EVM)], data: '0x12' }] };
-  assert.deepEqual(evmCommission(rc, REFEREE, 56, FEE_EVM, REFEREE), { ok: true, cents: 500, detail: `${5n * 10n ** 18n} unités USDT` });
+  assert.deepEqual(evmCommission(rc, REFEREE, 56, FEE_EVM, REFEREE), { ok: true, cents: 500, micros: 5_000_000, detail: `${5n * 10n ** 18n} unités USDT` });
 });
 
 test('EVM : le filleul ne peut pas être le portefeuille de commission', () => {

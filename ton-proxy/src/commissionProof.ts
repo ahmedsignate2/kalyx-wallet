@@ -28,12 +28,19 @@ export const EVM_STABLES: Record<number, Record<string, { symbol: string; decima
 /** Topic 0 de `Transfer(address,address,uint256)`. */
 export const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
 
-export type Proof = { ok: true; cents: number; detail: string } | { ok: false; reason: string };
+/** `cents` : commission en centimes (arrondi bas, ce qui sert au calcul de la part). `micros` : la même, exacte au millionième de dollar. */
+export type Proof = { ok: true; cents: number; micros: number; detail: string } | { ok: false; reason: string };
 
 /** Unités entières d'un jeton à `decimals` décimales, en centimes entiers (arrondi vers le bas). */
 export function unitsToCents(units: bigint, decimals: number): number {
   if (units <= 0n || !Number.isInteger(decimals) || decimals < 2 || decimals > 36) return 0;
   return Number((units * 100n) / 10n ** BigInt(decimals));
+}
+
+/** Même chose en millionièmes de dollar (6 décimales) : exact pour tous les stables, sans arrondi au centime. */
+export function unitsToMicros(units: bigint, decimals: number): number {
+  if (units <= 0n || !Number.isInteger(decimals) || decimals < 2 || decimals > 36) return 0;
+  return Number((units * 1_000_000n) / 10n ** BigInt(decimals));
 }
 
 /* ── Solana ─────────────────────────────────────────────────────────────── */
@@ -85,7 +92,7 @@ export function solanaCommission(tx: unknown, feeOwner: string, referee: string)
       }
     } else if (delta > 0n) otherGain = true;
   }
-  if (units > 0n) return { ok: true, cents: unitsToCents(units, decimals), detail: `${units} unités ${symbol}` };
+  if (units > 0n) return { ok: true, cents: unitsToCents(units, decimals), micros: unitsToMicros(units, decimals), detail: `${units} unités ${symbol}` };
   return { ok: false, reason: otherGain ? 'commission payée dans un autre jeton (SOL…) : à contrôler à la main' : 'aucune commission reçue dans cette transaction' };
 }
 
@@ -111,6 +118,7 @@ export function evmCommission(receipt: unknown, from: unknown, chainId: number, 
   if (!stables) return { ok: false, reason: 'réseau non pris en charge pour la preuve : à contrôler à la main' };
   const owner = feeOwner.toLowerCase();
   let cents = 0;
+  let micros = 0;
   const parts: string[] = [];
   for (const l of r.logs) {
     if (!l.topics || l.topics.length !== 3 || l.topics[0] !== TRANSFER_TOPIC) continue;
@@ -120,8 +128,9 @@ export function evmCommission(receipt: unknown, from: unknown, chainId: number, 
     if (typeof l.data !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(l.data)) continue;
     const units = BigInt(l.data);
     cents += unitsToCents(units, token.decimals);
+    micros += unitsToMicros(units, token.decimals);
     parts.push(`${units} unités ${token.symbol}`);
   }
-  if (cents > 0) return { ok: true, cents, detail: parts.join(' + ') };
+  if (cents > 0) return { ok: true, cents, micros, detail: parts.join(' + ') };
   return { ok: false, reason: 'aucune commission en USDC / USDT reçue dans cette transaction : à contrôler à la main' };
 }

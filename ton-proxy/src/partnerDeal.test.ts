@@ -157,3 +157,11 @@ test('minimum sur le swap : en mode preuves, la valeur vient de la commission lu
   assert.deepEqual(s.counted.map((c) => c.tx), ['t2']); // 2 centimes à 0,50 % = 4 $ + tolérance d'arrondi d'1 centime -> borne haute 6 $ >= 5 $
   assert.match(s.excluded[0].reason, /minimum/);
 });
+
+test('minimum exact avec la valeur au millionième : 5 $ à 0,50 % = 25 000 millionièmes, pile', () => {
+  const rows = [swap('t1', A, 1, 50, day(2)), swap('t2', A, 1, 50, day(3)), swap('t3', A, 1, 50, day(4))];
+  // t1 : 24 999 (juste sous 5 $) ; t2 : 25 000 (pile 5 $) ; t3 : 25 001
+  const s = statement(DEAL, [link(A, 'dev-a-000000000000000000')], rows, dev, [], { t1: 2, t2: 2, t3: 2 }, { t1: 24_990, t2: 25_000, t3: 25_001 });
+  assert.deepEqual(s.counted.map((c) => c.tx), ['t2', 't3']);
+  assert.match(s.excluded[0].reason, /minimum/);
+});

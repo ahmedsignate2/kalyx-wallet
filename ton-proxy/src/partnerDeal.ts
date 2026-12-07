@@ -62,6 +62,16 @@ const validDeal = (d: Deal): string | null => {
   return null;
 };
 
+/**
+ * Le swap vaut-il au moins `minUsd` ? On part de la commission lue sur la chaîne : commission = swap × taux.
+ * Avec la valeur exacte en millionièmes de dollar : micros ≥ minUsd × bps × 100, sans arrondi (tolérance d'un millionième).
+ * Sans elle, repli sur les centimes avec un centime de marge pour ne pas écarter à tort un swap pile au minimum.
+ */
+export function minSwapOk(cents: number, micros: number | undefined, bps: number, minUsd: number): boolean {
+  if (typeof micros === 'number' && Number.isFinite(micros) && micros > 0) return micros + 1 >= minUsd * bps * 100;
+  return ((cents + 1) * 100) / bps >= minUsd;
+}
+
 const inWindow = (t: number, d: Deal) => Number.isFinite(t) && t >= d.startMs && t < d.endMs;
 
 /** Commission en centimes : montant en centimes × taux, arrondi vers le bas (on ne verse jamais un centime de trop). */
@@ -75,7 +85,7 @@ export const commissionCents = (usd: number, appliedBps: number): number => Math
  *   Quand il est fourni, c'est la seule source du montant : ce que l'app a déclaré (`usd`, `applied_bps`) ne sert plus,
  *   et un échange sans preuve est écarté. Sans `proofs`, le montant est une ESTIMATION (usd × taux) : à ne pas payer tel quel.
  */
-export function statement(deal: Deal, links: LinkRow[], swaps: SwapRow[], partnerDevices: string[], blocked: RefereeNote[] = [], proofs?: Record<string, number>): Statement {
+export function statement(deal: Deal, links: LinkRow[], swaps: SwapRow[], partnerDevices: string[], blocked: RefereeNote[] = [], proofs?: Record<string, number>, proofMicros?: Record<string, number>): Statement {
   const out: Statement = { counted: [], excluded: [], refusedReferees: [], eligibleReferees: [], commissionCents: 0, payoutCents: 0, capReached: false, warnings: [] };
   const bad = validDeal(deal);
   if (bad) {
@@ -131,7 +141,7 @@ export function statement(deal: Deal, links: LinkRow[], swaps: SwapRow[], partne
         else if (!(Number.isInteger(s.applied_bps) && s.applied_bps > 0 && s.applied_bps <= 1000)) skip('taux invalide');
         // Le montant déclaré par l'app n'est pas fiable : on déduit la valeur du swap de la commission lue sur la chaîne.
         // Borne haute (+1 centime) pour ne pas écarter à tort un swap pile au minimum à cause de l'arrondi.
-        else if (((proven + 1) * 100) / s.applied_bps < deal.minSwapUsd) skip('swap sous le minimum');
+        else if (!minSwapOk(proven, proofMicros?.[s.tx], s.applied_bps, deal.minSwapUsd)) skip('swap sous le minimum');
         else c = proven;
       } else if (!(typeof s.usd === 'number' && Number.isFinite(s.usd) && s.usd > 0)) skip('montant invalide');
       else if (s.usd > deal.maxSwapUsd) skip('montant déclaré suspect, à vérifier à la main');

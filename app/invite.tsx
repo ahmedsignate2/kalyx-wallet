@@ -360,6 +360,13 @@ export default function Invite() {
             setError(t(key[err]));
             return;
           }
+          // Le partenaire lie aussi son adresse Solana : le relevé de fin de mois en a besoin pour vérifier sur la chaîne
+          // qu'il n'a jamais financé un filleul. Un lien raté n'empêche pas l'inscription.
+          try {
+            await linkWallets(unlock, stored?.evmAddress, stored?.solAddress);
+          } catch {
+            /* sans effet sur l'inscription */
+          }
           haptic.success();
           setEntry(false);
           setInput('');
