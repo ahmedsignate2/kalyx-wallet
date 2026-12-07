@@ -42,7 +42,7 @@ export async function syncPush(interactive = false): Promise<boolean> {
     /* pas de portefeuille chargé : réseaux par défaut */
   }
   const ton = addressForChain(acc, { family: 'ton', testnet: false });
-  const watch = watchList({ evmAddress: acc.evmAddress || undefined, solAddress: acc.solAddress, tonAddress: ton || undefined, heldChains: held });
+  const watch = watchList({ evmAddress: acc.evmAddress || undefined, solAddress: acc.solAddress, tonAddress: ton || undefined, btcAddress: acc.btcAddress || undefined, heldChains: held });
   if (!watch.length) return false;
   return post('/push/register', { token, lang: useSettings.getState().language, watch });
 }

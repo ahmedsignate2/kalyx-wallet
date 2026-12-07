@@ -1,7 +1,7 @@
 // node --experimental-strip-types --test src/push.test.ts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chunk, countEvmReceived, deadTokens, evmTransfersBody, isExpoToken, lookbackBlocks, parseHex, parseRegistration, parseSolSigs, parseTonReceived, receivedMessage, solReceived, solSigsBody, tonRaw } from './push.ts';
+import { chunk, countEvmReceived, deadTokens, evmTransfersBody, isExpoToken, lookbackBlocks, parseBtcReceived, parseHex, parseRegistration, parseSolSigs, parseTonReceived, receivedMessage, pollEveryMs, solReceived, solSigsBody, tonRaw } from './push.ts';
 
 const TOKEN = 'ExponentPushToken[abcDEF123456_-xyz]';
 const EVM = '0x2baea9c6b912964949770c1ca509de7edfde8244';
@@ -15,7 +15,7 @@ test('jeton Expo : seulement le bon format', () => {
   assert.equal(isExpoToken(42), false);
 });
 
-test('inscription : réseaux et adresses contrôlés, doublons fusionnés, borne de 6', () => {
+test('inscription : réseaux et adresses contrôlés, doublons fusionnés, borne de 8', () => {
   const ok = parseRegistration({ token: TOKEN, lang: 'fr', watch: [{ chain: 'eth-mainnet', address: EVM.toUpperCase().replace('0X', '0x') }, { chain: 'eth-mainnet', address: EVM }, { chain: 'solana-mainnet', address: SOL }] });
   assert.ok(ok.ok);
   if (ok.ok) {
@@ -28,7 +28,7 @@ test('inscription : réseaux et adresses contrôlés, doublons fusionnés, borne
   assert.equal(bad([{ chain: 'inconnu', address: EVM }]), false);
   assert.equal(bad([{ chain: 'eth-mainnet', address: SOL }]), false);
   assert.equal(bad([{ chain: 'solana-mainnet', address: EVM }]), false);
-  assert.equal(bad(Array.from({ length: 7 }, () => ({ chain: 'eth-mainnet', address: EVM }))), false);
+  assert.equal(bad(Array.from({ length: 9 }, () => ({ chain: 'eth-mainnet', address: EVM }))), false);
   assert.equal(parseRegistration({ token: 'x', watch: [] }).ok, false);
   const l = parseRegistration({ token: TOKEN, lang: 'zz!', watch: [] });
   assert.ok(l.ok && l.value.lang === 'en');
@@ -147,4 +147,46 @@ test('première vérification : seuls les transferts postérieurs à l\'inscript
   const sigs = { result: [{ signature: 'S2', err: null, blockTime: Math.floor(since / 1000) + 60 }, { signature: 'S1', err: null, blockTime: Math.floor(since / 1000) - 600 }] };
   assert.deepEqual(parseSolSigs(sigs, since), { newest: 'S2', ok: ['S2'] });
   assert.deepEqual(parseSolSigs(sigs), { newest: 'S2', ok: ['S2', 'S1'] });
+});
+
+const BTC = 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq';
+const btcTx = (txid: string, o: { to?: string; value?: number; from?: string; confirmed?: boolean; time?: number }) => ({
+  txid,
+  vin: [{ prevout: { scriptpubkey_address: o.from ?? 'bc1qautre0000000000000000000000000000000000' } }],
+  vout: [{ scriptpubkey_address: o.to ?? BTC, value: o.value ?? 50_000 }],
+  status: { confirmed: o.confirmed ?? false, block_time: o.time },
+});
+
+test('BTC : reçu oui (même non confirmé), dépense avec monnaie rendue non, poussière non, déjà vu non', () => {
+  const r = (txs: unknown, seen: string[] = [], since = 0) => parseBtcReceived(BTC, txs, seen, since);
+  assert.equal(r([btcTx('a1', {})]).received, true);
+  assert.equal(r([btcTx('a1', { from: BTC })]).received, false); // l'utilisateur dépense : le reste lui revient
+  assert.equal(r([btcTx('a1', { value: 546 })]).received, false); // poussière
+  assert.equal(r([btcTx('a1', { to: 'bc1qautre0000000000000000000000000000000000' })]).received, false);
+  assert.equal(r([btcTx('a1', {})], ['a1']).received, false);
+  assert.deepEqual(r([btcTx('b2', {}), btcTx('a1', {})], ['a1']).seen, ['b2', 'a1']);
+  assert.deepEqual(r(null), { received: false, seen: [] });
+  assert.equal(r(Array.from({ length: 30 }, (_, i) => btcTx('t' + i, { from: BTC }))).seen.length, 20);
+});
+
+test('BTC : première vérification, les transactions confirmées avant l\'inscription sont ignorées', () => {
+  const since = Date.parse('2026-12-07T00:10:00Z');
+  const before = Math.floor(since / 1000) - 3600;
+  const after = Math.floor(since / 1000) + 60;
+  assert.equal(parseBtcReceived(BTC, [btcTx('old', { confirmed: true, time: before })], [], since).received, false);
+  assert.equal(parseBtcReceived(BTC, [btcTx('new', { confirmed: true, time: after })], [], since).received, true);
+  assert.equal(parseBtcReceived(BTC, [btcTx('mem', {})], [], since).received, true);
+});
+
+test('inscription BTC : adresses bech32 et classiques, EVM refusée', () => {
+  assert.ok(parseRegistration({ token: TOKEN, watch: [{ chain: 'btc-mainnet', address: BTC }] }).ok);
+  assert.ok(parseRegistration({ token: TOKEN, watch: [{ chain: 'btc-mainnet', address: '1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2' }] }).ok);
+  assert.equal(parseRegistration({ token: TOKEN, watch: [{ chain: 'btc-mainnet', address: EVM }] }).ok, false);
+  assert.match(receivedMessage(TOKEN, 'fr', ['btc-mainnet']).body, /sur Bitcoin\./);
+});
+
+test('rythme : chaque minute si l\'app a été ouverte il y a moins de 15 min, toutes les 5 min sinon', () => {
+  const now = 10_000_000_000;
+  assert.ok(pollEveryMs(now - 60_000, now) < 60_000);
+  assert.ok(pollEveryMs(now - 3_600_000, now) > 280_000);
 });

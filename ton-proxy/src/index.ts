@@ -17,7 +17,7 @@ import { euRules, formBody, isSessionId, keyMode, pairsFor, pickQuote, stripeCod
 import { lifiContractFor } from '../../src/domain/swap/lifiContracts.ts';
 import { ACTIVE_USD, addrKey, DAY, codeFor, isAddress, isCode, isDeviceId, maskAddress, MAX_NEW_REFEREES_PER_DAY, JUPITER_PROGRAM, MIGRATIONS, parseSwapReport, rateFor, savedOn, SCHEMA, type RefFacts } from './referral';
 import { ALCHEMY_SLUGS } from './rpc';
-import { chunk, countEvmReceived, deadTokens, EXPO_PUSH_URL, evmHeadBody, evmTransfersBody, lookbackBlocks, MIGRATIONS as PUSH_MIGRATIONS, parseHex, parseRegistration, parseSolSigs, parseTonReceived, receivedMessage, SCHEMA as PUSH_SCHEMA, solReceived, solSigsBody, solTxBody, SUB_TTL_MS, tonEventsUrl, tonRaw, type PushMessage } from './push';
+import { ACTIVE_EVERY_MS, ACTIVE_WINDOW_MS, btcTxsUrls, chunk, countEvmReceived, IDLE_EVERY_MS, parseBtcReceived, deadTokens, EXPO_PUSH_URL, evmHeadBody, evmTransfersBody, lookbackBlocks, MIGRATIONS as PUSH_MIGRATIONS, parseHex, parseRegistration, parseSolSigs, parseTonReceived, receivedMessage, SCHEMA as PUSH_SCHEMA, solReceived, solSigsBody, solTxBody, SUB_TTL_MS, tonEventsUrl, tonRaw, type PushMessage } from './push';
 import { publicCanServe, publicNodes, raceNodes, staleAllowed, STALE_SECONDS, validReply } from './rpcFallback';
 import { ambassadorVerdict, claimMessage, NFT_SCHEMA, COLLECTIONS, CORE_PROGRAM, compileMessage, freshSigner, importSigner, inLaunchWindow, isBetaCode, isNftKind, isSolAddress, launchVerdict, mintIx, NFT_DESCRIPTIONS, NFT_NAMES, PENDING_MS, serializeTx, sign, toBase64, LAUNCH_CAP, LAUNCH_START, type NftKind, type Verdict } from './nft';
 import { recoverSigner } from './evmSig';
@@ -1087,7 +1087,8 @@ async function runPush(env: Env, ctx: ExecutionContext): Promise<void> {
     db.prepare('DELETE FROM push_subs WHERE last_seen < ?').bind(now - SUB_TTL_MS),
     db.prepare('DELETE FROM push_watch WHERE sub_id NOT IN (SELECT id FROM push_subs)'),
   ]);
-  const rows = (await db.prepare('SELECT w.sub_id, w.chain, w.address, w.cursor, w.since, s.token, s.lang FROM push_watch w JOIN push_subs s ON s.id = w.sub_id ORDER BY w.checked ASC LIMIT ?').bind(PUSH_BATCH).all<WatchRow>()).results ?? [];
+  // Rythme : une adresse dont l'app a été ouverte il y a moins de 15 min est vérifiée chaque minute, les autres toutes les 5 min.
+  const rows = (await db.prepare('SELECT w.sub_id, w.chain, w.address, w.cursor, w.since, s.token, s.lang FROM push_watch w JOIN push_subs s ON s.id = w.sub_id WHERE w.checked <= ? - CASE WHEN s.last_seen >= ? THEN ? ELSE ? END ORDER BY w.checked ASC LIMIT ?').bind(now, now - ACTIVE_WINDOW_MS, ACTIVE_EVERY_MS, IDLE_EVERY_MS, PUSH_BATCH).all<WatchRow>()).results ?? [];
   if (!rows.length) return;
 
   const keys = { alchemy: env.ALCHEMY_KEY, helius: env.HELIUS_KEY };
@@ -1134,6 +1135,25 @@ async function runPush(env: Env, ctx: ExecutionContext): Promise<void> {
         }
       }
       return { row, cursor: sigs.newest, notify };
+    }
+    if (row.chain === 'btc-mainnet') {
+      if (await quotaHit('mempool')) return keep;
+      let reply: unknown = null;
+      for (const u of btcTxsUrls(row.address)) {
+        try {
+          const res = await fetch(u, { headers: { accept: 'application/json' } });
+          if (res.status === 429) continue;
+          if (!res.ok) continue;
+          reply = await res.json();
+          break;
+        } catch {
+          /* suivant */
+        }
+      }
+      if (!Array.isArray(reply)) return keep;
+      const first = row.cursor == null;
+      const r = parseBtcReceived(row.address, reply, first ? [] : row.cursor!.split(',').filter(Boolean), first ? row.since ?? now : 0);
+      return { row, cursor: r.seen.join(',') || '-', notify: r.received };
     }
     if (row.chain === 'ton-mainnet') {
       const raw = tonRaw(row.address);

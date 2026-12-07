@@ -14,7 +14,7 @@ import { KNOWN_ERC20_BY_CHAIN } from '../../src/domain/tokens/knownTokens.ts';
 
 export const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 /** Adresses surveillées par appareil : borne le coût (chaque adresse = des appels au fournisseur). */
-export const MAX_WATCH = 6;
+export const MAX_WATCH = 8;
 /** Appareils sans nouvelle depuis ce délai : oubliés (l'app se réinscrit à chaque ouverture). */
 export const SUB_TTL_MS = 90 * 86_400_000;
 
@@ -30,13 +30,14 @@ export const MIGRATIONS = [`ALTER TABLE push_watch ADD COLUMN since INTEGER`];
 export const isExpoToken = (t: unknown): t is string => typeof t === 'string' && /^Expo(?:nent)?PushToken\[[A-Za-z0-9_-]{10,60}\]$/.test(t);
 const isEvm = (a: unknown): a is string => typeof a === 'string' && /^0x[0-9a-fA-F]{40}$/.test(a);
 const isSol = (a: unknown): a is string => typeof a === 'string' && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a);
+const isBtc = (a: unknown): a is string => typeof a === 'string' && (/^bc1[a-z0-9]{20,90}$/.test(a) || /^[13][a-km-zA-HJ-NP-Z1-9]{25,34}$/.test(a));
 const isTon = (a: unknown): a is string => typeof a === 'string' && (/^[A-Za-z0-9_-]{48}$/.test(a) || /^-?\d:[0-9a-fA-F]{64}$/.test(a));
 
 export type Watch = { chain: string; address: string };
 export type Registration = { token: string; lang: string; watch: Watch[] };
 
 /** `chain` : slug Alchemy (`eth-mainnet`…) ou `solana-mainnet`. Les réseaux d'essai ne sont pas surveillés. */
-export const isWatchedChain = (c: string): boolean => c === 'solana-mainnet' || c === 'ton-mainnet' || (c in ALCHEMY_SLUGS && !/sepolia|testnet/.test(c));
+export const isWatchedChain = (c: string): boolean => c === 'solana-mainnet' || c === 'ton-mainnet' || c === 'btc-mainnet' || (c in ALCHEMY_SLUGS && !/sepolia|testnet/.test(c));
 
 export function parseRegistration(body: unknown): { ok: true; value: Registration } | { ok: false; error: string } {
   if (!body || typeof body !== 'object') return { ok: false, error: 'bad body' };
@@ -48,9 +49,9 @@ export function parseRegistration(body: unknown): { ok: true; value: Registratio
   for (const w of watch) {
     const { chain, address } = (w ?? {}) as Record<string, unknown>;
     if (typeof chain !== 'string' || !isWatchedChain(chain)) return { ok: false, error: 'bad chain' };
-    const okAddr = chain === 'solana-mainnet' ? isSol(address) : chain === 'ton-mainnet' ? isTon(address) : isEvm(address);
+    const okAddr = chain === 'solana-mainnet' ? isSol(address) : chain === 'ton-mainnet' ? isTon(address) : chain === 'btc-mainnet' ? isBtc(address) : isEvm(address);
     if (!okAddr) return { ok: false, error: 'bad address' };
-    const norm = chain === 'solana-mainnet' || chain === 'ton-mainnet' ? (address as string) : (address as string).toLowerCase();
+    const norm = chain === 'solana-mainnet' || chain === 'ton-mainnet' || chain === 'btc-mainnet' ? (address as string) : (address as string).toLowerCase();
     const k = `${chain}:${norm}`;
     if (seen.has(k)) continue;
     seen.add(k);
@@ -82,7 +83,7 @@ const BODY: Record<string, string> = {
 };
 
 const CHAIN_LABEL: Record<string, string> = {
-  'solana-mainnet': 'Solana', 'ton-mainnet': 'TON', 'eth-mainnet': 'Ethereum', 'bnb-mainnet': 'BNB Chain', 'polygon-mainnet': 'Polygon',
+  'solana-mainnet': 'Solana', 'ton-mainnet': 'TON', 'btc-mainnet': 'Bitcoin', 'eth-mainnet': 'Ethereum', 'bnb-mainnet': 'BNB Chain', 'polygon-mainnet': 'Polygon',
   'base-mainnet': 'Base', 'arb-mainnet': 'Arbitrum', 'opt-mainnet': 'Optimism', 'avax-mainnet': 'Avalanche',
 };
 export const chainLabel = (slug: string): string => CHAIN_LABEL[slug] ?? slug.replace(/-mainnet$/, '');
@@ -262,3 +263,50 @@ export function parseTonReceived(ownerRaw: string, reply: unknown, afterSec: num
   }
   return { newest, received };
 }
+
+
+/* ── Bitcoin : transactions de l'adresse (mempool.space, Blockstream en repli) ─ */
+
+export const btcTxsUrls = (address: string): string[] => [
+  `https://mempool.space/api/address/${encodeURIComponent(address)}/txs`,
+  `https://blockstream.info/api/address/${encodeURIComponent(address)}/txs`,
+];
+
+/** BTC reçu en dessous de ce seuil (1 000 sats) : poussière, pas un transfert. */
+export const BTC_DUST_SATS = 1_000;
+/** Identifiants de transactions déjà vus, gardés dans le curseur. */
+export const BTC_SEEN_MAX = 20;
+
+type BtcTx = { txid?: string; vin?: { prevout?: { scriptpubkey_address?: string } }[]; vout?: { scriptpubkey_address?: string; value?: number }[]; status?: { confirmed?: boolean; block_time?: number } };
+
+/**
+ * Transactions BTC nouvelles (absentes de `seen`) qui PAYENT l'adresse. Une transaction où l'adresse figure aussi
+ * en entrée est une DÉPENSE de l'utilisateur (le reste lui revient) : pas une réception. Non confirmée comprise :
+ * la notification part dès l'apparition dans le mempool.
+ * `sinceMs` (> 0, première vérification) : les transactions déjà confirmées avant l'inscription sont ignorées.
+ * `seen` rendu = les identifiants à garder (les plus récents d'abord).
+ */
+export function parseBtcReceived(address: string, reply: unknown, seen: string[], sinceMs = 0): { received: boolean; seen: string[] } {
+  if (!Array.isArray(reply)) return { received: false, seen };
+  const txs = reply as BtcTx[];
+  const known = new Set(seen);
+  let received = false;
+  for (const tx of txs) {
+    if (typeof tx.txid !== 'string' || known.has(tx.txid)) continue;
+    if (sinceMs > 0 && tx.status?.confirmed && !((tx.status.block_time ?? 0) * 1000 >= sinceMs)) continue;
+    const spends = (tx.vin ?? []).some((i) => i.prevout?.scriptpubkey_address === address);
+    const pays = (tx.vout ?? []).some((o) => o.scriptpubkey_address === address && (o.value ?? 0) >= BTC_DUST_SATS);
+    if (pays && !spends) received = true;
+  }
+  const ids = txs.map((t) => t.txid).filter((t): t is string => typeof t === 'string');
+  return { received, seen: [...new Set([...ids, ...seen])].slice(0, BTC_SEEN_MAX) };
+}
+
+/* ── Rythme de vérification : serré tant que l'app est ouverte, plus lâche sinon ─ */
+
+/** L'app a été ouverte il y a moins de ça : le téléphone est « actif ». */
+export const ACTIVE_WINDOW_MS = 15 * 60_000;
+/** Délais entre deux vérifications d'une adresse (un peu moins que la minute / les 5 minutes : la tâche tourne toutes les minutes). */
+export const ACTIVE_EVERY_MS = 55_000;
+export const IDLE_EVERY_MS = 290_000;
+export const pollEveryMs = (lastSeen: number, now: number): number => (lastSeen >= now - ACTIVE_WINDOW_MS ? ACTIVE_EVERY_MS : IDLE_EVERY_MS);

@@ -15,11 +15,11 @@ describe('liste des adresses surveillées (notifications de réception)', () => 
   it('sans information : Ethereum et Base', () => {
     expect(watchList({ evmAddress: EVM, heldChains: [] }).map((x) => x.chain)).toEqual(['eth-mainnet', 'base-mainnet']);
   });
-  it('réseau inconnu ignoré, doublons fusionnés, 6 au plus', () => {
+  it('réseau inconnu ignoré, doublons fusionnés, 8 au plus', () => {
     const many = ['ethereum', 'base', 'bnb', 'polygon', 'arbitrum', 'optimism', 'avalanche', 'ethereum', 'inconnu'];
     const w = watchList({ evmAddress: EVM, solAddress: SOL, heldChains: many });
-    expect(w).toHaveLength(6);
-    expect(new Set(w.map((x) => x.chain)).size).toBe(6);
+    expect(w).toHaveLength(8);
+    expect(new Set(w.map((x) => x.chain)).size).toBe(8);
     expect(w.some((x) => x.chain === 'inconnu')).toBe(false);
   });
   it('TON surveillé aussi, juste après Solana ; un TON détenu ne devient pas un réseau EVM', () => {
@@ -27,6 +27,11 @@ describe('liste des adresses surveillées (notifications de réception)', () => 
     const w = watchList({ evmAddress: EVM, solAddress: SOL, tonAddress: TON, heldChains: ['ton', 'base'] });
     expect(w.map((x) => x.chain)).toEqual(['solana-mainnet', 'ton-mainnet', 'base-mainnet']);
     expect(w[1].address).toBe(TON);
+  });
+  it('Bitcoin surveillé aussi, après TON ; réseau EVM jamais déduit d\'un Bitcoin détenu', () => {
+    const BTC = 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq';
+    const w = watchList({ evmAddress: EVM, solAddress: SOL, btcAddress: BTC, heldChains: ['bitcoin', 'ethereum'] });
+    expect(w.map((x) => x.chain)).toEqual(['solana-mainnet', 'btc-mainnet', 'eth-mainnet']);
   });
   it('aucune adresse : rien à surveiller', () => {
     expect(watchList({ heldChains: ['base'] })).toEqual([]);
