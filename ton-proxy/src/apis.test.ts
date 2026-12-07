@@ -56,9 +56,10 @@ test('LI.FI : devis jamais en cache, clé ajoutée par le relais', () => {
   assert.equal(ko('GET', '/lifi/v1/tokens', 'chains=1&apiKey=x').status, 400);
 });
 
-test('Relay.link : POST /quote seulement, refusé sans clé côté serveur', () => {
+test('Relay.link : POST /quote seulement ; sans clé (ou clé refusée) l\'appel part sans en-tête d\'autorisation', () => {
   const r = ok('POST', '/relaylink/quote');
-  assert.equal(r.upstream({}), null);
+  assert.equal(r.upstream({})!.headers.authorization, undefined);
+  assert.equal(r.upstream({})!.url, 'https://api.relay.link/quote');
   assert.equal(r.upstream(KEYS)!.headers.authorization, 'Bearer CLE-RL');
   assert.equal(ko('GET', '/relaylink/quote').status, 405);
   assert.equal(ko('POST', '/relaylink/execute/swap').status, 404);

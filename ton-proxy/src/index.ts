@@ -525,6 +525,12 @@ async function api(request: Request, r: ApiRoute, env: Env, ctx: ExecutionContex
     let res: Response;
     try {
       res = await fetch(up.url, { method: r.method, headers: up.headers, body });
+      // Clé révoquée ou périmée : LI.FI et Relay.link répondent aussi sans clé. On retente tout de suite sans elle,
+      // au lieu de couper le service 5 minutes (le client n'a alors plus que le détour par l'appel direct, ou rien pour Relay).
+      if ((res.status === 401 || res.status === 403) && (r.provider === 'lifi' || r.provider === 'relaylink') && keys[r.provider === 'lifi' ? 'lifi' : 'relaylink']) {
+        const keyless = r.upstream({ ...keys, [r.provider === 'lifi' ? 'lifi' : 'relaylink']: undefined });
+        if (keyless) res = await fetch(keyless.url, { method: r.method, headers: keyless.headers, body });
+      }
     } catch {
       return { status: 0, text: '', pause: 60 };
     }

@@ -115,7 +115,7 @@ function lifi(path: string, search: URLSearchParams): ApiRoute {
   };
 }
 
-/* ── Relay.link (devis : la clé est exigée par l'API) ───────────────────── */
+/* ── Relay.link (devis : la clé n'est pas obligatoire, elle relève les limites) ─ */
 function relaylink(method: string, path: string): ApiRoute {
   if (path !== '/quote') return notFound;
   if (method !== 'POST') return { ok: false, status: 405, error: 'method not allowed' };
@@ -126,7 +126,8 @@ function relaylink(method: string, path: string): ApiRoute {
     cacheSeconds: 0,
     staleSeconds: 0,
     maxBody: 16 * 1024,
-    upstream: (k) => (k.relaylink ? { url: 'https://api.relay.link/quote', headers: { 'content-type': 'application/json', authorization: `Bearer ${k.relaylink}` } } : null),
+    // L'API répond aussi sans clé (limites plus basses) : sans clé, ou si la clé est refusée, on appelle sans.
+    upstream: (k) => ({ url: 'https://api.relay.link/quote', headers: { 'content-type': 'application/json', ...(k.relaylink ? { authorization: `Bearer ${k.relaylink}` } : {}) } }),
   };
 }
 
