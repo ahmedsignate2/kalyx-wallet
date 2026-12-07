@@ -1,7 +1,7 @@
 // node --experimental-strip-types --test src/chainScan.test.ts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { evmFunding, evmScan, firstBlockAtOrAfter, solanaFunding, solanaScan, type Rpc } from './chainScan.ts';
+import { etherscanFunding, etherscanScan, evmFunding, evmScan, firstBlockAtOrAfter, solanaFunding, solanaScan, type RelayGet, type Rpc } from './chainScan.ts';
 import { SOLANA_FEE_TX } from './commissionProof.fixtures.ts';
 import { TRANSFER_TOPIC } from './commissionProof.ts';
 
@@ -119,4 +119,38 @@ test('financement EVM : un transfert de stables du partenaire vers un filleul é
   const r = await evmFunding(rpc, [{ id: 8453, name: 'Base', url: 'x' }], new Set([PARTNER]), new Set([REF]), START, END);
   assert.deepEqual(r.blocked.map((b) => b.address), [REF]);
   assert.ok(r.warnings.some((w) => /monnaie native/.test(w)));
+});
+
+const USDC_ETH = '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48';
+const ok = (result: unknown[]) => ({ status: '1', message: 'OK', result });
+const none = { status: '0', message: 'No transactions found', result: [] };
+const inWin = String(Math.floor((START + 86_400_000) / 1000));
+
+test('Etherscan : seule la transaction envoyée par un filleul compte, valeur exacte lue sur la chaîne', async () => {
+  const get: RelayGet = async (path) => {
+    if (path.includes('action=tokentx') && path.includes(`address=${FEE_EVM}`))
+      return ok([
+        { hash: '0xAAA', from: '0xrouter', to: FEE_EVM, contractAddress: USDC_ETH, value: '25000', tokenDecimal: '6', timeStamp: inWin },
+        { hash: '0xBBB', from: '0xrouter', to: FEE_EVM, contractAddress: USDC_ETH, value: '99999999', tokenDecimal: '6', timeStamp: inWin }, // pas d'un filleul
+        { hash: '0xCCC', from: '0xrouter', to: FEE_EVM, contractAddress: '0x2222222222222222222222222222222222222222', value: '5000000', tokenDecimal: '6', timeStamp: inWin }, // jeton inconnu
+        { hash: '0xDDD', from: '0xrouter', to: FEE_EVM, contractAddress: USDC_ETH, value: '5000000', tokenDecimal: '6', timeStamp: String(Math.floor(START / 1000) - 10) }, // avant la période
+      ]);
+    if (path.includes('action=txlist') && path.includes(`address=${REF}`)) return ok([{ hash: '0xAAA', from: REF, isError: '0' }, { hash: '0xDDD', from: REF, isError: '0' }, { hash: '0xCCC', from: REF, isError: '1' }]);
+    return none;
+  };
+  const s = await etherscanScan(get, [{ id: 1, name: 'Ethereum' }], FEE_EVM, new Set([REF]), START, END);
+  assert.deepEqual(s.received.map((r) => [r.tx, r.referee, r.cents, r.micros]), [['0xaaa', REF, 2, 25_000]]);
+});
+
+test('Etherscan : réseau refusé (plan payant) = rien compté et signalé', async () => {
+  const get: RelayGet = async () => ({ status: '0', message: 'NOTOK', result: 'Free API access is not supported for this chain.' });
+  const s = await etherscanScan(get, [{ id: 10, name: 'Optimism' }], FEE_EVM, new Set([REF]), START, END);
+  assert.equal(s.received.length, 0);
+  assert.match(s.warnings[0], /lecture impossible/);
+});
+
+test('Etherscan : un envoi d’ETH natif du partenaire à un filleul écarte le filleul', async () => {
+  const get: RelayGet = async (path) => (path.includes('action=txlist') ? ok([{ hash: '0xFUND', from: PARTNER, to: REF }]) : none);
+  const r = await etherscanFunding(get, [{ id: 1, name: 'Ethereum' }], new Set([PARTNER]), new Set([REF]), START);
+  assert.deepEqual(r.blocked.map((b) => b.address), [REF]);
 });

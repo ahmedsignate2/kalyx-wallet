@@ -8,7 +8,7 @@
  *    transaction doit être un filleul (evmCommission).
  * Le réseau est injecté (`rpc`) : tout le reste est testable sans connexion.
  */
-import { EVM_STABLES, evmCommission, solanaCommission, TRANSFER_TOPIC } from './commissionProof.ts';
+import { EVM_STABLES, evmCommission, solanaCommission, TRANSFER_TOPIC, unitsToCents, unitsToMicros } from './commissionProof.ts';
 
 export type Rpc = (url: string, method: string, params: unknown[]) => Promise<unknown>;
 
@@ -252,4 +252,90 @@ export async function evmFunding(rpc: Rpc, chains: EvmChain[], partnerEvm: Set<s
   };
   const parts = await Promise.all(chains.map(one));
   return { blocked: parts.flatMap((p) => p.blocked), warnings: [...warnings, ...parts.flatMap((p) => p.warnings)] };
+}
+
+/* ── Etherscan (par le relais) : réseaux où les nœuds publics refusent l'historique ───────────────────────────────── */
+
+/** Lecture JSON d'un chemin du relais, ex. `/etherscan/v2/api?chainid=1&…`. */
+export type RelayGet = (path: string) => Promise<unknown>;
+type EsRow = { hash?: string; from?: string; to?: string; contractAddress?: string; value?: string; tokenDecimal?: string; timeStamp?: string; isError?: string; txreceipt_status?: string };
+
+/** Toutes les lignes d'une liste Etherscan (de la plus récente à la plus ancienne) jusqu'à `startMs`. « Aucune transaction » = liste vide. */
+async function esList(get: RelayGet, chainId: number, action: 'txlist' | 'tokentx', address: string, startMs: number, maxPages = 20): Promise<EsRow[]> {
+  const out: EsRow[] = [];
+  for (let page = 1; page <= maxPages; page++) {
+    const r = (await get(`/etherscan/v2/api?chainid=${chainId}&module=account&action=${action}&address=${address}&page=${page}&offset=1000&sort=desc`)) as { status?: string; message?: string; result?: unknown } | null;
+    if (!r || !Array.isArray(r.result)) {
+      if (r?.message === 'No transactions found') break;
+      throw new Error(typeof r?.result === 'string' ? r.result.slice(0, 80) : 'réponse invalide');
+    }
+    const rows = r.result as EsRow[];
+    out.push(...rows);
+    const last = Number(rows[rows.length - 1]?.timeStamp) * 1000;
+    if (rows.length < 1000 || (Number.isFinite(last) && last < startMs)) break;
+  }
+  return out;
+}
+
+/**
+ * Commissions reçues en USDC / USDT, lues sur Etherscan : les transferts vers le portefeuille de commission dans la période,
+ * dont la transaction a été envoyée PAR un filleul (liste des transactions du filleul, réussies).
+ */
+export async function etherscanScan(get: RelayGet, chains: { id: number; name: string }[], feeOwner: string, referees: Set<string>, startMs: number, endMs: number): Promise<Scan> {
+  const scan: Scan = { received: [], manual: [], warnings: [] };
+  const fee = feeOwner.toLowerCase();
+  for (const c of chains) {
+    const stables = EVM_STABLES[c.id] ?? {};
+    try {
+      // 1) transferts de stables reçus par le portefeuille de commission dans la période, par transaction
+      const byTx = new Map<string, { units: bigint; decimals: number; at: number }>();
+      for (const r of await esList(get, c.id, 'tokentx', fee, startMs)) {
+        const token = stables[String(r.contractAddress ?? '').toLowerCase()];
+        const at = Number(r.timeStamp) * 1000;
+        if (!token || String(r.to ?? '').toLowerCase() !== fee || !r.hash || !(at >= startMs && at < endMs) || !/^\d+$/.test(r.value ?? '')) continue;
+        const cur = byTx.get(r.hash.toLowerCase()) ?? { units: 0n, decimals: token.decimals, at };
+        if (cur.decimals !== token.decimals) continue; // deux jetons de décimales différentes dans la même transaction : jamais mélangés
+        cur.units += BigInt(r.value!);
+        byTx.set(r.hash.toLowerCase(), cur);
+      }
+      if (byTx.size === 0) continue;
+      // 2) la transaction vient-elle d'un filleul ? (ses transactions réussies, envoyées par lui)
+      for (const ref of referees) {
+        const mine = new Set((await esList(get, c.id, 'txlist', ref, startMs)).filter((t) => String(t.from ?? '').toLowerCase() === ref && t.isError === '0' && t.hash).map((t) => t.hash!.toLowerCase()));
+        for (const [hash, v] of byTx) {
+          if (!mine.has(hash)) continue;
+          const cents = unitsToCents(v.units, v.decimals);
+          scan.received.push({ tx: hash, chain: c.name, payer: ref, referee: ref, at: v.at, cents, micros: unitsToMicros(v.units, v.decimals), detail: `${v.units} unités (Etherscan)` });
+        }
+      }
+    } catch (e) {
+      scan.warnings.push(`${c.name} (Etherscan) : lecture impossible (${String(e).slice(0, 80)}), les commissions de ce réseau ne sont pas comptées`);
+    }
+  }
+  return scan;
+}
+
+/** Financement sur Etherscan : toute transaction, native ou de jeton, entre le partenaire et un filleul écarte le filleul. */
+export async function etherscanFunding(get: RelayGet, chains: { id: number; name: string }[], partnerEvm: Set<string>, referees: Set<string>, startMs: number): Promise<{ blocked: Funding[]; warnings: string[] }> {
+  const blocked: Funding[] = [];
+  const warnings: string[] = [];
+  for (const c of chains) {
+    try {
+      for (const ref of referees) {
+        for (const action of ['txlist', 'tokentx'] as const) {
+          for (const r of await esList(get, c.id, action, ref, 0, 3)) {
+            const a = String(r.from ?? '').toLowerCase();
+            const b = String(r.to ?? '').toLowerCase();
+            if ((partnerEvm.has(a) && b === ref) || (partnerEvm.has(b) && a === ref)) {
+              blocked.push({ address: ref, reason: `transaction avec le partenaire sur ${c.name} (${String(r.hash).slice(0, 12)}…)` });
+              break;
+            }
+          }
+        }
+      }
+    } catch (e) {
+      warnings.push(`${c.name} (Etherscan) : contrôle de financement impossible (${String(e).slice(0, 80)})`);
+    }
+  }
+  return { blocked, warnings };
 }

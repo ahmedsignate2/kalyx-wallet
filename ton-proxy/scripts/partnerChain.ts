@@ -12,7 +12,7 @@
 // transaction même du filleul. Ni le montant déclaré par l'app, ni un swap non lu sur la chaîne, ne rapporte quoi que ce soit.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { DEFAULT_DEAL, dollars, statement, type Deal } from '../src/partnerDeal.ts';
-import { evmFunding, evmScan, solanaFunding, solanaScan, type EvmChain, type Rpc } from '../src/chainScan.ts';
+import { etherscanFunding, etherscanScan, evmFunding, evmScan, solanaFunding, solanaScan, type EvmChain, type RelayGet, type Rpc } from '../src/chainScan.ts';
 import { addrKey } from '../src/referral.ts';
 
 const FEE_SOLANA = process.env.FEE_SOLANA ?? '46L3QPmk7daHeDgegZCPCTkXegotaoRpwoVpDMnxhpVP';
@@ -22,13 +22,18 @@ const SOLANA_RPC = process.env.SOLANA_RPC ?? 'https://api.mainnet-beta.solana.co
 const STANDARD_BPS = 50;
 
 const CHAINS: EvmChain[] = [
-  { id: 1, name: 'Ethereum', url: process.env.RPC_1 ?? 'https://ethereum-rpc.publicnode.com' },
   { id: 8453, name: 'Base', url: process.env.RPC_8453 ?? 'https://base-rpc.publicnode.com' },
   { id: 10, name: 'Optimism', url: process.env.RPC_10 ?? 'https://optimism-rpc.publicnode.com' },
   { id: 137, name: 'Polygon', url: process.env.RPC_137 ?? 'https://polygon-bor-rpc.publicnode.com' },
-  { id: 42161, name: 'Arbitrum', url: process.env.RPC_42161 ?? 'https://arbitrum-one-rpc.publicnode.com' },
   { id: 56, name: 'BNB Chain', url: process.env.RPC_56 ?? 'https://bsc-rpc.publicnode.com' },
 ];
+
+/** Réseaux dont les nœuds publics refusent l'historique : lus sur Etherscan, par le relais Kalyx (sa clé reste chez lui). */
+const ES_CHAINS = [
+  { id: 1, name: 'Ethereum' },
+  { id: 42161, name: 'Arbitrum' },
+];
+const RELAY_URL = process.env.RELAY_URL ?? 'https://kalyx-ton-proxy.ahamedsignate2.workers.dev';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Appel JSON-RPC avec reprises : un nœud public refuse parfois, une réponse vide n'est jamais prise pour une preuve. */
@@ -59,6 +64,27 @@ const rpc: Rpc = async (url, method, params) => {
   throw new Error(last);
 };
 
+/** Lecture JSON d'un chemin du relais, au rythme de sa limite de débit, avec reprises. */
+const relayGet: RelayGet = async (p) => {
+  let last = '';
+  for (let i = 0; i < 6; i++) {
+    try {
+      const res = await fetch(`${RELAY_URL}${p}`);
+      if (res.status === 429 || res.status === 503) {
+        last = `HTTP ${res.status}`;
+        await sleep(3000 * (i + 1));
+        continue;
+      }
+      await sleep(450);
+      return await res.json();
+    } catch (e) {
+      last = String(e);
+      await sleep(1000 * (i + 1));
+    }
+  }
+  throw new Error(last);
+};
+
 const path = process.argv[2];
 if (!path) {
   console.error('usage : partnerChain.ts export.json [sortie.json]');
@@ -85,18 +111,23 @@ for (const r of first.refusedReferees) console.log(`  refusé  ${r.address} : ${
 
 // 2. Le partenaire n'a-t-il jamais financé un filleul ? (lu sur la chaîne)
 const refSolWallets = wallets.filter((w) => eligible.has(w.ref));
-const [sf, ef] = await Promise.all([solanaFunding(rpc, SOLANA_RPC, partnerSol, refSolWallets), evmFunding(rpc, CHAINS, partnerEvm, eligible, deal.startMs, deal.endMs)]);
-const blocked = [...sf.blocked, ...ef.blocked];
+const [sf, ef, esf] = await Promise.all([
+  solanaFunding(rpc, SOLANA_RPC, partnerSol, refSolWallets),
+  evmFunding(rpc, CHAINS, partnerEvm, eligible, deal.startMs, deal.endMs),
+  etherscanFunding(relayGet, ES_CHAINS, partnerEvm, eligible, deal.startMs),
+]);
+const blocked = [...sf.blocked, ...ef.blocked, ...esf.blocked];
 const stillEligible = new Set([...eligible].filter((a) => !blocked.some((b) => addrKey(b.address) === a)));
 for (const b of blocked) console.log(`  écarté   ${b.address} : ${b.reason}`);
 
 // 3. Ce qui est vraiment arrivé sur le portefeuille de commission, payé par ces filleuls.
-const [sol, evm] = await Promise.all([
+const [sol, evm, es] = await Promise.all([
   solanaScan(rpc, SOLANA_RPC, FEE_SOLANA, refSolWallets.filter((w) => stillEligible.has(w.ref)), deal.startMs, deal.endMs),
   evmScan(rpc, CHAINS, FEE_EVM, stillEligible, deal.startMs, deal.endMs),
+  etherscanScan(relayGet, ES_CHAINS, FEE_EVM, stillEligible, deal.startMs, deal.endMs),
 ]);
-const received = [...sol.received, ...evm.received];
-const manual = [...sol.manual, ...evm.manual];
+const received = [...sol.received, ...evm.received, ...es.received];
+const manual = [...sol.manual, ...evm.manual, ...es.manual];
 
 // 4. Le relevé, uniquement à partir de ces preuves.
 const rows = received.map((r) => ({ tx: r.tx, address: r.referee, usd: 0, applied_bps: reportedBps.get(r.tx) ?? STANDARD_BPS, created_at: r.at }));
@@ -123,7 +154,7 @@ if (s.payoutCents > ceiling || s.commissionCents !== receivedCounted) {
   console.error('INCOHÉRENCE : le montant à verser dépasse ce qui est arrivé. Ne rien payer.');
   process.exit(1);
 }
-const warnings = [...s.warnings, ...sf.warnings, ...ef.warnings, ...sol.warnings, ...evm.warnings];
+const warnings = [...new Set([...s.warnings, ...sf.warnings, ...ef.warnings, ...esf.warnings, ...sol.warnings, ...evm.warnings, ...es.warnings])];
 console.log(`\nCommission réellement reçue sur ces échanges : ${dollars(s.commissionCents)}`);
 console.log(`À verser au partenaire : ${dollars(s.payoutCents)}${s.capReached ? ' (plafond atteint)' : ''}   [${(deal.shareBps / 100).toFixed(0)} % de ce qui est arrivé, plafond ${dollars(deal.capCents)}]`);
 for (const w of warnings) console.log(`ATTENTION : ${w}`);
