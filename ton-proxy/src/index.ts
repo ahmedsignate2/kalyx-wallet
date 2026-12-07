@@ -22,6 +22,7 @@ import { MAX_HOOK_BYTES, nextCursor, parseHookReceipts, parseHooks, SAFETY_EVERY
 import { publicCanServe, publicNodes, raceNodes, staleAllowed, STALE_SECONDS, validReply } from './rpcFallback';
 import { ambassadorVerdict, claimMessage, NFT_SCHEMA, COLLECTIONS, CORE_PROGRAM, compileMessage, freshSigner, importSigner, inLaunchWindow, isBetaCode, isNftKind, isSolAddress, launchVerdict, mintIx, NFT_DESCRIPTIONS, NFT_NAMES, PENDING_MS, serializeTx, sign, toBase64, LAUNCH_CAP, LAUNCH_START, type NftKind, type Verdict } from './nft';
 import { recoverSigner } from './evmSig';
+import { linkMessage, LINK_SCHEMA, parseLink, verifySolSignature } from './walletLink';
 import { dealWindow, enrollMessage, enrollVerdict, MAX_FAILED_PER_HOUR, parseEnroll, partnerCodeHash, PARTNER_SCHEMA, walletIsFresh } from './partnerEnroll';
 import { API_HOST, buyParams, canonicalIp, isTxId, quoteQuery, signedBuyUrl, trimCurrencies, trimQuote, trimRegion, trimTx, type MoonpayEnvName } from './moonpay';
 
@@ -683,7 +684,7 @@ async function referral(request: Request, url: URL, env: Env, corsHeaders: Recor
     if (!success) return json(429, { error: 'rate limited' }, { ...corsHeaders, 'retry-after': '10' });
   }
   if (!refSchemaReady) {
-    await db.batch([...SCHEMA, ...PARTNER_SCHEMA].map((q) => db.prepare(q)));
+    await db.batch([...SCHEMA, ...PARTNER_SCHEMA, ...LINK_SCHEMA].map((q) => db.prepare(q)));
     for (const m of MIGRATIONS) {
       try {
         await db.prepare(m).run();
@@ -784,6 +785,21 @@ async function referral(request: Request, url: URL, env: Env, corsHeaders: Recor
       return reply(200, pub(await status(b.address)));
     }
 
+    // Lien EVM ↔ Solana d'un même wallet, prouvé par les DEUX clés : sans lui, un échange Solana n'est rattaché à personne.
+    if (url.pathname === '/referral/link') {
+      const p = parseLink(b);
+      if (!p.ok) return reply(400, { error: p.error });
+      if (!env.ALCHEMY_KEY) return reply(503, { error: 'not open' });
+      const { ref, sol, sigEvm, sigSol } = p.value;
+      const msg = linkMessage(ref, sol);
+      const signer = await recoverSigner(msg, sigEvm, `https://eth-mainnet.g.alchemy.com/v2/${env.ALCHEMY_KEY}`);
+      if (signer !== ref || !(await verifySolSignature(msg, sigSol, sol))) return reply(400, { error: 'bad signature' });
+      const have = await db.prepare('SELECT sol, ref FROM ref_wallets WHERE sol = ? OR ref = ?').bind(sol, ref).first<{ sol: string; ref: string }>();
+      if (have) return have.sol === sol && have.ref === ref ? reply(200, { ok: true }) : reply(409, { error: 'already linked' });
+      await db.prepare('INSERT INTO ref_wallets (sol, ref, linked_at) VALUES (?, ?, ?)').bind(sol, ref, now).run();
+      return reply(200, { ok: true });
+    }
+
     // Premier swap gratuit utilisé sur un réseau non vérifiable (TON, Bitcoin…) : retenu côté serveur.
     if (url.pathname === '/referral/consume') {
       if (!isAddress(b.address)) return reply(400, { error: 'bad address' });
@@ -797,17 +813,20 @@ async function referral(request: Request, url: URL, env: Env, corsHeaders: Recor
       const r = parseSwapReport(b);
       if (!r.ok) return reply(400, { error: r.error });
       const s = r.value;
-      const key = addrKey(s.address);
-      if (await db.prepare('SELECT 1 FROM ref_swaps WHERE tx = ?').bind(s.tx).first()) return reply(200, pub(await status(s.address)));
+      // Échange Solana : rattaché au wallet (adresse EVM) dont l'adresse Solana a été liée par les deux clés, sinon à lui-même.
+      const link = s.chain === 'solana' ? await db.prepare('SELECT ref FROM ref_wallets WHERE sol = ?').bind(s.address).first<{ ref: string }>() : null;
+      const who = link?.ref ?? s.address;
+      const key = addrKey(who);
+      if (await db.prepare('SELECT 1 FROM ref_swaps WHERE tx = ?').bind(s.tx).first()) return reply(200, pub(await status(who)));
       const v = await verifySwap(s, env);
       if (v !== 'ok') return reply(v === 'pending' ? 409 : 400, { error: v });
-      const before = await status(s.address, s.usd);
+      const before = await status(who, s.usd);
       await db.prepare('INSERT OR IGNORE INTO ref_swaps (tx, address, usd, standard_bps, applied_bps, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(s.tx, key, s.usd, standardBps, before.bps, now).run();
       // Filleul : volume cumulé, et activation du parrainage au premier passage des 20 $.
       // Seul un swap qui a PAYÉ une commission compte : le premier swap gratuit n'active jamais un ami.
       const credited = before.bps > 0 ? s.usd : 0;
       await db.prepare('UPDATE ref_links SET volume_usd = volume_usd + ?, activated_at = CASE WHEN activated_at IS NULL AND volume_usd + ? >= ? THEN ? ELSE activated_at END WHERE address = ?').bind(credited, credited, ACTIVE_USD, now, key).run();
-      return reply(200, { ...pub(await status(s.address)), lastSavedUsd: Math.round(savedOn(s.usd, standardBps, before.bps) * 100) / 100 });
+      return reply(200, { ...pub(await status(who)), lastSavedUsd: Math.round(savedOn(s.usd, standardBps, before.bps) * 100) / 100 });
     }
   } catch {
     return reply(502, { error: 'referral unavailable' });

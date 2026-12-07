@@ -327,7 +327,7 @@ interface WalletState {
 
   signSolanaTransaction: (unlock: Unlock, txStr: string, refreshBlockhash?: boolean, opts?: { appFlow?: boolean }) => Promise<string>;
   signSolanaTransactions: (unlock: Unlock, txStrArray: string[]) => Promise<string[]>;
-  signSolanaMessage: (unlock: Unlock, message: string) => Promise<{ signature: string }>;
+  signSolanaMessage: (unlock: Unlock, message: string, opts?: { appFlow?: boolean }) => Promise<{ signature: string }>;
   signBitcoinMessage: (unlock: Unlock, message: string, type?: 'ecdsa' | 'bip322') => Promise<string>;
   signBitcoinPsbt: (unlock: Unlock, psbtBase64: string, options?: { finalize?: boolean; signInputs?: number[] }) => Promise<string>;
 
@@ -2565,8 +2565,8 @@ export const useWallet = create<WalletState>((set, get) => ({
     return res;
   },
 
-  signSolanaMessage: async (unlock, message) => {
-    await (await import('./whitelistStore')).assertDappAllowed(); // un message signé peut autoriser un transfert
+  signSolanaMessage: async (unlock, message, opts) => {
+    if (!opts?.appFlow) await (await import('./whitelistStore')).assertDappAllowed(); // un message signé peut autoriser un transfert
     const { account } = get();
     if (!account) throw new Error('Aucun compte');
     // Même décodage que la fenêtre qui l'a MONTRÉ ; refusé avant toute dérivation de clé.

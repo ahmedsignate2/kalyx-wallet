@@ -24,6 +24,7 @@ import { useWallet } from '../lib/walletStore';
 import { AMBASSADOR_FRIENDS, BETA_FRIENDS, GOLD_FRIENDS, REF_TIERS, fmtBps, isReferralCode, nextTier, normalizeCode, referralAddress, referralCode, referralLink, useReferral, REF_CODE_LEN, type RedeemError } from '../lib/referral';
 import { enrollPartner, isPartnerCode, normalizePartnerCode, type PartnerError } from '../lib/partnerEnroll';
 import { isWalletError } from '../src';
+import { linkWallets } from '../lib/walletLink';
 import { STANDARD_FEE_BPS } from '../src/domain/swap/feeRate';
 
 /** Groupe Telegram des bêta-testeurs (même lien que l'écran Suggérer). */
@@ -58,6 +59,8 @@ export default function Invite() {
   const [friendsOpen, setFriendsOpen] = useState(false);
   // Code d'inscription partenaire en attente de déverrouillage (signature du wallet).
   const [partnerCode, setPartnerCode] = useState<string | null>(null);
+  // Code de parrainage ordinaire en attente : le wallet lie d'abord ses deux adresses (un déverrouillage, deux signatures).
+  const [linkCode, setLinkCode] = useState<string | null>(null);
   const friends = status?.friends ?? [];
   const canRedeem = !redeemed && status?.canRedeem !== false;
   const badge = activeFriends >= GOLD_FRIENDS ? t('refBadgeGold') : activeFriends >= AMBASSADOR_FRIENDS ? t('refBadgeAmbassador') : null;
@@ -82,9 +85,14 @@ export default function Invite() {
     const c = normalizeCode(input);
     if (!isReferralCode(c)) return setError(t('refCodeInvalid'));
     if (c === code) return setError(t('refCodeOwn'));
+    // Wallet à deux adresses (EVM + Solana) : on les lie avant de saisir le code, pour que ses échanges Solana comptent.
+    if (stored?.evmAddress && stored?.solAddress) return setLinkCode(c);
     setBusy(true);
     const err = await redeem(c);
     setBusy(false);
+    finishRedeem(c, err);
+  };
+  const finishRedeem = (c: string, err: RedeemError | null) => {
     if (err) {
       const key: Record<RedeemError, 'refErrUnknown' | 'refCodeOwn' | 'refErrUsed' | 'refErrSwapped' | 'refErrNetwork'> = { unknown: 'refErrUnknown', own: 'refCodeOwn', used: 'refErrUsed', swapped: 'refErrSwapped', network: 'refErrNetwork' };
       haptic.error();
@@ -314,6 +322,23 @@ export default function Invite() {
           <Button label={t('refThanksCta')} onPress={() => setThanks(null)} style={{ alignSelf: 'stretch', marginTop: 6 }} />
         </View>
       </Sheet>
+
+      <ConfirmUnlock
+        visible={!!linkCode}
+        title={t('refEnterCode')}
+        perform={async (unlock) => {
+          if (!linkCode) return;
+          try {
+            await linkWallets(unlock, stored?.evmAddress, stored?.solAddress);
+          } catch (e) {
+            // Code PIN faux ou biométrie refusée : la fenêtre de déverrouillage gère. Un lien raté n'empêche pas le code.
+            if (isWalletError(e) && ['WRONG_PIN', 'BIOMETRIC_REFUSED', 'BIOMETRIC_NOT_SET'].includes(e.code)) throw e;
+          }
+          finishRedeem(linkCode, await redeem(linkCode));
+        }}
+        onDone={() => setLinkCode(null)}
+        onCancel={() => setLinkCode(null)}
+      />
 
       {/* Code d'inscription partenaire : le wallet le signe (déverrouillage), le relais vérifie qu'il est neuf. */}
       <ConfirmUnlock

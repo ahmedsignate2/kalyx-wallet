@@ -274,8 +274,10 @@ export const useReferral = create<State>((set, get) => ({
       void readPersisted().then((p) => writePersisted({ ...p, firstFreeUsed: [...p.firstFreeUsed, me.toLowerCase()].slice(-20) }));
       void consume(me);
     }
-    // Le relais ne compte que les swaps signés par l'adresse du parrainage (EVM ou Solana).
-    if (!me || address.toLowerCase() !== me.toLowerCase() || (family !== 'evm' && family !== 'solana')) return;
+    // Le relais compte les swaps signés par l'adresse du parrainage (EVM), ou par l'adresse Solana qui lui a été LIÉE
+    // (deux signatures, voir walletLink.ts) : un échange Solana d'un wallet non lié n'est rattaché à personne.
+    if (!me || (family !== 'evm' && family !== 'solana')) return;
+    if (family === 'evm' && address.toLowerCase() !== me.toLowerCase()) return;
     const body = JSON.stringify({ address, chain: family, chainId, tx, usd: Math.round(usd * 100) / 100 });
     const attempt = async (n: number) => {
       const r = await api<RefStatus>('/referral/swap', { method: 'POST', body });
