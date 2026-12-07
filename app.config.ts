@@ -313,24 +313,25 @@ const config: ExpoConfig = {
 };
 
 /*
+ * MISE À JOUR À DISTANCE (OTA) : active dans la version de PRODUCTION comme dans la version de test
+ * (décision du 07/12/2026 : la prod garde l'OTA). Un correctif de code JavaScript arrive sans nouvel APK ;
+ * tout changement natif (nouvelle permission, nouveau module) exige toujours un nouvel APK.
+ * `runtimeVersion` suit la version de l'app : une mise à jour n'atteint que les APK de la même version.
+ * Canal EAS : `production` (profils production et production-apk) ou `test` (profil test), voir eas.json.
+ */
+config.updates = {
+  enabled: true,
+  url: 'https://u.expo.dev/47cb06bd-ee7d-442d-b000-05abb945b599',
+  checkAutomatically: 'ON_LOAD',
+  fallbackToCacheTimeout: 0,
+};
+config.runtimeVersion = { policy: 'appVersion' };
+
+/*
  * Variante de TEST (refonte visuelle) : `APP_VARIANT=test` installe une app à
  * côté de la vraie (autre nom, autre identifiant). Le wallet réel n'est pas touché.
  */
-/*
- * MISE À JOUR À DISTANCE (OTA) : UNIQUEMENT pour la variante de test (décision du
- * 02/12/2026). La vraie app reste sans OTA : seul le code de l'APK installé s'exécute
- * (docs/05-SECURITE.md). Canal `test` côté EAS (eas.json, profil `test`).
- */
-config.updates = { enabled: false };
-
 if (process.env.APP_VARIANT === 'test') {
-  config.updates = {
-    enabled: true,
-    url: 'https://u.expo.dev/47cb06bd-ee7d-442d-b000-05abb945b599',
-    checkAutomatically: 'ON_LOAD',
-    fallbackToCacheTimeout: 0,
-  };
-  config.runtimeVersion = { policy: 'appVersion' };
   config.name = 'Kalyx Test';
   if (config.android) config.android.package = 'com.kalyx.wallet.test';
   if (config.ios?.bundleIdentifier) config.ios.bundleIdentifier = `${config.ios.bundleIdentifier}.test`;

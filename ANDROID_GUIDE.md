@@ -24,8 +24,8 @@ Trois façons d'avoir l'app sur un téléphone, de la plus simple à la plus tec
    sha256sum -c kalyx-wallet.apk.sha256
    ```
 
-Il n'y a **pas de mise à jour à distance** : une nouvelle version = un nouvel APK
-à installer par-dessus (les portefeuilles sont conservés).
+Les correctifs de code JavaScript arrivent par **mise à jour à distance (OTA)**, sans nouvel APK ; un changement natif
+(permission, module) = un nouvel APK à installer par-dessus (les portefeuilles sont conservés).
 
 ---
 

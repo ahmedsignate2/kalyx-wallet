@@ -74,6 +74,6 @@ C'est **le document le plus important**. Dans un wallet non-custodial, une seule
 - [x] Brute-force PIN limité et testé (horloge murale + monotone, `lib/walletPinLockout.test.ts`).
 - [x] Auto-lock + verrouillage arrière-plan (`ui/AutoLock.tsx`).
 - [ ] `npm audit` propre — alertes restantes via `@walletconnect/web3wallet` (voir [11-CARTE-AUDIT.md](11-CARTE-AUDIT.md), E4).
-- [x] Pas de mise à jour à distance (OTA) : seul le code de l'APK installé s'exécute.
+- [x] Mise à jour à distance (OTA) : seul du code JavaScript peut être remplacé, et seulement pour les APK de la MÊME version (`runtimeVersion` = version de l'app), sur le canal `production`. Aucune permission ni module natif ne change sans nouvel APK. Publication réservée au compte EAS du projet (2FA obligatoire). À faire : signature de code des mises à jour (expo-updates code signing).
 - [x] Releases publiées avec leur empreinte SHA-256.
 - [ ] Revue de sécurité externe réalisée.
