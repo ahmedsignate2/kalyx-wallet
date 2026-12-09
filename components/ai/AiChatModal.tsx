@@ -1,4 +1,7 @@
 import { APP_ROUTES_MAP } from '../../lib/aiAppMap';
+import { settingsForAi } from '../../lib/aiSettingsGuide';
+import { useWhitelist } from '../../lib/whitelistStore';
+import { useRpcOverrides } from '../../lib/rpcOverridesStore';
 import { SafeModal } from '../../ui/kit/SafeModal';
 import { parseProposedActions } from '../../lib/aiActions';
 import { formatDiagnosticContext } from '../../lib/diagnosticContext';
@@ -281,6 +284,30 @@ export function AiChatModal({ visible, onClose, context }: { visible: boolean, o
       ? t('aiWelcomeBrowser')
       : t('aiWelcomeWallet');
 
+  /** Configuration réelle de l'utilisateur, lue à chaque message (lib/aiSettingsGuide.ts). */
+  function configBlock(): string {
+    const st = useSettings.getState();
+    const w = useWhitelist.getState();
+    const now = Date.now();
+    const pins = Object.keys(useRpcOverrides.getState().pins ?? {});
+    return settingsForAi({
+      uiMode: st.uiMode, showTestnets: st.showTestnets, securityScan: st.securityScan, privacyGuard: st.privacyGuard, clipConnect: st.clipConnect,
+      aiToolsEnabled: st.aiToolsEnabled, notifTx: st.notifTx, notifPrice: st.notifPrice, biometricEnabled: st.biometricEnabled,
+      autoLockMinutes: Number(st.autoLockMinutes ?? 0), hapticsEnabled: st.hapticsEnabled, soundEnabled: st.soundEnabled,
+      debugJournalEnabled: st.debugJournalEnabled, fiat: st.fiat, themePref: st.themePref,
+      whitelist: w.loaded
+        ? { enabled: w.wl.enabled, entries: w.wl.entries.length, pendingEntries: w.wl.entries.filter((e) => e.activeAt > now).length, disableAt: w.wl.disableAt }
+        : undefined,
+      pinnedRpcNetworks: pins.map((id) => {
+        try {
+          return getAdapter(id as never)?.config?.name ?? id;
+        } catch {
+          return id;
+        }
+      }),
+    }, now);
+  }
+
   function buildSystemPrompt(ctx: any, question = '') {
     const currentChainConfig = getAdapter(activeChain)?.config;
     const currentNetworkName = currentChainConfig?.name || 'Sepolia';
@@ -291,6 +318,8 @@ CONTEXTE UTILISATEUR :
 - Prénom : ${profileName || "l'utilisateur"}
 - Langue de l'app (réglage lu à l'instant de ce message ; il peut avoir changé depuis tes réponses précédentes) : ${aiLanguageName(language)}
 - Réseau actif actuel : ${currentNetworkName}
+
+${configBlock()}
 
 CONSIGNES DE COMMUNICATION :
 1. Réponds par défaut en ${aiLanguageName(language)}, la langue de l'app — même si ces consignes, la documentation ou les exemples ci-dessous sont en français. Si l'utilisateur te demande explicitement une autre langue, réponds dans celle-là sans lui dire de changer ses réglages. Les réglages peuvent changer pendant la conversation : ne qualifie jamais une réponse précédente d'erreur parce qu'elle était dans une autre langue.
