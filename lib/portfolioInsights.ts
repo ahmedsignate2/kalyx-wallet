@@ -118,7 +118,7 @@ export function insightsForAi(ins: PortfolioInsights | null, fiatCode: string): 
     `- Part des stablecoins : ${n2(ins.stablePct)} %`,
     `- Ce qui a fait bouger le total sur 24 h : ${ins.movers.length ? ins.movers.map((m) => `${m.symbol} ${m.abs >= 0 ? '+' : ''}${n2(m.abs)} ${cur} (cours ${m.pct >= 0 ? '+' : ''}${n2(m.pct)} %)`).join(', ') : 'aucune variation notable'}`,
     ins.unpriced ? `- ${ins.unpriced} position(s) sans cours connu : non comptée(s) dans le total.` : '',
-    `RÈGLES POUR CES DONNÉES : utilise ces chiffres tels quels, ne les recalcule pas et n'en invente pas d'autres. Explique le « pourquoi » à partir de la ligne « Ce qui a fait bouger ». Tu peux décrire la concentration et le risque qu'elle représente, mais ne recommande JAMAIS d'acheter, de vendre ou de rééquilibrer. Si une donnée manque (cause d'une baisse de marché, actualité), dis que tu ne sais pas plutôt que d'inventer.`,
+    `RÈGLES POUR CES DONNÉES : utilise ces chiffres tels quels, ne les recalcule pas et n'en invente pas d'autres. Tu sais toujours d'où vient chaque chiffre : calculé par l'app (ci-dessus) ou non disponible. Ne te rétracte que si le MÊME chiffre pour la MÊME période a changé ; une donnée qui n'est plus chargée n'est pas une donnée fausse. Explique le « pourquoi » à partir de la ligne « Ce qui a fait bouger ». Tu peux décrire la concentration et le risque qu'elle représente, mais ne recommande JAMAIS d'acheter, de vendre ou de rééquilibrer. Si une donnée manque (cause d'une baisse de marché, actualité), dis que tu ne sais pas plutôt que d'inventer.`,
   ];
   return lines.filter(Boolean).join('\n');
 }
@@ -197,6 +197,14 @@ export function periodsForAi(periods: { d7?: PeriodPerf | null; d30?: PeriodPerf
       : `- Variation sur ${label} (à soldes actuels, hors achats/ventes de la période) : ${p.abs >= 0 ? '+' : ''}${n2(p.abs)} ${cur} (${p.pct >= 0 ? '+' : ''}${n2(p.pct)} %) ; contributions : ${p.movers.slice(0, 4).map((m) => `${m.symbol} ${m.abs >= 0 ? '+' : ''}${n2(m.abs)} ${cur}`).join(', ') || 'aucune'}`;
   return [line('7 jours', periods.d7), line('30 jours', periods.d30)].filter(Boolean).join('\n');
 }
+
+/**
+ * Variations 7 j / 30 j absentes À CET INSTANT (pas encore chargées). L'IA doit le savoir précisément : un chiffre donné plus
+ * tôt dans la conversation était juste, il n'est simplement plus sous ses yeux. Sans cette phrase, elle conclut « mes chiffres
+ * étaient faux » et se rétracte à tort.
+ */
+export const periodsMissingForAi = (): string =>
+  "- Variation sur 7 et 30 jours : NON CHARGÉE en ce moment (ce n'est pas une erreur de ta part). Si tu as donné des chiffres sur 7 ou 30 jours plus tôt dans cette conversation, ils étaient justes à ce moment-là : ne dis pas qu'ils étaient faux et ne demande pas de les ignorer, dis seulement que tu ne les as plus sous les yeux et qu'ils se revoient dans l'écran Analyse du portefeuille. N'en donne pas de nouveaux.";
 
 /**
  * FRAIS KALYX, tirés des constantes du code (pas de la mémoire du modèle) :

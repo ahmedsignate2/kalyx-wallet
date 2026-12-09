@@ -1,4 +1,4 @@
-import { computeInsights, insightsForAi } from './portfolioInsights';
+import { computeInsights, insightsForAi, periodsMissingForAi } from './portfolioInsights';
 import type { Holding } from './portfolio/holdings';
 
 const h = (symbol: string, fiat: number, change24h: number | null, chainId = 'ethereum', verified = true): Holding => ({
@@ -76,5 +76,20 @@ describe('frais pour l’assistant', () => {
     const { computeInsights } = require('./portfolioInsights');
     const ins = computeInsights([{ id: 'solana:g', chainId: 'solana', kind: 'spl', symbol: 'XAUt0', name: 'Gold', decimals: 6, raw: 1n, amount: 1, price: 2, fiat: 2, change24h: 1, verified: true }]);
     expect(ins.allocation[0].symbol).toBe('XAUt0');
+  });
+});
+
+describe('l’IA sait dans quel état sont ses données', () => {
+  it('7 j / 30 j non chargées : elle ne se rétracte pas à tort sur les chiffres déjà donnés', () => {
+    const txt = periodsMissingForAi();
+    expect(txt).toMatch(/NON CHARGÉE en ce moment/);
+    expect(txt).toMatch(/ils étaient justes/);
+    expect(txt).toMatch(/ne dis pas qu'ils étaient faux/);
+    expect(txt).toMatch(/N'en donne pas de nouveaux/);
+  });
+  it('la consigne de données distingue « changé » de « plus chargé »', () => {
+    const txt = insightsForAi(computeInsights([h('BTC', 600, -5), h('ETH', 400, 1)]), 'eur');
+    expect(txt).toMatch(/MÊME chiffre pour la MÊME période/);
+    expect(txt).toMatch(/n'est plus chargée n'est pas une donnée fausse/);
   });
 });
