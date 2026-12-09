@@ -86,6 +86,7 @@ describe('l’IA sait dans quel état sont ses données', () => {
     expect(txt).toMatch(/ils étaient justes/);
     expect(txt).toMatch(/ne dis pas qu'ils étaient faux/);
     expect(txt).toMatch(/N'en donne pas de nouveaux/);
+    expect(txt).toMatch(/<PERFORMANCE\/>/);
   });
   it('la consigne de données distingue « changé » de « plus chargé »', () => {
     const txt = insightsForAi(computeInsights([h('BTC', 600, -5), h('ETH', 400, 1)]), 'eur');

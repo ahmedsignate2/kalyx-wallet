@@ -213,7 +213,7 @@ export function periodsForAi(periods: { d7?: PeriodPerf | null; d30?: PeriodPerf
  * étaient faux » et se rétracte à tort.
  */
 export const periodsMissingForAi = (): string =>
-  "- Variation sur 7 et 30 jours : NON CHARGÉE en ce moment (ce n'est pas une erreur de ta part). Si tu as donné des chiffres sur 7 ou 30 jours plus tôt dans cette conversation, ils étaient justes à ce moment-là : ne dis pas qu'ils étaient faux et ne demande pas de les ignorer, dis seulement que tu ne les as plus sous les yeux et qu'ils se revoient dans l'écran Analyse du portefeuille. N'en donne pas de nouveaux.";
+  "- Variation sur 7 et 30 jours : NON CHARGÉE en ce moment (ce n'est pas une erreur de ta part). Si tu as donné des chiffres sur 7 ou 30 jours plus tôt dans cette conversation, ils étaient justes à ce moment-là : ne dis pas qu'ils étaient faux et ne demande pas de les ignorer, dis seulement que tu ne les as plus sous les yeux. N'en donne pas de nouveaux de tête : si la question en a besoin, demande-les avec <PERFORMANCE/>.";
 
 /**
  * FRAIS KALYX, tirés des constantes du code (pas de la mémoire du modèle) :

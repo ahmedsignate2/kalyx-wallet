@@ -3,8 +3,12 @@ import { settingsForAi } from '../../lib/aiSettingsGuide';
 import { diagnosticsForAi, type Diagnostics } from '../../lib/aiDiagnostics';
 import { collectDiagnostics } from '../../lib/aiDiagnosticsCollect';
 
-/** Ce que l'assistant écrit pour demander un diagnostic en direct (une fois par message au plus). */
-const DIAG_MARKER = '<DIAGNOSTIC/>';
+/**
+ * DONNÉES À LA DEMANDE : rien n'est chargé « au cas où ». L'assistant écrit une de ces balises quand la question l'exige ;
+ * l'app charge seulement ça (une fois par message), puis lui repose la question avec les données.
+ */
+const NEED = { diagnostic: '<DIAGNOSTIC/>', history: '<HISTORIQUE/>', performance: '<PERFORMANCE/>' } as const;
+type Need = keyof typeof NEED;
 import { useWhitelist } from '../../lib/whitelistStore';
 import { useRpcOverrides } from '../../lib/rpcOverridesStore';
 import { SafeModal } from '../../ui/kit/SafeModal';
@@ -289,8 +293,25 @@ export function AiChatModal({ visible, onClose, context }: { visible: boolean, o
       ? t('aiWelcomeBrowser')
       : t('aiWelcomeWallet');
 
-  /** Diagnostic mesuré juste avant le message en cours (lib/aiDiagnosticsCollect.ts). */
+  /** Diagnostic mesuré pour le message en cours, s'il a été demandé (lib/aiDiagnosticsCollect.ts). */
   const diagRef = useRef<Diagnostics | null>(null);
+  /** Données chargées à la demande pour le message en cours. */
+  const loadedRef = useRef<Set<Need>>(new Set());
+
+  /** Consigne des données à la demande, et résultat de ce qui vient d'être chargé. */
+  function onDemandBlock(): string {
+    const got = loadedRef.current;
+    const lines = ['DONNÉES À LA DEMANDE (rien n\'est chargé tant que tu ne le demandes pas, pour ne pas faire de requêtes inutiles) :'];
+    if (diagRef.current) lines.push(diagnosticsForAi(diagRef.current));
+    if (got.size) lines.push(`Tu as demandé : ${[...got].map((n) => NEED[n]).join(', ')}. C'est chargé (voir ci-dessus et ci-dessous) : réponds maintenant à l'utilisateur et n'écris plus ces balises.`);
+    else lines.push(
+      `- ${NEED.diagnostic} : mesure à l'instant l'autorisation des notifications et le jeton, le relais Kalyx, la santé des serveurs RPC et le dernier chargement des soldes. Seulement si l'utilisateur signale un dysfonctionnement (pas de notification, réseau ou solde qui ne marche pas, envoi ou devis qui échoue, app lente) que la configuration n'explique pas.`,
+      `- ${NEED.history} : charge les transactions récentes du réseau actif. Seulement si la question porte sur une transaction, un envoi, une réception ou l'historique, et que l'activité récente du contexte ne suffit pas.`,
+      `- ${NEED.performance} : calcule les variations sur 7 et 30 jours. Seulement si la question porte sur la performance de la semaine ou du mois.`,
+      'Pour en demander, réponds UNIQUEMENT par la ou les balises (ex. « <HISTORIQUE/> »), sans autre texte. Ne demande RIEN pour une question qui n\'en a pas besoin (cours, explications, frais, parrainage, réglages) : réponds directement.',
+    );
+    return lines.join('\n');
+  }
 
   /** Configuration réelle de l'utilisateur, lue à chaque message (lib/aiSettingsGuide.ts). */
   function configBlock(): string {
@@ -328,7 +349,7 @@ CONTEXTE UTILISATEUR :
 - Réseau actif actuel : ${currentNetworkName}
 
 ${configBlock()}
-${diagRef.current ? `\n${diagnosticsForAi(diagRef.current)}\n\nLe diagnostic que tu as demandé est ci-dessus : réponds maintenant à l'utilisateur avec ces mesures, et n'écris plus ${DIAG_MARKER}.\n` : `\nOUTIL DE DIAGNOSTIC (local, gratuit) : il mesure à l'instant l'autorisation des notifications du téléphone et le jeton de notification, le relais Kalyx (joignable, services en pause), la santé des serveurs RPC de chaque réseau et le dernier chargement des soldes (erreurs par réseau). Si l'utilisateur signale un problème que ces mesures peuvent expliquer (pas de notification, réseau ou solde qui ne marche pas, solde faux ou vide, devis ou envoi qui échoue, app lente) et que la configuration ci-dessus ne suffit pas à l'expliquer, réponds UNIQUEMENT par ${DIAG_MARKER} : l'app mesure et te renvoie le résultat, puis tu réponds. Ne le demande PAS pour une question qui n'a rien à voir avec un dysfonctionnement (cours, conseils, explications, frais, parrainage).\n`}
+${onDemandBlock()}
 CONSIGNES DE COMMUNICATION :
 1. Réponds par défaut en ${aiLanguageName(language)}, la langue de l'app — même si ces consignes, la documentation ou les exemples ci-dessous sont en français. Si l'utilisateur te demande explicitement une autre langue, réponds dans celle-là sans lui dire de changer ses réglages. Les réglages peuvent changer pendant la conversation : ne qualifie jamais une réponse précédente d'erreur parce qu'elle était dans une autre langue.
 2. Sois direct, factuel et concis : 2 à 3 phrases percutantes par réponse maximum.
@@ -518,31 +539,34 @@ une source externe.`}`;
     setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 100);
 
     try {
-      const account = accounts.find((a) => a.index === activeAccountIndex) ?? accounts[0];
-      const chain = getAdapter(activeChain).config;
-      const publicAddress = chain.family === 'solana' ? account?.solAddress : chain.family === 'bitcoin' ? account?.btcAddress : account?.evmAddress;
-      if (publicAddress && useHistoryStore.getState().getCached(activeChain, publicAddress).length === 0) {
-        setCopilotStatus('analyzing_sources', null);
-        try {
-          await fetchAddressTransactions(publicAddress, activeChain);
-          await useHistoryStore.getState().fetchHistory(activeChain, publicAddress);
-        } catch (error) {
-          console.warn('[CopilotContext] Échec de la consultation on-chain:', error instanceof Error ? error.message : 'erreur inconnue');
-        }
-      }
-      diagRef.current = null; // mesuré seulement si l'assistant le demande (DIAGNOSTIC, plus bas)
-      // Les variations 7 j / 30 j ne vivent qu'en mémoire : si elles manquent, on les charge avant de répondre (4 s au plus),
-      // pour que l'IA parle avec des chiffres calculés plutôt que d'en manquer au milieu d'une conversation.
-      if (context?.screen === 'wallet') {
-        const pf = usePortfolioStore.getState();
-        if (pf.key && pf.holdings.length > 0 && !lastPeriods(pf.key)) {
+      diagRef.current = null;
+      loadedRef.current = new Set();
+      /** Charge ce que l'assistant a demandé (chaque donnée une seule fois par message). */
+      const loadNeeds = async (needs: Need[]) => {
+        await Promise.all(needs.map(async (n) => {
+          loadedRef.current.add(n);
           try {
-            await Promise.race([loadPeriods(pf.holdings, fiat, pf.key), new Promise((resolve) => setTimeout(resolve, 4000))]);
-          } catch {
-            /* non chargées : l'IA en est informée par le bloc de données */
+            if (n === 'diagnostic') diagRef.current = await collectDiagnostics(activeChain);
+            if (n === 'history') {
+              const account = accounts.find((a) => a.index === activeAccountIndex) ?? accounts[0];
+              const chain = getAdapter(activeChain).config;
+              const publicAddress = chain.family === 'solana' ? account?.solAddress : chain.family === 'bitcoin' ? account?.btcAddress : account?.evmAddress;
+              if (publicAddress) {
+                await fetchAddressTransactions(publicAddress, activeChain);
+                await useHistoryStore.getState().fetchHistory(activeChain, publicAddress);
+              }
+            }
+            if (n === 'performance') {
+              const pf = usePortfolioStore.getState();
+              if (pf.key && pf.holdings.length > 0 && !lastPeriods(pf.key)) {
+                await Promise.race([loadPeriods(pf.holdings, fiat, pf.key), new Promise((resolve) => setTimeout(resolve, 6000))]);
+              }
+            }
+          } catch (error) {
+            copilotLog(traceId, 'need.failed', { need: n, error: error instanceof Error ? error.message : 'inconnue' });
           }
-        }
-      }
+        }));
+      };
       const SYSTEM_PROMPT = withAiLanguage(buildSystemPrompt(context, msgToSend), language);
       copilotLog(traceId, 'context.ready', { systemPromptChars: SYSTEM_PROMPT.length, historyMessages: messages.length });
       
@@ -651,27 +675,27 @@ une source externe.`}`;
          rawReply = provider === 'anthropic' ? anthropicText(data) : data.choices?.[0]?.message?.content;
          rawReply = rawReply || t('aiConnectionFailed');
          /*
-          * L'assistant a jugé qu'un diagnostic en direct était utile : l'app mesure (3 s au plus), puis lui repose
-          * la question avec les mesures. Une seule fois par message, quel que soit le fournisseur.
+          * L'assistant a demandé des données (diagnostic, historique, performance) : l'app charge seulement celles-là,
+          * puis lui repose la question avec. Une seule fois par message, quel que soit le fournisseur.
           */
-         if (rawReply.includes(DIAG_MARKER) && !diagRef.current) {
+         const needs = (Object.keys(NEED) as Need[]).filter((n) => rawReply.includes(NEED[n]));
+         if (needs.length && loadedRef.current.size === 0) {
            setCopilotStatus('analyzing_sources', null);
-           copilotLog(traceId, 'diagnostic.requested', {});
-           diagRef.current = await collectDiagnostics(activeChain).catch(() => null);
-           if (diagRef.current) {
-             const sys2 = withAiLanguage(buildSystemPrompt(context, msgToSend), language);
-             if (provider === 'anthropic') body.system = sys2;
-             else if (Array.isArray(body.messages) && body.messages[0]?.role === 'system') body.messages = [{ role: 'system', content: sys2 }, ...body.messages.slice(1)];
-             delete body.tools;
-             delete body.tool_choice;
-             setCopilotStatus('generating');
-             const res2 = await requestAi(url, headers, body);
-             const data2 = await res2.json().catch(() => ({}));
-             const again = res2.ok ? (provider === 'anthropic' ? anthropicText(data2) : data2.choices?.[0]?.message?.content) : '';
-             if (again) rawReply = again;
-           }
+           copilotLog(traceId, 'needs.requested', { needs });
+           await loadNeeds(needs);
+           const sys2 = withAiLanguage(buildSystemPrompt(context, msgToSend), language);
+           if (provider === 'anthropic') body.system = sys2;
+           else if (Array.isArray(body.messages) && body.messages[0]?.role === 'system') body.messages = [{ role: 'system', content: sys2 }, ...body.messages.slice(1)];
+           delete body.tools;
+           delete body.tool_choice;
+           setCopilotStatus('generating');
+           const res2 = await requestAi(url, headers, body);
+           const data2 = await res2.json().catch(() => ({}));
+           const again = res2.ok ? (provider === 'anthropic' ? anthropicText(data2) : data2.choices?.[0]?.message?.content) : '';
+           if (again) rawReply = again;
          }
-         rawReply = rawReply.split(DIAG_MARKER).join('').trim() || t('aiConnectionFailed');
+         for (const tag of Object.values(NEED)) rawReply = rawReply.split(tag).join('');
+         rawReply = rawReply.trim() || t('aiConnectionFailed');
       }
       
       /*
