@@ -1,5 +1,10 @@
 import { APP_ROUTES_MAP } from '../../lib/aiAppMap';
 import { settingsForAi } from '../../lib/aiSettingsGuide';
+import { diagnosticsForAi, type Diagnostics } from '../../lib/aiDiagnostics';
+import { collectDiagnostics } from '../../lib/aiDiagnosticsCollect';
+
+/** Ce que l'assistant écrit pour demander un diagnostic en direct (une fois par message au plus). */
+const DIAG_MARKER = '<DIAGNOSTIC/>';
 import { useWhitelist } from '../../lib/whitelistStore';
 import { useRpcOverrides } from '../../lib/rpcOverridesStore';
 import { SafeModal } from '../../ui/kit/SafeModal';
@@ -284,6 +289,9 @@ export function AiChatModal({ visible, onClose, context }: { visible: boolean, o
       ? t('aiWelcomeBrowser')
       : t('aiWelcomeWallet');
 
+  /** Diagnostic mesuré juste avant le message en cours (lib/aiDiagnosticsCollect.ts). */
+  const diagRef = useRef<Diagnostics | null>(null);
+
   /** Configuration réelle de l'utilisateur, lue à chaque message (lib/aiSettingsGuide.ts). */
   function configBlock(): string {
     const st = useSettings.getState();
@@ -320,7 +328,7 @@ CONTEXTE UTILISATEUR :
 - Réseau actif actuel : ${currentNetworkName}
 
 ${configBlock()}
-
+${diagRef.current ? `\n${diagnosticsForAi(diagRef.current)}\n\nLe diagnostic que tu as demandé est ci-dessus : réponds maintenant à l'utilisateur avec ces mesures, et n'écris plus ${DIAG_MARKER}.\n` : `\nOUTIL DE DIAGNOSTIC (local, gratuit) : il mesure à l'instant l'autorisation des notifications du téléphone et le jeton de notification, le relais Kalyx (joignable, services en pause), la santé des serveurs RPC de chaque réseau et le dernier chargement des soldes (erreurs par réseau). Si l'utilisateur signale un problème que ces mesures peuvent expliquer (pas de notification, réseau ou solde qui ne marche pas, solde faux ou vide, devis ou envoi qui échoue, app lente) et que la configuration ci-dessus ne suffit pas à l'expliquer, réponds UNIQUEMENT par ${DIAG_MARKER} : l'app mesure et te renvoie le résultat, puis tu réponds. Ne le demande PAS pour une question qui n'a rien à voir avec un dysfonctionnement (cours, conseils, explications, frais, parrainage).\n`}
 CONSIGNES DE COMMUNICATION :
 1. Réponds par défaut en ${aiLanguageName(language)}, la langue de l'app — même si ces consignes, la documentation ou les exemples ci-dessous sont en français. Si l'utilisateur te demande explicitement une autre langue, réponds dans celle-là sans lui dire de changer ses réglages. Les réglages peuvent changer pendant la conversation : ne qualifie jamais une réponse précédente d'erreur parce qu'elle était dans une autre langue.
 2. Sois direct, factuel et concis : 2 à 3 phrases percutantes par réponse maximum.
@@ -522,6 +530,7 @@ une source externe.`}`;
           console.warn('[CopilotContext] Échec de la consultation on-chain:', error instanceof Error ? error.message : 'erreur inconnue');
         }
       }
+      diagRef.current = null; // mesuré seulement si l'assistant le demande (DIAGNOSTIC, plus bas)
       // Les variations 7 j / 30 j ne vivent qu'en mémoire : si elles manquent, on les charge avant de répondre (4 s au plus),
       // pour que l'IA parle avec des chiffres calculés plutôt que d'en manquer au milieu d'une conversation.
       if (context?.screen === 'wallet') {
@@ -641,6 +650,28 @@ une source externe.`}`;
          setCopilotStatus('generating');
          rawReply = provider === 'anthropic' ? anthropicText(data) : data.choices?.[0]?.message?.content;
          rawReply = rawReply || t('aiConnectionFailed');
+         /*
+          * L'assistant a jugé qu'un diagnostic en direct était utile : l'app mesure (3 s au plus), puis lui repose
+          * la question avec les mesures. Une seule fois par message, quel que soit le fournisseur.
+          */
+         if (rawReply.includes(DIAG_MARKER) && !diagRef.current) {
+           setCopilotStatus('analyzing_sources', null);
+           copilotLog(traceId, 'diagnostic.requested', {});
+           diagRef.current = await collectDiagnostics(activeChain).catch(() => null);
+           if (diagRef.current) {
+             const sys2 = withAiLanguage(buildSystemPrompt(context, msgToSend), language);
+             if (provider === 'anthropic') body.system = sys2;
+             else if (Array.isArray(body.messages) && body.messages[0]?.role === 'system') body.messages = [{ role: 'system', content: sys2 }, ...body.messages.slice(1)];
+             delete body.tools;
+             delete body.tool_choice;
+             setCopilotStatus('generating');
+             const res2 = await requestAi(url, headers, body);
+             const data2 = await res2.json().catch(() => ({}));
+             const again = res2.ok ? (provider === 'anthropic' ? anthropicText(data2) : data2.choices?.[0]?.message?.content) : '';
+             if (again) rawReply = again;
+           }
+         }
+         rawReply = rawReply.split(DIAG_MARKER).join('').trim() || t('aiConnectionFailed');
       }
       
       /*
