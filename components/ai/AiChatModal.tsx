@@ -18,6 +18,7 @@ import { computeInsights, feesForAi, insightsForAi, periodsForAi, periodsMissing
 import { STANDARD_FEE_BPS, kalyxFeeBps } from '../../src/domain/swap/feeRate';
 import { GOLD_TARGET_BPS, PREMIUM_FEE_BPS } from '../../src/domain/swap/premium';
 import { lastPeriods, loadPeriods } from '../../lib/portfolioInsightsLoad';
+import { pickSuggestions, type Suggestion, type SuggestionFacts } from '../../lib/aiSuggestions';
 import { buildAiRequestParams, anthropicBodyExtras, anthropicMaxTokens, anthropicText, aiErrorFromHttp, aiLanguageDirective, aiLanguageName, formatAiError, withAiLanguage } from '../../lib/aiConfig';
 import { useAiChatHistoryStore, isUntitledSession } from '../../lib/aiChatHistoryStore';
 import { useGasTracker } from '../../lib/gasTrackerStore';
@@ -29,7 +30,7 @@ import { router } from 'expo-router';
 import { serializeCopilotContext } from '../../lib/copilotContext';
 import { fetchAddressTransactions } from '../../lib/explorerApi';
 import { useHistoryStore } from '../../lib/historyStore';
-import { useWallet } from '../../lib/walletStore';
+import { useWallet, backupStaleNow } from '../../lib/walletStore';
 import { getAdapter } from '../../src';
 import { FETCH_WALLET_HISTORY_TOOL, WEB_SEARCH_TOOL } from '../../lib/copilotTools';
 import { copilotError, copilotLog, newCopilotTraceId } from '../../lib/copilotLogger';
@@ -637,22 +638,29 @@ une source externe.`}`;
   if (!visible) return null;
 
   /*
-   * SUGGESTIONS TIRÉES DES DONNÉES. « Bilan rapide » et « Performance »
-   * étaient les mêmes pour tout le monde ; elles partent maintenant de
-   * l'analyse calculée (variation du jour, concentration).
+   * SUGGESTIONS AUTOMATIQUES (lib/aiSuggestions.ts, testé) : choisies par du code d'après l'état réel du wallet — problème à
+   * traiter, sauvegarde à risque, ce qui a bougé (24 h, 30 j), concentration, position principale, frais — et jamais une
+   * question déjà posée dans cette conversation : la liste se renouvelle au fil des réponses.
    */
-  const ins = computeInsights(usePortfolioStore.getState().holdings);
+  const pfSug = usePortfolioStore.getState();
+  const ins = computeInsights(pfSug.holdings);
+  const d30Sug = pfSug.key ? lastPeriods(pfSug.key)?.d30 ?? null : null;
   const pctTxt = (v: number) => `${Math.abs(v).toFixed(1).replace('.', ',')} %`;
-  const SUGGESTIONS: { icon: IconName; label: string }[] = [
-    ins?.change && Math.abs(ins.change.pct) >= 0.1
-      ? { icon: 'market', label: fill(t(ins.change.pct < 0 ? 'aiSugWhyDown' : 'aiSugWhyUp'), { pct: pctTxt(ins.change.pct) }) }
-      : { icon: 'market', label: t('aiSuggestionPerformance') },
-    ins && ins.concentration !== 'low' && ins.top
-      ? { icon: 'defi', label: fill(t('aiSugConcentration'), { symbol: ins.top.symbol }) }
-      : { icon: 'defi', label: t('aiSuggestionBalance') },
-    { icon: 'security', label: t('aiSuggestionSecurity') },
-    { icon: 'support', label: t('aiSuggestionSupport') },
-  ];
+  const sugFacts: SuggestionFacts = {
+    changePct: ins?.change?.pct ?? null,
+    concentration: ins?.concentration ?? null,
+    topSymbol: ins?.top?.symbol ?? null,
+    d30Pct: d30Sug ? d30Sug.pct : null,
+    backupAtRisk: useSettings.getState().backupVerified !== true || backupStaleNow(),
+    hasErrors: technicalLogger.hasErrors(),
+  };
+  const sugLabel = (sg: Suggestion) => fill(t(sg.key as never), sg.vars?.pct !== undefined ? { pct: pctTxt(sg.vars.pct) } : { symbol: sg.vars?.symbol ?? '' });
+  const SUGGESTIONS: { icon: IconName; label: string }[] = pickSuggestions(
+    sugFacts,
+    sugLabel,
+    (label) => messages.some((m) => m.sender === 'user' && m.text === label),
+    4,
+  ).map((sg) => ({ icon: sg.icon as IconName, label: sugLabel(sg) }));
 
   return (
     <SafeModal visible={visible} transparent animationType="slide" statusBarTranslucent onRequestClose={onClose}>
