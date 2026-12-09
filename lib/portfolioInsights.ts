@@ -140,6 +140,10 @@ export interface PeriodPerf {
   movers: Mover[];
   /** Part de la valeur couverte par un historique de cours, en %. */
   coverage: number;
+  /** Valeur de départ (début de période) des actifs couverts : la base du pourcentage. */
+  base: number;
+  /** Valeur actuelle des mêmes actifs couverts. */
+  covered: number;
 }
 
 /**
@@ -185,16 +189,21 @@ export function periodPerformance(holdings: Holding[], past: Record<string, numb
     .filter(([, v]) => v.prev > 0 && Math.abs(v.now - v.prev) >= DUST)
     .map(([key, v]) => ({ symbol: label.get(key) ?? key, abs: v.now - v.prev, pct: ((v.now - v.prev) / v.prev) * 100 }))
     .sort((a, b) => Math.abs(b.abs) - Math.abs(a.abs));
-  return { abs, pct: (abs / prevSum) * 100, movers, coverage };
+  return { abs, pct: (abs / prevSum) * 100, movers, coverage, base: prevSum, covered };
 }
 
 /** Lignes 7 j / 30 j à ajouter au bloc de l'IA (ou « données insuffisantes »). */
 export function periodsForAi(periods: { d7?: PeriodPerf | null; d30?: PeriodPerf | null }, fiatCode: string): string {
   const cur = fiatCode.toUpperCase();
+  // Petits montants : 4 décimales, sinon les arrondis au centime font croire à des incohérences entre le total et ses parties.
+  const amt = (v: number) => `${v >= 0 ? '+' : ''}${Math.abs(v) < 1 ? v.toFixed(4) : n2(v)} ${cur}`;
+  const rest = (p: PeriodPerf) => p.abs - p.movers.reduce((a, m) => a + m.abs, 0);
   const line = (label: string, p: PeriodPerf | null | undefined) =>
     p === undefined ? '' : p === null
       ? `- Variation sur ${label} : données insuffisantes (historique de cours manquant) — ne l'estime pas.`
-      : `- Variation sur ${label} (à soldes actuels, hors achats/ventes de la période) : ${p.abs >= 0 ? '+' : ''}${n2(p.abs)} ${cur} (${p.pct >= 0 ? '+' : ''}${n2(p.pct)} %) ; contributions : ${p.movers.slice(0, 4).map((m) => `${m.symbol} ${m.abs >= 0 ? '+' : ''}${n2(m.abs)} ${cur}`).join(', ') || 'aucune'}`;
+      : `- Variation sur ${label} (à soldes actuels, hors achats/ventes de la période) : ${amt(p.abs)} (${p.pct >= 0 ? '+' : ''}${n2(p.pct)} %). ` +
+        `Méthode : % = variation ÷ valeur de départ des actifs ayant un historique de cours (valeur de départ ${n2(p.base)} ${cur}, valeur actuelle de ces mêmes actifs ${n2(p.covered)} ${cur}, soit ${n2(p.coverage)} % du portefeuille ; le reste n'a pas d'historique et n'entre pas dans ce calcul). ` +
+        `Contributions de tous les actifs couverts (leur somme = la variation) : ${[...p.movers.map((m) => `${m.symbol} ${amt(m.abs)}`), ...(Math.abs(rest(p)) >= 0.00005 ? [`autres petits mouvements ${amt(rest(p))}`] : [])].join(', ') || 'aucune'}.`;
   return [line('7 jours', periods.d7), line('30 jours', periods.d30)].filter(Boolean).join('\n');
 }
 

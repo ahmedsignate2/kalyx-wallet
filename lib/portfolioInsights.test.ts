@@ -95,3 +95,17 @@ describe('l’IA sait dans quel état sont ses données', () => {
     expect(txt).toMatch(/sans parler de correction/);
   });
 });
+
+describe('variations 7 j / 30 j données à l’IA : vérifiables', () => {
+  const { periodPerformance, periodsForAi } = require('./portfolioInsights');
+  const H = (symbol: string, amount: number, fiat: number, id?: string) => ({ symbol, amount, raw: 1n, price: fiat / amount, fiat, verified: true, chainId: 'x', coingeckoId: id });
+  it('base du %, couverture, valeurs précises et contributions qui somment à la variation', () => {
+    const p = periodPerformance([H('XAUT0', 1, 2, 'g'), H('TON', 1, 0.5, 't'), H('SOL', 1, 0.36, 's')], { g: 2.1, t: 0.55, s: 0.41 });
+    const txt = periodsForAi({ d30: p }, 'eur');
+    expect(txt).toMatch(/valeur de départ 3\.06 EUR/);
+    expect(txt).toMatch(/-0\.2000 EUR/);
+    expect(txt).toMatch(/XAUT0 -0\.1000 EUR/);
+    const parts = [...txt.matchAll(/(?:XAUT0|TON|SOL|mouvements) ([+-]\d+\.\d+) EUR/g)].map((m) => Number(m[1]));
+    expect(parts.reduce((a, b) => a + b, 0)).toBeCloseTo(p.abs, 4);
+  });
+});
