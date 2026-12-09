@@ -91,5 +91,7 @@ describe('l’IA sait dans quel état sont ses données', () => {
     const txt = insightsForAi(computeInsights([h('BTC', 600, -5), h('ETH', 400, 1)]), 'eur');
     expect(txt).toMatch(/MÊME chiffre pour la MÊME période/);
     expect(txt).toMatch(/n'est plus chargée n'est pas une donnée fausse/);
+    expect(txt).toMatch(/mouvement de cours normal, pas une erreur/);
+    expect(txt).toMatch(/sans parler de correction/);
   });
 });

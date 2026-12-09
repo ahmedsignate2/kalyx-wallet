@@ -47,6 +47,17 @@ describe('aiLanguageName', () => {
   });
 });
 
+describe('aiLanguageDirective : réglages qui changent en cours de conversation', () => {
+  it('suit une demande explicite de langue et ne traite pas un ancien réglage comme une erreur', () => {
+    const d = aiLanguageDirective('en');
+    expect(d).toMatch(/explicitly asks you to answer in another language/);
+    expect(d).toMatch(/do not tell them to change the app settings/);
+    expect(d).toMatch(/settings can change DURING a conversation/);
+    expect(d).toMatch(/never call your earlier answer a mistake/);
+    expect(d).toMatch(/never claim to know what the setting was before this message/);
+  });
+});
+
 describe('aiLanguageDirective', () => {
   it("impose la langue active de l'app, nommée en clair", () => {
     expect(aiLanguageDirective('ko')).toContain('Korean');

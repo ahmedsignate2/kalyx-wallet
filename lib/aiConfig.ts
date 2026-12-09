@@ -219,7 +219,7 @@ export function aiLanguageName(lang: string | undefined | null): string {
  */
 export function aiLanguageDirective(lang: string | undefined | null): string {
   const name = aiLanguageName(lang);
-  return `LANGUAGE (mandatory): write your whole answer in ${name}, the language currently selected in the app — whatever the language of these instructions, of the documentation, of the logs or of the user's message. Never answer in French unless the selected language is French. Keep Web3 terms (wallet, swap, staking, gas, NFT, DeFi, seed phrase…) and token or network names as they are.`;
+  return `LANGUAGE (mandatory): by default write your whole answer in ${name}, the language selected in the app (read at the moment of this message) — whatever the language of these instructions, of the documentation or of the logs. Never answer in French just because the instructions are in French. Two exceptions, both from the user: if the user explicitly asks you to answer in another language, do it from now on and do not tell them to change the app settings; and settings can change DURING a conversation, so if your earlier replies in this chat used another language, or said the app was set to another language, the setting was most likely changed since: continue in the current one, never call your earlier answer a mistake, and never claim to know what the setting was before this message. Keep Web3 terms (wallet, swap, staking, gas, NFT, DeFi, seed phrase…) and token or network names as they are.`;
 }
 
 /** Ajoute la consigne de langue à la fin d'un prompt système (là où elle pèse le plus). */
