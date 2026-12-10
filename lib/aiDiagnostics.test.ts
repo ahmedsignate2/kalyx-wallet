@@ -23,6 +23,8 @@ describe('diagnostic donné à l’assistant', () => {
     expect(diagnosticsForAi({ ...ok, notif: { ...ok.notif, permission: 'denied' } })).toMatch(/AUTORISATION REFUSÉE par le téléphone/);
     expect(diagnosticsForAi({ ...ok, notif: { ...ok.notif, notifTx: false } })).toMatch(/réglage transactions DÉSACTIVÉ/);
     expect(diagnosticsForAi({ ...ok, notif: { ...ok.notif, token: false } })).toMatch(/jeton de notification NON obtenu/);
+    expect(diagnosticsForAi({ ...ok, notif: { ...ok.notif, token: false, tokenCause: 'firebase' } })).toMatch(/CONFIGURATION FIREBASE/);
+    expect(diagnosticsForAi({ ...ok, notif: { ...ok.notif, token: false, tokenCause: 'network' } })).toMatch(/injoignable/);
   });
 
   it('relais injoignable ou service en pause', () => {

@@ -10,7 +10,7 @@ import { useSettings } from './settingsStore';
 import { usePortfolioStore } from './portfolio';
 import { usePortfolioDiag } from './portfolio/diagnostics';
 import { healthKeyOf } from './rpcOverridesStore';
-import { getPushToken } from './notifications';
+import { probePushToken } from './notifications';
 import type { Diagnostics, PermissionState } from './aiDiagnostics';
 
 const SERVICES: RelayService[] = ['alchemy', 'helius', 'coingecko', 'lifi', 'relaylink', 'etherscan', 'heliusapi', 'nft'];
@@ -79,6 +79,8 @@ export async function collectDiagnostics(activeChain: string): Promise<Diagnosti
   const st = useSettings.getState();
   const [perm, rel] = await Promise.all([permission(), relay()]);
   // Le jeton n'est demandé que si l'autorisation est déjà accordée : jamais de fenêtre d'autorisation surprise.
-  const token = perm === 'granted' ? await within(getPushToken().then((t) => !!t), 3000, false) : null;
-  return { at: Date.now(), notif: { permission: perm, notifTx: st.notifTx, notifPrice: st.notifPrice, token }, relay: rel, rpc: rpc(activeChain), balances: balances() };
+  const probe = perm === 'granted' ? await within(probePushToken(), 4000, { ok: false as const, cause: 'network' as const }) : null;
+  const token = probe ? probe.ok : null;
+  const why = probe && !probe.ok ? { tokenCause: probe.cause, ...(probe.detail ? { tokenDetail: noKey(probe.detail) } : {}) } : {};
+  return { at: Date.now(), notif: { permission: perm, notifTx: st.notifTx, notifPrice: st.notifPrice, token, ...why }, relay: rel, rpc: rpc(activeChain), balances: balances() };
 }

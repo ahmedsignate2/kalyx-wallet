@@ -9,7 +9,7 @@ export type PermissionState = 'granted' | 'denied' | 'unavailable';
 
 export interface Diagnostics {
   at: number;
-  notif: { permission: PermissionState; notifTx: boolean; notifPrice: boolean; token: boolean | null };
+  notif: { permission: PermissionState; notifTx: boolean; notifPrice: boolean; token: boolean | null; tokenCause?: 'firebase' | 'network' | 'module' | 'other'; tokenDetail?: string };
   relay: { configured: boolean; reachable: boolean | null; ms: number | null; error?: string; pausedServices: string[] };
   /** Par réseau : serveurs en échec récent / total, et celui qui répond. */
   rpc: { network: string; total: number; failed: number; good: boolean; pinned: boolean }[];
@@ -22,6 +22,13 @@ const ago = (now: number, t: number) => {
   return s < 90 ? `il y a ${s} s` : s < 5400 ? `il y a ${Math.round(s / 60)} min` : `il y a ${Math.round(s / 3600)} h`;
 };
 
+function tokenWhy(cause?: string, detail?: string): string {
+  if (cause === 'firebase') return "CETTE VERSION DE L'APP N'A PAS LA CONFIGURATION FIREBASE (problème côté Kalyx, corrigé dans une prochaine version ; rien à faire côté utilisateur : ni Internet, ni services Google, ni réglage n'y changent rien)";
+  if (cause === 'network') return 'service de notifications du téléphone injoignable (Internet ou services Google)';
+  if (cause === 'module') return 'module de notifications absent de cette version';
+  return `cause inconnue${detail ? ` (${detail})` : ''} : ne devine pas, propose un ticket`;
+}
+
 export function diagnosticsForAi(d: Diagnostics, now = d.at): string {
   const n = d.notif;
   const notif =
@@ -29,7 +36,7 @@ export function diagnosticsForAi(d: Diagnostics, now = d.at): string {
       ? 'module de notifications indisponible sur cet appareil (aucune notification possible)'
       : n.permission === 'denied'
         ? 'AUTORISATION REFUSÉE par le téléphone : aucune notification ne peut s\'afficher, quels que soient les réglages de l\'app (à autoriser dans les réglages du téléphone, Applications > Kalyx > Notifications)'
-        : `autorisées par le téléphone ; réglage transactions ${n.notifTx ? 'activé' : 'DÉSACTIVÉ'}, alertes de prix ${n.notifPrice ? 'activé' : 'DÉSACTIVÉ'}${n.token === false ? ' ; jeton de notification NON obtenu (service de notifications injoignable ou module absent)' : n.token ? ' ; jeton de notification obtenu' : ''}`;
+        : `autorisées par le téléphone ; réglage transactions ${n.notifTx ? 'activé' : 'DÉSACTIVÉ'}, alertes de prix ${n.notifPrice ? 'activé' : 'DÉSACTIVÉ'}${n.token === false ? ` ; jeton de notification NON obtenu : ${tokenWhy(n.tokenCause, n.tokenDetail)}` : n.token ? ' ; jeton de notification obtenu' : ''}`;
   const r = d.relay;
   const relay = !r.configured
     ? 'non configuré dans cette version'

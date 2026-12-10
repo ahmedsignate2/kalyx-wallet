@@ -104,6 +104,27 @@ export async function getPushToken(): Promise<string | null> {
   }
 }
 
+/**
+ * Diagnostic du jeton (pour l'assistant) : sans jamais demander l'autorisation. Rend la CAUSE d'un échec :
+ * `firebase` = cette version de l'app n'a pas la configuration Firebase (côté Kalyx, rien à faire par l'utilisateur),
+ * `network` = service de notifications injoignable, `other` = autre erreur (message court joint).
+ */
+export async function probePushToken(): Promise<{ ok: true } | { ok: false; cause: 'firebase' | 'network' | 'module' | 'other'; detail?: string }> {
+  const m = await getModule();
+  if (!m) return { ok: false, cause: 'module' };
+  try {
+    const Constants = require('expo-constants').default as { expoConfig?: { extra?: { eas?: { projectId?: string } } } };
+    const projectId = Constants.expoConfig?.extra?.eas?.projectId;
+    const t = await m.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
+    return typeof t?.data === 'string' ? { ok: true } : { ok: false, cause: 'other' };
+  } catch (e) {
+    const msg = String((e as Error)?.message ?? e);
+    if (/firebase|fcm|google-services|FirebaseApp/i.test(msg)) return { ok: false, cause: 'firebase' };
+    if (/network|timeout|SERVICE_NOT_AVAILABLE|unreachable|offline/i.test(msg)) return { ok: false, cause: 'network' };
+    return { ok: false, cause: 'other', detail: msg.slice(0, 100) };
+  }
+}
+
 /** Permission déjà accordée (sans la demander) : pour une synchro au lancement, jamais intrusive. */
 export async function notifPermissionGranted(): Promise<boolean> {
   const m = await getModule();
