@@ -11,8 +11,8 @@
     "test": "node --experimental-strip-types --test src/routes.test.ts src/moonpay.test.ts src/rpc.test.ts src/rpcFallback.test.ts src/push.test.ts src/alchemyHook.test.ts src/partnerDeal.test.ts src/commissionProof.test.ts src/chainScan.test.ts src/partnerEnroll.test.ts src/walletLink.test.ts src/apis.test.ts src/stripe.test.ts src/referral.test.ts src/nft.test.ts src/search.test.ts"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20260927.1",
+    "@cloudflare/workers-types": "^5.20261205.1",
     "typescript": "^5.6.0",
-    "wrangler": "^4.141.0"
+    "wrangler": "^4.171.1"
   }
 }
