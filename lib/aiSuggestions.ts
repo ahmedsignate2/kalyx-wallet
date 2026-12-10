@@ -6,7 +6,7 @@
  * qui se passe sur le portefeuille, puis les questions utiles en tout temps), dont on ne montre que les premières
  * qui n'ont pas déjà été posées dans la conversation. Module pur : pas de React, pas de texte (clés i18n).
  */
-export type SuggestionIcon = 'market' | 'defi' | 'security' | 'support';
+export type SuggestionIcon = 'market' | 'defi' | 'security' | 'support' | 'info' | 'exchange';
 
 export type SuggestionId = 'support' | 'backup' | 'move24' | 'perf' | 'concentration' | 'move30' | 'top' | 'fees' | 'balance' | 'security';
 
@@ -45,8 +45,8 @@ export function suggestionPool(f: SuggestionFacts): Suggestion[] {
   else out.push({ id: 'perf', icon: 'market', key: 'aiSuggestionPerformance' });
   if (f.concentration && f.concentration !== 'low' && f.topSymbol) out.push({ id: 'concentration', icon: 'defi', key: 'aiSugConcentration', vars: { symbol: f.topSymbol } });
   if (f.d30Pct !== null && Math.abs(f.d30Pct) >= MIN_MOVE_30D) out.push({ id: 'move30', icon: 'market', key: 'aiSugMove30', vars: { pct: Math.abs(f.d30Pct) } });
-  if (f.topSymbol) out.push({ id: 'top', icon: 'defi', key: 'aiSugTop', vars: { symbol: f.topSymbol } });
-  out.push({ id: 'fees', icon: 'defi', key: 'aiSugFees' });
+  if (f.topSymbol) out.push({ id: 'top', icon: 'info', key: 'aiSugTop', vars: { symbol: f.topSymbol } });
+  out.push({ id: 'fees', icon: 'exchange', key: 'aiSugFees' });
   if (!out.some((s) => s.id === 'concentration')) out.push({ id: 'balance', icon: 'defi', key: 'aiSuggestionBalance' });
   out.push({ id: 'security', icon: 'security', key: 'aiSuggestionSecurity' });
   // Le support n'est proposé qu'en dernier recours quand il n'y a aucune erreur : la saisie libre le permet de toute façon.
