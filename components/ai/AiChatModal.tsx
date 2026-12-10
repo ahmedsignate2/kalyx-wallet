@@ -17,8 +17,9 @@ import { formatDiagnosticContext } from '../../lib/diagnosticContext';
 import { useState, useEffect, useEffectEvent, useRef } from 'react';
 import { KeyboardAvoidingView, Platform, View, TextInput, ScrollView, FlatList } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Text, IconButton, Chip, Pressable as KPressable } from '../../ui/kit';
+import { Text, Chip, Pressable as KPressable } from '../../ui/kit';
 import { space, radius, fontSize, radii } from '../../ui/tokens';
+import { prettyModel } from '../../lib/aiModelName';
 import { GOLD, IconDisc, Pulse, Rise, TypingDots } from '../../ui/nova';
 import { useTheme } from '../../ui/theme';
 import { useAiStore } from '../../lib/aiStore';
@@ -813,22 +814,28 @@ une source externe.`}`;
         <KPressable noScale haptic="none" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' }} onPress={onClose} accessibilityLabel={t('aiClose')} />
         <View style={{ height: '90%', backgroundColor: colors.bg, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, borderWidth: 1, borderBottomWidth: 0, borderColor: colors.border, overflow: 'hidden' }}>
           <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: radii.full, backgroundColor: colors.surface3, marginTop: space[2] }} />
-          {/* En-tête : l'étoile d'or, le nom, et un point qui dit que l'assistant est là. */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1], paddingHorizontal: space[3], paddingTop: space[2], paddingBottom: space[2], borderBottomWidth: 1, borderBottomColor: colors.border }}>
-            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[3], paddingLeft: space[1] }}>
-              <IconDisc name="sparkles" tone="gold" size={38} />
-              <View>
-                <Text variant="body">{t('aiTitle')}</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Pulse size={6} color={colors.up} />
-                  {/* Clé de l'utilisateur : on dit QUELLE IA répond (transparence du BYOK). */}
-                  <Text variant="micro" tone="tertiary" numberOfLines={1}>{loading ? t('aiStatusThinking') : `${PROVIDER_NAMES[provider] ?? provider} · ${customModel || PROVIDER_DEFAULTS[provider]?.model || ''}`}</Text>
-                </View>
+          {/* En-tête compact : le texte se réduit (jamais sous les boutons), les boutons sont serrés à droite. */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], paddingLeft: space[4], paddingRight: space[2], paddingTop: space[2], paddingBottom: space[3], borderBottomWidth: 1, borderBottomColor: colors.border }}>
+            <IconDisc name="sparkles" tone="gold" size={34} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text variant="body" numberOfLines={1} style={{ fontFamily: 'Kalyx-Semibold' }}>{t('aiTitle')}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                <Pulse size={6} color={loading ? GOLD : colors.up} />
+                {/* Clé de l'utilisateur : on dit QUELLE IA répond (transparence du BYOK). */}
+                <Text variant="micro" tone="tertiary" numberOfLines={1} style={{ flexShrink: 1 }}>{loading ? t('aiStatusThinking') : prettyModel(customModel || PROVIDER_DEFAULTS[provider]?.model || '', PROVIDER_NAMES[provider] ?? provider)}</Text>
               </View>
             </View>
-            <IconButton icon="history" label={t('aiRecentChats')} tone={showHistory ? 'surface' : 'ghost'} onPress={() => setShowHistory((v) => !v)} />
-            <IconButton icon="add" label={t('aiNewChat')} tone="ghost" onPress={() => { createNewSession(); setShowHistory(false); }} />
-            <IconButton icon="close" label={t('aiClose')} tone="ghost" onPress={onClose} />
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              {([
+                { icon: 'history', label: t('aiRecentChats'), on: showHistory, press: () => setShowHistory((v) => !v) },
+                { icon: 'add', label: t('aiNewChat'), on: false, press: () => { createNewSession(); setShowHistory(false); } },
+                { icon: 'close', label: t('aiClose'), on: false, press: onClose },
+              ] as const).map((b) => (
+                <KPressable key={b.icon} onPress={b.press} haptic="light" accessibilityRole="button" accessibilityLabel={b.label} hitSlop={4} style={{ width: 40, height: 40, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center', backgroundColor: b.on ? colors.surface2 : 'transparent' }}>
+                  <Icon name={b.icon} size={20} color={colors.text} />
+                </KPressable>
+              ))}
+            </View>
           </View>
 
           {showHistory ? (
