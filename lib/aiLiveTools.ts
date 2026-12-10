@@ -174,7 +174,7 @@ export function liveToolsGuide(webAllowed: boolean): string {
     '- <MARCHE>btc, pepe</MARCHE> : cours, variations 24 h / 7 j / 30 j et capitalisation de N\'IMPORTE QUELLE crypto (5 au plus, par symbole ou nom). <MARCHE>top</MARCHE> : les 10 plus grosses et les tendances. À utiliser pour toute question sur un actif non détenu ou sur « le marché ».',
     '- <FRAIS/> : frais réseau d\'un envoi simple, mesurés à l\'instant sur les réseaux de l\'utilisateur. Pour « combien coûte un envoi », « les frais sont-ils élevés ».',
     webAllowed
-      ? '- <RECHERCHE>mots-clés</RECHERCHE> : vraie recherche web (actualité, « pourquoi ça baisse », protocoles, projets, définitions). Mots-clés courts et précis. Si elle ne trouve rien, dis-le, sans inventer de cause. Jamais d\'adresse ni de montant de l\'utilisateur dans la requête.'
+      ? '- <RECHERCHE>mots-clés</RECHERCHE> : vraie recherche web (actualité, « pourquoi ça baisse », protocoles, projets, définitions). 2 à 4 mots-clés, sans date ni formule de question (ex. « bitcoin baisse », pas « pourquoi le bitcoin baisse en décembre 2026 ») : une recherche déjà faite est alors réutilisée sans rien coûter. Si elle ne trouve rien, dis-le, sans inventer de cause. Jamais d\'adresse ni de montant de l\'utilisateur dans la requête.'
       : '- Recherche web : DÉSACTIVÉE par l\'utilisateur (Réglages IA → Outils). Si elle serait utile, dis-lui qu\'il peut l\'activer.',
     'Tu peux combiner plusieurs balises dans la même réponse (3 au plus).',
   ].join('\n');

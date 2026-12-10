@@ -24,7 +24,7 @@ import { ambassadorVerdict, claimMessage, NFT_SCHEMA, COLLECTIONS, CORE_PROGRAM,
 import { recoverSigner } from './evmSig';
 import { linkMessage, LINK_SCHEMA, parseLink, verifySolSignature } from './walletLink';
 import { dealWindow, enrollMessage, enrollVerdict, MAX_FAILED_PER_HOUR, parseEnroll, partnerCodeHash, PARTNER_SCHEMA, walletIsFresh } from './partnerEnroll';
-import { dayOf, GENERAL_TTL_S, isNewsQuery, limitVerdict, NEWS_TTL_S, normalizeQuery, parseSearchRequest, quotaSeconds, SEARCH_GLOBAL_PER_DAY, SEARCH_SCHEMA, tavilyBody, TAVILY_SEARCH_URL, trimTavily } from './search';
+import { closestCached, queryWords, SEARCH_MIGRATIONS, dayOf, GENERAL_TTL_S, isNewsQuery, limitVerdict, NEWS_TTL_S, normalizeQuery, parseSearchRequest, quotaSeconds, SEARCH_GLOBAL_PER_DAY, SEARCH_SCHEMA, tavilyBody, TAVILY_SEARCH_URL, trimTavily } from './search';
 import { API_HOST, buyParams, canonicalIp, isTxId, quoteQuery, signedBuyUrl, trimCurrencies, trimQuote, trimRegion, trimTx, type MoonpayEnvName } from './moonpay';
 
 export interface Env {
@@ -1450,6 +1450,13 @@ async function searchRoute(request: Request, env: Env, ctx: ExecutionContext, co
   if (!req) return reply(400, { error: 'bad query' });
   if (!searchSchemaReady) {
     await db.batch(SEARCH_SCHEMA.map((q) => db.prepare(q)));
+    for (const m of SEARCH_MIGRATIONS) {
+      try {
+        await db.prepare(m).run();
+      } catch {
+        /* déjà appliquée */
+      }
+    }
     searchSchemaReady = true;
   }
   const now = Date.now();
@@ -1458,6 +1465,12 @@ async function searchRoute(request: Request, env: Env, ctx: ExecutionContext, co
   // 1. Cache : la même question ne coûte rien et ne compte pas dans les limites.
   const hit = await db.prepare('SELECT body FROM search_cache WHERE key = ? AND expires > ?').bind(key, now).first<{ body: string }>();
   if (hit) return reply(200, { ...JSON.parse(hit.body), cached: true });
+  // Recherche PROCHE déjà payée (l'assistant ne formule pas deux fois pareil : « bitcoin baisse » / « BTC chute décembre »).
+  const words = queryWords(req.q);
+  const news = isNewsQuery(req.q);
+  const recent = await db.prepare('SELECT body, words, news FROM search_cache WHERE expires > ? ORDER BY expires DESC LIMIT 300').bind(now).all<{ body: string; words: string | null; news: number | null }>();
+  const near = closestCached(words, news, recent.results ?? []);
+  if (near) return reply(200, { ...JSON.parse(near.body), cached: true });
 
   // 2. Limites : appareil (IP hachée + identifiant d'appareil haché), global du jour, quota Tavily.
   const day = dayOf(now);
@@ -1495,10 +1508,10 @@ async function searchRoute(request: Request, env: Env, ctx: ExecutionContext, co
   const trimmed = trimTavily(await res.json().catch(() => null));
   if (!trimmed) return reply(502, { error: 'search unavailable', reason: 'quota' });
 
-  const ttl = isNewsQuery(req.q) ? NEWS_TTL_S : GENERAL_TTL_S;
+  const ttl = news ? NEWS_TTL_S : GENERAL_TTL_S;
   const upsert = 'INSERT INTO search_usage (day, who, n) VALUES (?, ?, 1) ON CONFLICT (day, who) DO UPDATE SET n = n + 1';
   ctx.waitUntil(db.batch([
-    db.prepare('INSERT OR REPLACE INTO search_cache (key, body, expires) VALUES (?, ?, ?)').bind(key, JSON.stringify(trimmed), now + ttl * 1000),
+    db.prepare('INSERT OR REPLACE INTO search_cache (key, body, expires, words, news) VALUES (?, ?, ?, ?, ?)').bind(key, JSON.stringify(trimmed), now + ttl * 1000, words.join(' '), news ? 1 : 0),
     db.prepare(upsert).bind(day, who),
     db.prepare(upsert).bind(day, '*'),
     // Ménage : caches expirés et compteurs de plus de 2 jours.

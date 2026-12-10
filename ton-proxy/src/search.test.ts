@@ -42,3 +42,14 @@ test('réponse Tavily réduite au nécessaire', () => {
   assert.equal(r?.answer, 'ok');
   assert.equal(trimTavily({}), null);
 });
+
+test('formulations différentes, même recherche', async () => {
+  const { queryWords, similarity, closestCached } = await import('./search.ts');
+  assert.deepEqual(queryWords('Pourquoi le BTC chute en décembre 2026 ?'), ['baisse', 'bitcoin']);
+  assert.deepEqual(queryWords('bitcoin baisse aujourd’hui'), ['baisse', 'bitcoin']);
+  assert.equal(similarity(queryWords('bitcoin baisse'), queryWords('bitcoin hausse')), 1 / 3);
+  const rows = [{ words: 'baisse bitcoin quantum', news: 1, body: 'A' }, { words: 'baisse ethereum', news: 1, body: 'B' }];
+  assert.equal(closestCached(queryWords('chute du bitcoin'), true, rows)?.body, 'A');
+  assert.equal(closestCached(queryWords('ethereum hausse'), true, rows), null);
+  assert.equal(closestCached(queryWords('bitcoin baisse quantique'), false, rows), null);
+});

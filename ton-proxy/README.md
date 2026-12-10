@@ -175,7 +175,7 @@ Secrets supplémentaires : `ALCHEMY_HOOKS` et `ALCHEMY_NOTIFY_TOKEN` (notificati
 ## Recherche web de l'assistant (Tavily)
 
 `POST /search { q, lang }` (en-tête facultatif `x-kalyx-device`). Ordre : **cache D1** (la même question, mots
-dans n'importe quel ordre, accents et ponctuation ignorés, ne coûte rien : 30 min pour l'actualité, 24 h sinon)
+dans n'importe quel ordre, accents et ponctuation ignorés, ne coûte rien : 2 h pour l'actualité, 24 h sinon ; une recherche PROCHE déjà faite, 60 % de mots communs après synonymes, aussi)
 → **15 recherches par appareil et par jour** → **30 par jour pour tout Kalyx** (`SEARCH_DAILY_MAX`) → quota
 Tavily (432/433/429 mémorisés) → Tavily. Une limite atteinte répond 429 avec `reason`
 (`device_limit`, `daily_limit`, `quota`) : l'app passe à la recherche du fournisseur d'IA (Anthropic, OpenRouter),
