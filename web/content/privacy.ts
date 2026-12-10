@@ -26,7 +26,7 @@ Il n'y a aucun compte utilisateur à créer. Aucune régie publicitaire ni trace
 • La liste des réseaux personnalisés ajoutés
 • L'historique de navigation dApps et les favoris
 • Les préférences d'affichage et la devise de référence
-• Le journal local des transactions et notifications
+• Le journal local des transactions
 Vous pouvez à tout moment effacer l'intégralité de ces données en désinstallant ou réinitialisant l'application.
 • Les réglages de sécurité : liste blanche d'adresses, code de contrainte (portefeuille leurre), délais de verrouillage
 • Les adresses suivies en lecture seule, les alertes de prix et les sessions WalletConnect / TON Connect
@@ -40,7 +40,8 @@ Vous pouvez à tout moment effacer l'intégralité de ces données en désinstal
 • Ankr, Etherscan — historique des transactions (EVM), en repli
 • Helius & RPC public Solana — soldes, NFT et historique (Solana)
 • mempool.space — soldes, frais et historique (Bitcoin)
-• TonAPI & TON Center — soldes, jettons, NFT, noms .ton, simulation et diffusion (TON). Les requêtes TonAPI transitent par un relais opéré par l'éditeur (Cloudflare Workers) : il voit votre adresse IP et vos adresses TON, n'en conserve aucune trace, et ne garde qu'une minute en cache les réponses publiques
+• TonAPI & TON Center — soldes, jettons, NFT, noms .ton, simulation et diffusion (TON)
+• Beaucoup de ces requêtes (TonAPI, Alchemy, Helius, Etherscan, CoinGecko, LI.FI, Relay) passent par le relais Kalyx, opéré par l'éditeur sur Cloudflare Workers, pour que les clés d'API restent côté serveur : il voit votre adresse IP et les adresses PUBLIQUES demandées, ne tient aucun journal de ces requêtes et ne garde en cache que des réponses publiques, quelques secondes à quelques heures (voir § 9 pour les données qu'il conserve)
 • DefiLlama, CoinGecko, Frankfurter — prix des cryptos et taux de change
 • LI.FI, Relay — devis de swap et de bridge ; Jupiter — swap sur Solana ; STON.fi — swap sur TON (reçoit votre adresse TON pour construire le devis) ; Tonstakers — staking TON
 • WalletConnect (Reown) — relais chiffré avec les dApps, vérification du domaine (Verify) et paiements marchands (WalletConnect Pay)
@@ -49,7 +50,8 @@ Vous pouvez à tout moment effacer l'intégralité de ces données en désinstal
 • wsrv.nl — conversion des images de NFT dans un format affichable
 • DuckDuckGo / Google Favicons — icônes des dApps dans le navigateur
 • Google Drive — uniquement si vous activez la sauvegarde Google Drive : un fichier chiffré sur votre appareil (scrypt + AES-256-GCM) est déposé dans le dossier privé de l'application ; l'accès est révoqué immédiatement après l'opération et aucun jeton n'est conservé
-• Fournisseur d'IA de votre choix (Copilot, clé personnelle) — uniquement si vous l'activez : soldes, réseau actif et activité récente masquée ; jamais vos adresses, clés ou phrase de récupération
+• Fournisseur d'IA de votre choix (Copilot, clé personnelle) — uniquement si vous l'activez : votre question, les soldes et leur répartition, le réseau actif, l'activité récente masquée, vos réglages de l'app et, seulement quand la question l'exige, un diagnostic (autorisation des notifications, état du relais et des serveurs). Jamais vos adresses, clés ou phrase de récupération
+• Outils du Copilot (désactivables dans Réglages IA) : les cours de marché sont lus sur CoinGecko par le relais Kalyx ; la recherche web envoie quelques mots-clés (jamais d'adresse ni de montant) au relais Kalyx, qui interroge Tavily, puis, si besoin, la recherche de votre fournisseur d'IA, DuckDuckGo ou Wikipédia
 Chacun de ces tiers applique sa propre politique de confidentialité. Le navigateur Web3 intégré permet d'accéder à des dApps autonomes appliquant leurs propres règles d'usage.`,
   },
   {
@@ -87,7 +89,7 @@ Les commandes de prix, de gas et d'analyse de token interrogent des services pub
   {
     id: 'droits',
     title: '8. Vos droits (RGPD)',
-    body: `Les seules données personnelles que l'éditeur peut détenir sont celles du bot Telegram (§ 6) et les messages que vous adressez volontairement au support. Vous disposez d'un droit d'accès, de rectification, d'effacement, de limitation et d'opposition, ainsi que du droit d'introduire une réclamation auprès de la CNIL (cnil.fr). Pour les exercer : support@kalyxwallet.com. Les données de l'application, elles, ne quittent pas votre appareil : vous en gardez l'entière maîtrise.
+    body: `Les seules données personnelles que l'éditeur peut détenir sont celles du bot Telegram (§ 6), celles du relais Kalyx si vous utilisez les notifications, le parrainage ou la recherche web (§ 9), et les messages que vous adressez volontairement au support. Vous disposez d'un droit d'accès, de rectification, d'effacement, de limitation et d'opposition, ainsi que du droit d'introduire une réclamation auprès de la CNIL (cnil.fr). Pour les exercer : support@kalyxwallet.com. Les données de l'application, elles, ne quittent pas votre appareil : vous en gardez l'entière maîtrise.
 
 Messages adressés au support (support@ et security@kalyxwallet.com) :
 • Ils sont reçus par la messagerie de l'éditeur, hébergée par OVHcloud (France), où ils restent.
@@ -99,8 +101,12 @@ Messages adressés au support (support@ et security@kalyxwallet.com) :
   },
   {
     id: 'notifications',
-    title: '9. Notifications & alertes',
-    body: `Toutes les notifications générées par Kalyx Wallet sont strictement locales (générées au niveau du système d'exploitation de votre téléphone). Aucun serveur distant de notification push n'est sollicité, ce qui garantit qu'aucun jeton d'appareil (device push token) n'est jamais transmis à un tiers.`,
+    title: '9. Relais Kalyx : notifications, parrainage, recherche',
+    body: `Le relais Kalyx (Cloudflare Workers et base Cloudflare D1) conserve uniquement ce qui suit, sans nom, e-mail ni numéro de téléphone :
+• Notifications de réception (si vous les activez) : le jeton de notification de l'appareil (Expo, acheminé par Google ou Apple), la langue et les adresses PUBLIQUES à surveiller. Ces adresses sont aussi transmises à Alchemy, qui prévient le relais d'un paiement reçu. Le texte de la notification ne contient ni montant ni adresse. Tout est effacé quand vous coupez les notifications, et automatiquement après 90 jours sans ouverture de l'app.
+• Parrainage et accord partenaire (si vous les utilisez) : les adresses PUBLIQUES concernées, le code de parrainage, les liens parrain-filleul, le montant en dollars et l'identifiant des échanges déclarés, et un identifiant d'appareil pseudonyme (une empreinte de l'identifiant Android, jamais l'identifiant lui-même) qui sert à empêcher l'auto-parrainage. Ces données servent à calculer les remises et les sommes dues, et sont conservées tant que le programme est actif ou jusqu'à votre demande d'effacement.
+• Recherche web du Copilot : les mots-clés recherchés et les résultats, en cache de 2 à 24 heures pour qu'une même question ne soit pas cherchée deux fois ; un compteur quotidien rattaché à une empreinte de votre adresse IP et de votre appareil, effacé après 2 jours. Tavily reçoit les mots-clés depuis le relais, pas depuis votre téléphone.
+Le relais ne tient aucun journal des autres requêtes. Base légale : l'exécution du service que vous demandez (notifications, parrainage, recherche).`,
   },
   {
     id: 'securite',
@@ -124,7 +130,7 @@ Protections supplémentaires, toutes locales : liste blanche des destinataires (
 • SIREN : 130 046 865 — Code APE : 62.01Z
 • Courriel de contact : support@kalyxwallet.com
 • Hébergement du site kalyxwallet.com : Cloudflare, Inc. — 101 Townsend St, San Francisco, CA 94107, USA
-• Hébergement de l'application : application mobile non-custodial exécutée localement sur l'appareil de l'utilisateur, sans serveur central de stockage de clés ni base de données d'utilisateurs. Seul le relais TON (sans journalisation) est opéré sur Cloudflare Workers.
+• Hébergement de l'application : application mobile non-custodial exécutée localement sur l'appareil de l'utilisateur, sans serveur central de stockage de clés ni base de données d'utilisateurs. Seul le relais Kalyx (§ 9) est opéré sur Cloudflare Workers.
 Le détail complet de ces mentions figure sur la page dédiée « Mentions légales ».`,
   },
   {

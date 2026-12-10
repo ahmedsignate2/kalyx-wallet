@@ -33,7 +33,7 @@ Dans toute la mesure permise par le droit applicable, KALYX (Entreprise individu
   {
     id: 'frais',
     title: '5. Gratuité & frais',
-    body: `Kalyx Wallet est gratuit. Les frais de réseau (gas) sont payés aux validateurs de chaque blockchain, jamais à Kalyx. Sur les échanges et ponts (Swap / Bridge), une commission de service de 0,3 % est incluse dans le devis et affichée avant toute signature ; aucune commission n'est prélevée sur Gagner (staking et prêt) ni sur les envois.`,
+    body: `Kalyx Wallet est gratuit. Les frais de réseau (gas) sont payés aux validateurs de chaque blockchain, jamais à Kalyx. Sur les échanges et ponts (Swap / Bridge), une commission de service est incluse dans le devis et affichée avant toute signature : 0,5 % en général, 0,6 % quand l'échange porte sur de l'ETH ou du BTC, et, pour l'or (XAUt0), un complément qui porte le coût total à environ 2 % ; le programme de parrainage peut réduire cette commission ; aucune commission n'est prélevée sur Gagner (staking et prêt) ni sur les envois.`,
   },
   {
     id: 'earn',

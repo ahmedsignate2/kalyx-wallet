@@ -33,7 +33,7 @@ To the fullest extent permitted by applicable law, KALYX (sole proprietorship of
   {
     id: 'frais',
     title: '5. Free of charge & fees',
-    body: `Kalyx Wallet is free. Network fees (gas) are paid to each blockchain's validators, never to Kalyx. On swaps and bridges, a 0.3% service fee is included in the quote and shown before any signature; no fee is taken on Earn (staking and lending) or on sends.`,
+    body: `Kalyx Wallet is free. Network fees (gas) are paid to each blockchain's validators, never to Kalyx. On swaps and bridges, a service fee is included in the quote and shown before any signature: 0.5% in general, 0.6% when the swap involves ETH or BTC, and, for gold (XAUt0), a top-up that brings the total cost to about 2%; the referral program can reduce this fee; no fee is taken on Earn (staking and lending) or on sends.`,
   },
   {
     id: 'earn',
