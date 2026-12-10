@@ -1,7 +1,14 @@
-# kalyx-ton-proxy
+# kalyx-ton-proxy — relais Kalyx
 
-Proxy Cloudflare Worker vers **TonAPI** pour Kalyx. La clé TonAPI reste ici, côté
-serveur — jamais dans l'app, où elle serait partagée par tous les utilisateurs.
+Cloudflare Worker qui sert de relais à l'app, à l'extension et au site. Les clés d'API
+restent ici, côté serveur — jamais dans l'app, où elles seraient partagées par tous les
+utilisateurs. Il couvre :
+
+- **TonAPI** (ci-dessous), **RPC** Alchemy / Helius, **API REST** à clé (CoinGecko, LI.FI,
+  Relay.link, Etherscan, Helius) ;
+- l'**achat** par carte (Stripe, MoonPay) ;
+- le **parrainage**, l'**accord partenaire** et le NFT Kalyx (base D1 `REF_DB`) ;
+- les **notifications** de réception (Expo Push, webhooks Alchemy, tâche planifiée chaque minute).
 
 ```
 GET/POST https://<worker>/<mainnet|testnet>/v2/…   → TonAPI (liste blanche)
@@ -134,3 +141,32 @@ npx wrangler secret put RELAY_LINK_KEY   # clé Relay.link (sans elle : pas de d
 npx wrangler deploy
 ```
 `ALLOWED_EXTENSIONS` (wrangler.toml) : `*` pendant la bêta, puis l'identifiant du store.
+
+Si une clé LI.FI ou Relay.link est refusée (401/403), le relais retente **sans clé** :
+le devis reste possible, avec un débit plus faible.
+
+## Parrainage et accord partenaire
+
+```
+GET  /referral/status | /referral/code       état et code d'un wallet
+POST /referral/register | redeem | link | consume | swap
+POST /partner/enroll                          enrôlement partenaire (code à usage unique)
+POST /push/register | /push/unregister        jeton Expo Push de l'appareil
+POST /hook/alchemy                            webhook Alchemy (signature vérifiée)
+```
+
+- Chaque écriture est signée par la clé du wallet ; jamais le même appareil, jamais sa
+  propre adresse, pas de boucle, 5 nouveaux filleuls par jour au plus.
+- **Accord partenaire** : code à usage unique, enrôlement sur un wallet neuf, adresses
+  EVM et Solana liées par les deux clés (`/referral/link`).
+- **Relevé de fin de mois** : exporter la base (requêtes dans
+  [scripts/partnerExport.md](scripts/partnerExport.md)), puis
+  `node --experimental-strip-types scripts/partnerChain.ts export.json sortie.json`.
+  Le relevé ne compte que la commission **arrivée sur la chaîne** (Solana, Base, Polygon,
+  BNB Chain par nœuds publics ; Ethereum et Arbitrum via Etherscan). Le reste (Optimism,
+  commission en SOL ou ETH, échange introuvable) est listé « à contrôler à la main » et
+  jamais compté. Le paiement ne dépasse jamais la part prévue de ce qui est arrivé, ni le
+  plafond.
+
+Secrets supplémentaires : `ALCHEMY_HOOKS` et `ALCHEMY_NOTIFY_TOKEN` (notifications),
+`STRIPE_SECRET_KEY`, `MOONPAY_*`, `NFT_AUTHORITY_KEY`.

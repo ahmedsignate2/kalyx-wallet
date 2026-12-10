@@ -25,9 +25,9 @@ Deux textes prêts à coller ; les crochets \[…\] sont à compléter avec tes 
 
 **Sécurité** : coffre AES-256-GCM, code de contrainte (portefeuille leurre), liste blanche avec délai de 24 h, Anti-Drainer, détection des adresses sosies. Aucun audit externe à ce jour.
 
-**Qualité** : 1 734 tests automatisés, typage strict, trois audits internes, releases signées avec empreinte SHA-256.
+**Qualité** : environ 2 800 tests automatisés, typage strict, trois audits internes, releases signées avec empreinte SHA-256.
 
-**Modèle** : frais de 0,3 % sur les swaps. Utilisateurs : \[…\]. Revenus à ce jour : \[…\]. Coûts mensuels : \[…\].
+**Modèle** : frais de 0,5 % sur les swaps (0,6 % ETH/BTC, ≈ 2 % tout compris sur l'or). Utilisateurs : \[…\]. Revenus à ce jour : \[…\]. Coûts mensuels : \[…\].
 
 **Pourquoi je vends** : \[…\].
 
@@ -43,7 +43,7 @@ Bonjour \[prénom\],
 
 J'ai construit Kalyx Wallet, un portefeuille crypto non-custodial pour Android, avec tableau de bord web et mini-app Telegram. Il gère 64 réseaux (EVM, Bitcoin, Solana, TON), le swap, le staking, WalletConnect et TON Connect, en 15 langues. Il intègre aussi des protections rares : code de contrainte, liste blanche à 24 h, simulation Anti-Drainer.
 
-Le code est complet et propriétaire, couvert par 1 734 tests, avec une chaîne de release automatisée. Je cherche un repreneur, ou un partenaire pour une licence en marque blanche.
+Le code est complet et propriétaire, couvert par environ 2 800 tests, avec une chaîne de release outillée (build local ou EAS, mises à jour OTA). Je cherche un repreneur, ou un partenaire pour une licence en marque blanche.
 
 Seriez-vous ouvert à un appel de 20 minutes pour une démo ? Je peux envoyer le dossier technique sous accord de confidentialité.
 
@@ -57,7 +57,7 @@ Les acheteurs les plus probables sont ceux pour qui Kalyx évite un an de dével
 | --- | --- | --- |
 | Exchanges régionaux sans app de wallet | Un wallet à leur marque, vite | Marque blanche, 15 langues, TON et EVM |
 | Projets de l'écosystème TON | Un wallet TON + EVM complet | TON Connect, STON.fi, Tonstakers, mini-app Telegram |
-| Agrégateurs de swap ou de bridge | Du volume capté dans l'app | Frais de 0,3 %, swap intégré |
+| Agrégateurs de swap ou de bridge | Du volume capté dans l'app | Frais de 0,5 %, swap intégré |
 | Fintech et néobanques qui ajoutent la crypto | Un module non-custodial prêt | Clés sur l'appareil, aucun serveur de clés |
 | Studios et agences Web3 | Une base pour leurs clients | Code propre, tests, chaîne de release |
 

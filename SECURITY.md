@@ -55,9 +55,13 @@ In scope:
   and Bitcoin Wallet Standard), the approval window and its risk score,
   companion mode (keys stay on the phone), the duress profile, backups.
 - The Cloudflare relay (`ton-proxy/`): API keys kept server-side, method
-  allow-lists, caching.
-- The release pipeline (`.eas/workflows/release-production.yml`,
-  `scripts/publish-release.mjs`): integrity of the published APK.
+  allow-lists, caching, referral and partner enrollment (signature checks,
+  one-time codes), push registration, Alchemy webhooks.
+- The release pipeline (local `eas build --local` or
+  `.eas/workflows/release-production.yml` with `scripts/publish-release.mjs`):
+  integrity of the published APK.
+- Over-the-air updates (EAS Update, channel `production`): what an update can
+  change and who can publish one.
 - The marketing site `kalyxwallet.com` (`web/`).
 
 Out of scope:
@@ -103,10 +107,13 @@ statement, aligned with the disclose.io core terms, is in
 - **Recipient whitelist**: when enabled, sends and dApp signatures go only to
   approved addresses; adding an address or disabling the list takes effect
   after 24 hours.
-- **No over-the-air updates**: the app runs only the code shipped in the
-  installed APK (`expo-updates` is not included). Every release is built on
-  EAS and published with its SHA-256 checksum
-  (`sha256sum -c kalyx-wallet.apk.sha256`).
+- **Over-the-air updates**: JavaScript fixes are delivered with EAS Update on
+  the `production` channel. An update only reaches APKs of the same version
+  (`runtimeVersion` = app version) and cannot change permissions or native
+  modules. Publishing requires the project's EAS account (2FA). Updates are
+  not code-signed yet (planned). Every APK is published with its SHA-256
+  checksum (`sha256sum -c kalyx-wallet.apk.sha256`) and signed with the same
+  certificate as the previous release.
 
 ### Browser extension — threat model
 

@@ -11,7 +11,7 @@ and build number, extension version, or commit hash).
 
 | Asset | Type | Identifier | Current version | Max severity | Notes |
 | --- | --- | --- | --- | --- | --- |
-| Android app | Android: .apk | `com.kalyx.wallet` | 1.0.0, build 11 (release `v1.0.0-11`) — [kalyxwallet.com/download](https://kalyxwallet.com/download), checksum `kalyx-wallet.apk.sha256` attached to the release | Critical | Source: `app/`, `lib/`, `src/`, `ui/`. Key storage, PIN and biometrics, signing, WalletConnect / TON Connect, companion requests, dApp browser, backups, duress code, whitelist. |
+| Android app | Android: .apk | `com.kalyx.wallet` | 1.0.0, build 17 (release `v1.0.0-17`) and its over-the-air updates (channel `production`) — [kalyxwallet.com/download](https://kalyxwallet.com/download), checksum `kalyx-wallet.apk.sha256` attached to the release | Critical | Source: `app/`, `lib/`, `src/`, `ui/`. Key storage, PIN and biometrics, signing, WalletConnect / TON Connect, companion requests, dApp browser, backups, duress code, whitelist. |
 | Browser extension | Other: browser extension | Kalyx Wallet for Chromium (Chrome, Edge, Brave) | 0.10.0 beta — [Chrome Web Store](https://chromewebstore.google.com/detail/hoamcpnmckmmeacfmedkhcikihhklccn) (ID `hoamcpnmckmmeacfmedkhcikihhklccn`), or the [GitHub release `extension-v0.10.0`](https://github.com/ahmedsignate2/kalyx-wallet/releases/tag/extension-v0.10.0) (`kalyx-extension-0.10.0-chrome.zip`, check `SHA256SUMS.txt`, load it unpacked) | Critical | Source: `extension/`. Vault, passkeys, dApp bridge (EIP-1193 / EIP-6963, Solana and Bitcoin Wallet Standard), approval window and risk score, companion mode. |
 | Web dashboard | URL | `https://app.kalyxwallet.com` | built from `main` (`extension/web/`) | High | Extension interface in companion mode: no keys, no password. Pairing, session handling, CSP and Trusted Types, local storage, request forwarding to the phone. |
 | Cloudflare relay | URL | `kalyx-ton-proxy.ahamedsignate2.workers.dev` | built from `main` (`ton-proxy/`) | High | Server-side API keys, method allow-lists, caching, origin checks. **No load testing.** |
@@ -23,7 +23,7 @@ and build number, extension version, or commit hash).
 
 | Asset | Why |
 | --- | --- |
-| Development and preview builds (version 0.1.0, Expo Go, development client) and their over-the-air updates | Test builds, not distributed to users. |
+| Development, preview and test builds (version 0.1.0, `com.kalyx.wallet.test`, Expo Go, development client) and their over-the-air updates | Test builds, not distributed to users. |
 | iOS app | Not published. |
 | Extension on Firefox or Safari | Not supported; only Chromium is built. |
 | Versions older than the latest release | Fixed in the latest version or no longer distributed. |

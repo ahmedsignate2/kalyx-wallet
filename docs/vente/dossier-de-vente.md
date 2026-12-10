@@ -12,9 +12,9 @@ Ce qui est cédé : le code source complet (licence propriétaire, tous droits r
 | --- | --- |
 | Réseaux pris en charge | 64 (61 EVM + Bitcoin, Solana, TON), plus 5 réseaux de test |
 | Langues | 15 |
-| Tests automatisés | 1 734 (tous au vert) |
+| Tests automatisés | environ 2 800 (tous au vert) |
 | Surfaces | App Android, web, mini-app Telegram, bot Telegram |
-| Revenus | Frais de 0,3 % sur les swaps ; 0 % sur envoi, réception et Earn |
+| Revenus | Frais de 0,5 % sur les swaps (0,6 % ETH/BTC, ≈ 2 % tout compris sur l'or) ; 0 % sur envoi, réception et Earn |
 | Utilisateurs, revenus à ce jour | À compléter par le vendeur |
 
 ## Produit
@@ -58,9 +58,9 @@ Une seule base de code TypeScript alimente l'app, le web et la mini-app Telegram
 | Web et Telegram | Même code (`ui/web`), signature par WalletConnect sur le téléphone |
 | Site | Next.js, 15 langues (`web/`) |
 | Bot et relais | Cloudflare Workers : bot Telegram (`bot/`), relais TON (`ton-proxy/`) |
-| Qualité | Typage strict sans erreur, 1 734 tests, envois réels réussis sur le mainnet (Bitcoin, Solana, ETH sur Base), contrôles automatiques (fichiers interdits, usage des adresses) à chaque push |
+| Qualité | Typage strict sans erreur, environ 2 800 tests, envois réels réussis sur le mainnet (Bitcoin, Solana, ETH sur Base), contrôles automatiques (fichiers interdits, usage des adresses) à chaque push |
 | Livraison | Build EAS puis publication automatique de l'APK et de son empreinte SHA-256 sur un dépôt public de releases |
-| Mises à jour | Aucune mise à jour à distance (pas d'OTA) : chaque version est un APK signé |
+| Mises à jour | Correctifs JavaScript par mise à jour à distance (OTA) ; tout changement natif par un nouvel APK signé |
 
 ```mermaid
 flowchart LR
@@ -76,7 +76,7 @@ Le web et la mini-app préparent ; seul le téléphone détient les clés et sig
 
 ## Modèle économique
 
-Le revenu vient d'un frais de 0,3 % sur chaque échange ; l'envoi, la réception, Earn et le copilote IA ne coûtent rien à l'utilisateur.
+Le revenu vient d'des frais de 0,5 % sur chaque échange (0,6 % ETH/BTC, ≈ 2 % tout compris sur l'or) ; l'envoi, la réception, Earn et le copilote IA ne coûtent rien à l'utilisateur.
 
 Pistes pour un acheteur : licences en marque blanche (la licence actuelle le prévoit), frais de swap négociés avec les agrégateurs, version iOS et extension navigateur.
 

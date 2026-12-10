@@ -65,13 +65,13 @@ kalyx-wallet/
 │
 ├── web/                      Site kalyxwallet.com (Next.js, 15 langues, pages légales)
 ├── bot/                      Bot Telegram (Cloudflare Worker + D1 + KV)
-├── ton-proxy/                Proxy TonAPI (Cloudflare Worker, clé côté serveur)
+├── ton-proxy/                Relais Kalyx (Cloudflare Worker) : clés côté serveur, RPC, devis, parrainage, notifications
 ├── scripts/                  Gardes CI (check-repo-files, check-address-usage), génération
 │                             (logos, textes légaux, assets store), publish-release.mjs
 ├── docs/                     Cette documentation, captures, démo
 ├── assets/                   Icônes, splash, polices General Sans, assets store
 ├── locales/                  Textes de base des langues
-├── .eas/workflows/           release-production.yml : build EAS + publication de la release
+├── .eas/workflows/           release-production.yml : build EAS + publication (alternative au build local)
 ├── .github/workflows/        ci.yml : typecheck, tests, gardes
 ├── polyfills.ts · index.js   Polyfills crypto chargés EN PREMIER
 ├── app.config.ts · eas.json  Configuration Expo et profils de build

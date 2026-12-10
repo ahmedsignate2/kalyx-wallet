@@ -3,6 +3,8 @@
 ### Secure. Non-custodial. Multi-chain.
 
 [![CI](https://github.com/ahmedsignate2/kalyx-wallet/actions/workflows/ci.yml/badge.svg)](https://github.com/ahmedsignate2/kalyx-wallet/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/ahmedsignate2/kalyx-wallet/actions/workflows/codeql.yml/badge.svg)](https://github.com/ahmedsignate2/kalyx-wallet/actions/workflows/codeql.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/ahmedsignate2/kalyx-wallet/badge)](https://scorecard.dev/viewer/?uri=github.com/ahmedsignate2/kalyx-wallet)
 ![Bêta ouverte](https://img.shields.io/badge/statut-b%C3%AAta%20ouverte-DDB565)
 ![Non-custodial](https://img.shields.io/badge/keys-non--custodial-2ea44f)
 ![64 réseaux](https://img.shields.io/badge/r%C3%A9seaux-64-5B8CFF)
@@ -67,11 +69,14 @@ Les clés sont générées et gardées **sur l'appareil où vous les créez — 
 | Opération | Frais Kalyx | Détail |
 |---|---|---|
 | Envoyer / recevoir | **0 %** | Uniquement les frais du réseau. |
-| Swap et bridge EVM (LI.FI) | **0,3 %** | Seulement si `EXPO_PUBLIC_FEE_RECIPIENT_EVM` est configuré au build. Si LI.FI refuse la commission, repli automatique sur une route **sans** commission. |
-| Swap Solana (Jupiter) | **0,3 %** | Seulement si `EXPO_PUBLIC_FEE_RECIPIENT_SOLANA` est configuré et que SOL/wSOL est d'un côté de l'échange. |
+| Swap et bridge (LI.FI, Jupiter, STON.fi, Relay) | **0,5 %** | Taux standard. LI.FI ajoute ses propres frais (0,25 %), affichés dans le devis. Un devis qui ne peut pas porter la commission Kalyx n'est pas proposé. |
+| Swap impliquant ETH ou BTC | **0,6 %** | Taux fixe, sans réduction de parrainage. |
+| Or (XAUt0) | **≈ 2 % au total** | La commission Kalyx complète le coût du marché jusqu'à 2 % : plus le marché coûte, moins Kalyx prend. |
+| Parrainage | **−50 %** | Un filleul paie 0,25 % pendant ses 30 premiers jours, et son premier swap (jusqu'à 100 $) est gratuit. Le parrain a −50 % un mois par ami actif ; à vie, 0,10 % dès 10 amis et 0,05 % dès 25. |
+| Achat par carte (Stripe) | **0 %** | Frais de Stripe et du réseau, affichés avant le paiement. |
 | Gagner (staking, prêt) | **0 %** | Aucune commission Kalyx. |
 
-Aucune adresse de perception n'est codée en dur. Le récapitulatif de swap affiche toujours le pourcentage **réellement** inclus dans le devis (`kalyxFeeApplied`).
+Les adresses de perception sont fixées au build (`EXPO_PUBLIC_FEE_RECIPIENT_EVM` / `_SOLANA`), jamais en dur dans le code. Le récapitulatif de swap affiche le taux **réellement** inclus dans le devis (`kalyxFeeApplied`).
 
 ## ⚠️ Limites connues
 
@@ -79,7 +84,7 @@ Aucune adresse de perception n'est codée en dur. Le récapitulatif de swap affi
 - Android (APK signé, hors Play Store pour l'instant) ; pas encore d'app iOS. L'extension navigateur est en **bêta**.
 - Extension : les passkeys ne fonctionnent pas dans tous les navigateurs (souvent refusées aux extensions sur Android : Mises, Kiwi) ; le mot de passe reste alors la protection.
 - Tableau de bord web : TON n'y est pas signable (WalletConnect ne couvre pas TON) ; pas d'onglet Gagner ni de marché (absents de l'extension, dont il reprend l'interface).
-- Pas de mise à jour à distance : chaque correctif passe par un nouvel APK.
+- Les correctifs de code JavaScript arrivent par **mise à jour à distance (OTA)**, sans nouvel APK ; ces mises à jour ne sont pas encore signées (voir [docs/05-SECURITE.md](docs/05-SECURITE.md)). Tout changement natif passe par un nouvel APK.
 - Plusieurs fonctions dépendent de services tiers (RPC, CoinGecko, GoPlus, LI.FI…) qui peuvent être lents, limités ou indisponibles.
 - Pas de wallet matériel (Ledger, Trezor…) pour l'instant.
 
@@ -133,7 +138,21 @@ Ethereum, BNB Chain, Polygon, Base, Arbitrum, Optimism, Avalanche, Linea, Scroll
 - **Bot Telegram** : `/price`, `/gas`, `/scan`, `/alert` (alertes de prix), ouverture de la mini-app — voir [bot/README.md](bot/README.md).
 
 ### 🤖 Copilote IA
-Assistant intégré qui lit le contexte du portefeuille (jamais les clés) et prépare des actions que l'utilisateur valide. Fournisseur au choix avec **votre propre clé** : DeepSeek, OpenAI, Anthropic, Gemini, Groq, OpenRouter, Together, Hugging Face ou point d'accès compatible. La clé est stockée chiffrée sur l'appareil.
+Assistant intégré qui lit le contexte du portefeuille (jamais les clés ni les adresses) et propose des actions que l'utilisateur valide. Fournisseur au choix avec **votre propre clé** : DeepSeek, OpenAI, Anthropic, Gemini, Groq, OpenRouter, Together, Hugging Face ou point d'accès compatible. La clé est stockée chiffrée sur l'appareil.
+- **Chiffres calculés par l'app, pas par le modèle** : répartition, variations 24 h / 7 j / 30 j (avec la base du pourcentage et toutes les contributions), frais Kalyx.
+- **Connaît la configuration réelle** de l'utilisateur et ce que chaque réglage bloque (liste blanche, mode débutant, réseaux de test, RPC épinglé, notifications…), et le plan des 34 écrans de l'app.
+- **Données à la demande** : historique, performance et **diagnostic en direct** (autorisation des notifications, relais, santé des RPC, chargement des soldes) ne sont chargés que si la question l'exige.
+- Suggestions tirées de l'état du wallet ; aucune recommandation d'achat ou de vente.
+
+### 🪙 Or
+Onglet **Or** sur l'accueil : solde en grammes et en euros, achat et vente de **Tether Gold (XAUt0, Solana)** en un appui, coût total visé d'environ 2 %.
+
+### 🎁 Parrainage et partenaires
+- Code de parrainage par wallet, lien d'invitation, remises côté parrain et filleul (voir Frais). Protections : jamais le même appareil, jamais sa propre adresse, pas de boucle, 5 nouveaux filleuls par jour au plus, et un filleul ne compte qu'après un vrai swap.
+- **Accord partenaire** (une personne, une durée) : enrôlement par code à usage unique sur un wallet neuf, adresses EVM et Solana liées par les deux clés. Le décompte se fait **sur la blockchain** : seule la commission réellement reçue compte ([ton-proxy/README.md](ton-proxy/README.md)).
+
+### 🔔 Notifications
+Notification à la **réception** de fonds (EVM, Solana, TON, Bitcoin), via le relais Kalyx, sans montant ni adresse dans le texte ; alertes de prix.
 
 ### 🧭 Le reste
 - Marché (cours, variations, graphiques), **alertes de prix**, notifications, contacts, favoris.
@@ -157,7 +176,7 @@ Assistant intégré qui lit le contexte du portefeuille (jamais les clés) et pr
 │  🔐 MOTEUR (src/)            │   │  ☁️ SERVICES (Cloudflare)    │
 │  BIP-39/32/44/84, SLIP-10    │   │  web/       site Next.js     │
 │  adaptateurs EVM/BTC/SOL/TON │   │  bot/       bot Telegram      │
-│  tx, simulation, sécurité    │   │  ton-proxy/ proxy TonAPI      │
+│  tx, simulation, sécurité    │   │  ton-proxy/ relais Kalyx      │
 │  swap, earn, WC, TON Connect │   │  (aucun ne voit de clé)       │
 └──────────────────────────────┘   └──────────────────────────────┘
 ```
@@ -184,10 +203,10 @@ kalyx-wallet/
 ├── src/              Moteur : crypto, chains (evm/btc/sol/ton), tx, swap, wc, tonconnect, security
 ├── web/              Site kalyxwallet.com (Next.js, Cloudflare)
 ├── bot/              Bot Telegram (Cloudflare Worker + D1)
-├── ton-proxy/        Proxy TonAPI : la clé TonAPI reste côté serveur (Cloudflare Worker)
+├── ton-proxy/        Relais Kalyx (Cloudflare Worker) : clés d'API côté serveur, RPC, devis, parrainage, notifications
 ├── scripts/          Gardes CI, génération (logos, textes légaux), publication des releases
 ├── docs/             Documentation technique et de conception
-├── .eas/workflows/   Build de production + publication automatique
+├── .eas/workflows/   Build de production sur EAS + publication (alternative au build local)
 └── app.config.ts · eas.json · package.json
 ```
 
@@ -209,7 +228,7 @@ kalyx-wallet/
 | Web / services | Next.js, Cloudflare Workers, D1, KV |
 | Extension | WXT (Manifest V3), TypeScript sans framework, Vite (tableau de bord web) |
 | Tests / CI | Jest (app), Vitest (extension), Playwright (tests de bout en bout de l'extension et du web), GitHub Actions |
-| Build / distribution | EAS Build + EAS Workflows → GitHub Releases |
+| Build / distribution | Build local (`eas build --local`) ou EAS Build → GitHub Releases ; mises à jour OTA (EAS Update) |
 
 ---
 
@@ -265,25 +284,47 @@ npm run test:smoke --prefix extension     # extension chargée dans Chromium
 npm run test:web --prefix extension       # tableau de bord web, sous sa CSP de production
 ```
 
-La [CI](.github/workflows/ci.yml) exécute à chaque push : typecheck strict, tests Jest, garde anti-log de secrets, garde des fichiers interdits (`scripts/check-repo-files.mjs`) et garde d'usage des adresses par chaîne (`scripts/check-address-usage.mjs`) ; pour l'extension : typecheck, tests, build avec empreinte, build du tableau de bord web.
+La [CI](.github/workflows/ci.yml) exécute à chaque push : typecheck strict, tests Jest, garde anti-log de secrets, garde des fichiers interdits (`scripts/check-repo-files.mjs`) et garde d'usage des adresses par chaîne (`scripts/check-address-usage.mjs`) ; pour l'extension : fichiers générés à jour, typecheck, tests, build avec empreinte, build du tableau de bord web. Le relais a ses propres tests : `npm test --prefix ton-proxy`.
+
+Environ 2 800 tests au total (app ~2 360, extension ~330, relais ~140).
+
+Sécurité du dépôt : analyse statique [CodeQL](.github/workflows/codeql.yml), note [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/ahmedsignate2/kalyx-wallet) publiée chaque semaine ([workflow](.github/workflows/scorecard.yml)), mises à jour des dépendances par [Dependabot](.github/dependabot.yml) (hebdomadaires, regroupées). Tous les workflows sont en lecture seule par défaut, et leurs actions sont épinglées par empreinte.
 
 ---
 
 ## 📦 Builds et releases
 
-Les APK sont construits sur **EAS** et publiés **automatiquement** sur [kalyx-wallet-release](https://github.com/ahmedsignate2/kalyx-wallet-release) par le workflow [`.eas/workflows/release-production.yml`](.eas/workflows/release-production.yml) :
+### Release publique (APK)
+L'APK est construit **en local** puis publié sur [kalyx-wallet-release](https://github.com/ahmedsignate2/kalyx-wallet-release) ; [kalyxwallet.com/download](https://kalyxwallet.com/download) sert l'asset `kalyx-wallet.apk` de la dernière release.
 
-1. déclenchement : push sur la branche `release` (`git push origin main:release`) ou `npx eas-cli workflow:run release-production.yml` ;
-2. build EAS du profil `production-apk` ;
-3. dès la fin du build, [`scripts/publish-release.mjs`](scripts/publish-release.mjs) télécharge l'APK, calcule son SHA-256 et crée la release (`kalyx-wallet.apk` + `kalyx-wallet.apk.sha256`) — [kalyxwallet.com/download](https://kalyxwallet.com/download) la sert aussitôt.
+```bash
+# EAS_BUILD_PROFILE est requis en local : la version (1.0.0) en dépend
+EAS_BUILD_PROFILE=production-apk npx eas-cli build --local --platform android --profile production-apk --output kalyx-wallet.apk
+sha256sum kalyx-wallet.apk > kalyx-wallet.apk.sha256
+```
 
-Pré-requis côté expo.dev : dépôt GitHub relié au projet, et variable `GH_RELEASE_TOKEN` (Secret) dans l'environnement **production** — un jeton GitHub limité à `kalyx-wallet-release` (Contents: Read and write).
+Puis créer la release `v1.0.0-<code de version>` avec les deux fichiers, **nommés exactement** `kalyx-wallet.apk` et `kalyx-wallet.apk.sha256`, et la marquer comme dernière. Avant de publier : vérifier l'identifiant (`com.kalyx.wallet`), la version, et que le certificat de signature est le même que la release précédente (`apksigner verify --print-certs`), sinon Android refuse la mise à jour.
 
-| Profil (`eas.json`) | Sortie | Usage |
-|---|---|---|
-| `preview` | APK, version 0.1.0 | Testeurs |
-| `production-apk` | APK, version 1.0.0 | Distribution publique (release) |
-| `production` | AAB | Play Store |
+Alternative sur EAS : pousser sur la branche `release` (`git push origin main:release`) lance [`.eas/workflows/release-production.yml`](.eas/workflows/release-production.yml), qui construit l'APK et le publie avec [`scripts/publish-release.mjs`](scripts/publish-release.mjs) (jeton `GH_RELEASE_TOKEN` dans l'environnement **production** d'expo.dev).
+
+### Mises à jour à distance (OTA)
+Les correctifs JavaScript partent sans nouvel APK, sur le canal de chaque variante :
+
+```bash
+# production (com.kalyx.wallet, version 1.0.0)
+EAS_BUILD_PROFILE=production-apk npx eas-cli update --channel production --platform android --environment production --message "…"
+# version de test (com.kalyx.wallet.test, version 0.1.0)
+APP_VARIANT=test npx eas-cli update --channel test --environment production --message "…"
+```
+
+Une mise à jour n'atteint que les APK de la même version (`runtimeVersion` = version de l'app). Un changement natif (permission, module) exige un nouvel APK.
+
+| Profil (`eas.json`) | Sortie | Canal OTA | Usage |
+|---|---|---|---|
+| `preview` | APK, version 0.1.0 | — | Testeurs |
+| `test` | APK `com.kalyx.wallet.test`, version 0.1.0 | `test` | Version de test installée à côté de la vraie |
+| `production-apk` | APK, version 1.0.0 | `production` | Distribution publique (release) |
+| `production` | AAB, version 1.0.0 | `production` | Play Store |
 
 `EXPO_PUBLIC_APP_STAGE` vaut **`beta`** en production pendant la bêta ouverte (badge et avertissement Bêta visibles). Le passer à `stable` dans `eas.json` pour la sortie définitive.
 
@@ -293,16 +334,15 @@ Vérifier un APK téléchargé :
 sha256sum -c kalyx-wallet.apk.sha256
 ```
 
-Il n'y a **pas de mise à jour à distance (OTA)** : tout changement passe par un nouvel APK.
-
 ---
 
 ## 🗺️ État du projet
 
-**En place :** wallet EVM / Bitcoin / Solana / TON · multi-portefeuilles et lecture seule · PIN, biométrie, verrouillage · code de contrainte · liste blanche · sauvegarde chiffrée et Google Drive · envoi avec simulation et anti-empoisonnement · historique filtrable et CSV · swap / bridge · Gagner · WalletConnect et TON Connect · navigateur dApps · révocation d'autorisations · suivi des connexions · extension navigateur (complète ou compagnon) · tableau de bord web et mini-app Telegram · bot Telegram · Copilote IA · alertes de prix · 15 langues · réseaux de test.
+**En place :** wallet EVM / Bitcoin / Solana / TON · multi-portefeuilles et lecture seule · PIN, biométrie, verrouillage · code de contrainte · liste blanche · sauvegarde chiffrée et Google Drive · envoi avec simulation et anti-empoisonnement · historique filtrable et CSV · swap / bridge · Gagner · WalletConnect et TON Connect · navigateur dApps · révocation d'autorisations · suivi des connexions · extension navigateur (complète ou compagnon) · tableau de bord web et mini-app Telegram · bot Telegram · Copilote IA (configuration, diagnostic à la demande) · onglet Or · parrainage et accord partenaire vérifié sur la blockchain · notifications de réception · mises à jour OTA · alertes de prix · 15 langues · réseaux de test.
 
 **À venir / à renforcer :**
 - [ ] Audit de sécurité indépendant
+- [ ] Signature des mises à jour OTA
 - [ ] App iOS, Play Store
 - [ ] Gagner dans le tableau de bord web ; TON signable depuis le web ; mini-app Telegram sur la nouvelle interface
 - [ ] Lightning, multisig / coffre partagé
@@ -318,7 +358,7 @@ Il n'y a **pas de mise à jour à distance (OTA)** : tout changement passe par u
 | [docs/security/VDP.md](docs/security/VDP.md) · [SCOPE.md](docs/security/SCOPE.md) | Programme de divulgation de vulnérabilités : règles, périmètre, délais, safe harbor ([remerciements](docs/security/ACKNOWLEDGMENTS.md)) |
 | [PRIVACY.md](PRIVACY.md) · [TERMS.md](TERMS.md) | Confidentialité et conditions (générés depuis le site : `node scripts/gen-legal-md.mjs`) |
 | [MOBILE_SETUP.md](MOBILE_SETUP.md) | Lancer l'app en local |
-| [ANDROID_GUIDE.md](ANDROID_GUIDE.md) | Android : émulateur, téléphone, builds EAS, releases |
+| [ANDROID_GUIDE.md](ANDROID_GUIDE.md) | Android : émulateur, téléphone, builds, releases, OTA |
 | [STORE_LISTING.md](STORE_LISTING.md) | Textes de fiche store |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Contribuer |
 | [extension/README.md](extension/README.md) | Extension navigateur et tableau de bord web : build, tests, architecture |
@@ -337,7 +377,7 @@ Ne transmettez **jamais** une phrase de récupération, une clé privée, un PIN
 
 ## 💙 Soutenir le projet
 
-Depuis l'app : **Menu → Soutenez-nous** (un appui ouvre l'écran Envoyer pré-rempli). Kalyx est gratuit à l'usage ; une commission de 0,3 % s'applique aux échanges intégrés.
+Depuis l'app : **Menu → Soutenez-nous** (un appui ouvre l'écran Envoyer pré-rempli). Kalyx est gratuit à l'usage ; une commission de 0,5 % s'applique aux échanges intégrés (voir Frais).
 
 | Réseau | Adresse |
 |---|---|

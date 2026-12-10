@@ -79,22 +79,38 @@ Les builds de distribution se font **sur EAS** (serveurs Expo), pas en local.
 | Profil | Sortie | Version | Usage |
 |---|---|---|---|
 | `preview` | APK | 0.1.0 | Testeurs |
-| `production-apk` | APK | 1.0.0 | Release publique |
-| `production` | AAB | 1.0.0 | Play Store |
+| `test` | APK `com.kalyx.wallet.test` | 0.1.0 | Version de test, canal OTA `test` |
+| `production-apk` | APK | 1.0.0 | Release publique, canal OTA `production` |
+| `production` | AAB | 1.0.0 | Play Store, canal OTA `production` |
 
 Les clés d'API (`EXPO_PUBLIC_*`) viennent des **variables d'environnement EAS**
 (expo.dev → projet → Environment variables), environnement `preview` ou `production`.
 
-### Publier une release (automatique)
+### Publier une release (build local)
+
+```bash
+EAS_BUILD_PROFILE=production-apk ANDROID_HOME=/chemin/android-sdk \
+  npx eas-cli build --local --platform android --profile production-apk --output kalyx-wallet.apk
+sha256sum kalyx-wallet.apk > kalyx-wallet.apk.sha256
+apksigner verify --print-certs kalyx-wallet.apk   # même certificat que la release précédente
+```
+
+`EAS_BUILD_PROFILE` est obligatoire en local : sans lui la version vaut 0.1.0 et le build
+échoue (« Runtime version mismatch »).
+
+Créer ensuite la release `v1.0.0-<versionCode>` sur
+[kalyx-wallet-release](https://github.com/ahmedsignate2/kalyx-wallet-release) avec les deux
+fichiers, **nommés exactement** `kalyx-wallet.apk` et `kalyx-wallet.apk.sha256`, et la marquer
+comme dernière : [kalyxwallet.com/download](https://kalyxwallet.com/download) la sert aussitôt.
+
+### Publier une release (sur EAS)
 
 Le workflow [`.eas/workflows/release-production.yml`](.eas/workflows/release-production.yml)
-construit l'APK `production-apk` puis, **dès la fin du build**, le publie sur
-[kalyx-wallet-release](https://github.com/ahmedsignate2/kalyx-wallet-release)
-(`kalyx-wallet.apk` + `kalyx-wallet.apk.sha256`).
+construit l'APK `production-apk` puis le publie avec `scripts/publish-release.mjs`.
 
 ```bash
 git push origin main:release                         # déclenche le workflow
-# ou, à la main :
+# ou :
 npx eas-cli workflow:run release-production.yml
 ```
 
@@ -104,23 +120,24 @@ Pré-requis (une fois) sur expo.dev :
   jeton GitHub *fine-grained* limité à `kalyx-wallet-release`, permission
   **Contents: Read and write**.
 
-La release est marquée comme la dernière : [kalyxwallet.com/download](https://kalyxwallet.com/download)
-la sert immédiatement.
+### Mise à jour à distance (OTA)
+
+```bash
+# production : com.kalyx.wallet, version 1.0.0
+EAS_BUILD_PROFILE=production-apk npx eas-cli update --channel production --platform android \
+  --environment production --message "…"
+# test : com.kalyx.wallet.test, version 0.1.0
+APP_VARIANT=test npx eas-cli update --channel test --environment production --message "…"
+```
+
+Seul le JavaScript change ; l'app télécharge la mise à jour au lancement et l'applique au
+lancement suivant. Une mise à jour n'atteint que les APK de la même version.
 
 ### Bêta ou stable
 
 `EXPO_PUBLIC_APP_STAGE` (dans `eas.json`) vaut **`beta`** en production pendant la
 bêta ouverte : badge Bêta et avertissement à l'accueil. Pour la sortie définitive,
 le passer à `stable`.
-
-### Build manuel (sans publication)
-
-```bash
-npx eas-cli login
-npx eas-cli build --profile production-apk --platform android
-```
-
-EAS donne un lien de téléchargement de l'APK à la fin.
 
 ---
 
@@ -135,3 +152,7 @@ EAS donne un lien de téléchargement de l'APK à la fin.
 | Workflow EAS : « An Expo user account is required » | Lancer depuis expo.dev (dépôt relié) ou se connecter avec `npx eas-cli login`. |
 | Publication : `GH_RELEASE_TOKEN manquant` / HTTP 401-403 | Variable absente de l'environnement `production`, ou jeton sans droit d'écriture sur `kalyx-wallet-release`. |
 | Publication : HTTP 422 | Cette version (`v<version>-<build>`) est déjà publiée. |
+| Build local : « Runtime version mismatch » | Ajouter `EAS_BUILD_PROFILE=production-apk` (ou `APP_VARIANT=test` pour la version de test). |
+| `eas update` : « Cannot automatically write to dynamic config » | Même cause : préciser `EAS_BUILD_PROFILE` ou `APP_VARIANT`. |
+| Site : lien de téléchargement en 404 | L'asset de la release ne s'appelle pas exactement `kalyx-wallet.apk`. |
+| Mise à jour refusée par Android | APK signé avec un autre certificat que la version installée. |

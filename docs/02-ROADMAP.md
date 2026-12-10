@@ -18,7 +18,7 @@ Chaque phase est **livrable et testable** seule. On ne passe à la suivante qu'u
 | 9 — Sécurité avancée | ⬜ | Wallets matériels, multisig, ERC-4337 : à venir |
 | 10 — Intelligence | 🟡 | Explication de chaque signature, analyse de risque, Copilote IA (fournisseur au choix de l'utilisateur, clé personnelle — pas encore local) |
 
-Distribution : APK construit sur EAS et publié sur [kalyx-wallet-release](https://github.com/ahmedsignate2/kalyx-wallet-release) ; pas de mise à jour à distance (OTA).
+Distribution : APK construit en local (ou sur EAS) et publié sur [kalyx-wallet-release](https://github.com/ahmedsignate2/kalyx-wallet-release) ; correctifs JavaScript par mise à jour à distance (OTA, canal `production`). À faire : signer les mises à jour OTA.
 
 Le reste de ce document est le plan d'origine, conservé tel quel.
 

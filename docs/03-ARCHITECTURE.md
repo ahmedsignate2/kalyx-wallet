@@ -13,7 +13,7 @@
 > - Le **tableau de bord web** (`extension/web/`, aussi mini-app Telegram) est l'interface
 >   de l'extension en mode compagnon, construite comme un site : aucune clé, aucun mot
 >   de passe, chaque action validée sur le téléphone.
-> - Pas de mise à jour à distance (OTA) : chaque version est un APK construit sur EAS.
+> - Mises à jour à distance (OTA, EAS Update) : correctifs JavaScript sur le canal de la variante (`production` ou `test`), seulement pour les APK de la même version. Tout changement natif passe par un nouvel APK.
 
 ## 3.1 Stack
 

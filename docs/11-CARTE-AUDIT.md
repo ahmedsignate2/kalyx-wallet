@@ -75,15 +75,15 @@ signature, fuite de donnée · **P2** fonctionnement, confort.
 
 | # | Élément | Prio | Statut | Notes |
 |---|---|---|---|---|
-| E1 | Mises à jour OTA non signées | P0 | ✅ | Supprimé : l'app ne reçoit plus de mise à jour à distance (`expo-updates` retiré). Tout changement de code passe par un nouveau build. |
+| E1 | Mises à jour OTA non signées | P0 | ⚠️ | OTA rétablie (canal `production`) : seul le JavaScript change, pour les APK de la même version ; publication réservée au compte EAS (2FA). Reste : signature de code des mises à jour (expo-updates code signing). |
 | E2 | Variables `EXPO_PUBLIC_` (aucun secret) | P0 | ✅ | Clé Helius retirée. **À faire par toi :** révoquer l'ancienne clé. |
 | E3 | Historique git (secrets, fichiers privés) | P0 | ✅ 🛡️ | Historique réécrit ; `scripts/check-repo-files.mjs` en CI. |
 | E4 | Dépendances (`npm audit`) | P1 | ⚠️ | 5 alertes, toutes via `@walletconnect/web3wallet` (voir A5). |
 | E5 | Proxy TON (Worker) | P1 | ✅ | Liste blanche stricte, aucun journal. À redéployer par toi. |
 | E6 | Bot Telegram | P2 | ✅ | Webhook signé. Déployé depuis kalyx-wallet. |
 | E7 | Tableau de bord web (`extension/web`, `web/`) | P1 | ⚠️ | Reconstruit sur l'interface de l'extension en mode compagnon : aucune clé, aucun mot de passe, création ou import de clé refusés (`PHONE_ONLY`), CSP stricte avec Trusted Types, déconnexion et effacement après 30 min d'inactivité, test de bout en bout sous la CSP publiée. Reste : revue externe (programme de divulgation). |
-| E8 | Runtime natif / OTA incompatible | P1 | ✅ | Sans objet : plus d'OTA. |
-| E9 | Chaîne de publication des APK | P0 | ✅ | Build sur EAS, publication par `scripts/publish-release.mjs` avec SHA-256 joint ; jeton GitHub limité au dépôt de releases, stocké en variable EAS secrète. |
+| E8 | Runtime natif / OTA incompatible | P1 | ✅ | `runtimeVersion` = version de l'app : une mise à jour n'atteint que les APK de la même version. |
+| E9 | Chaîne de publication des APK | P0 | ✅ | Build local (`eas build --local`) ou sur EAS ; SHA-256 joint, certificat de signature vérifié identique à la release précédente. Sur EAS : `scripts/publish-release.mjs`, jeton GitHub limité au dépôt de releases, variable EAS secrète. |
 | E10 | « Maintenir pour envoyer » sur navigateur mobile | P2 | ✅ | Appui long : plus de sélection ni de menu « Copier » qui interrompait le maintien (Android Chrome, iOS Safari, Telegram). |
 
 ---
