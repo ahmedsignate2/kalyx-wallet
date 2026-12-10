@@ -11,14 +11,15 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        ink: { DEFAULT: '#F4EEE5', 2: '#FFFBF5', 3: '#EFE7DB' },
-        paper: '#1D1A16',
-        sage: '#B8863A',
-        mist: '#6B6358',
-        bone: '#463018',
-        cream: { DEFAULT: '#F4EEE5', card: '#FFFBF5', deep: '#EFE7DB', line: 'rgba(70,48,24,0.09)' },
-        gold: { light: '#DDB565', DEFAULT: '#B8863A' },
-        night: '#1E1C2A',
+        // Thème Coinwise : fond #FAFAFA, texte #0F172A, secondaire #64748B, accent or #D4AF37.
+        ink: { DEFAULT: '#FAFAFA', 2: '#FFFFFF', 3: '#F1F5F9' },
+        paper: '#0F172A',
+        sage: '#D4AF37',
+        mist: '#64748B',
+        bone: '#0F172A',
+        cream: { DEFAULT: '#FAFAFA', card: '#FFFFFF', deep: '#F1F5F9', line: 'rgba(15,23,42,0.08)' },
+        gold: { light: '#E6C766', DEFAULT: '#D4AF37', deep: '#c58528' },
+        night: '#0F172A',
         tint: {
           send: '#FBE2D2', sendInk: '#C4552A',
           receive: '#D9EEE3', receiveInk: '#257F5A',
@@ -29,15 +30,15 @@ const config: Config = {
       },
       fontFamily: {
         // General Sans, la police de l'app — une seule famille, titres compris.
-        sans: ['"General Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        display: ['"General Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        display: ['Inter', 'Outfit', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       },
       maxWidth: {
         page: '76rem',
       },
       boxShadow: {
-        phone: '0 30px 80px -30px rgba(90, 58, 24, 0.45)',
-        card: '0 8px 18px -6px rgba(90, 58, 24, 0.10)',
+        phone: '0 30px 80px -30px rgba(15, 23, 42, 0.30)',
+        card: '0 8px 18px -6px rgba(15, 23, 42, 0.08)',
       },
       transitionTimingFunction: {
         editorial: 'cubic-bezier(0.22, 1, 0.36, 1)',

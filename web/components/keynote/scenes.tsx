@@ -28,7 +28,7 @@ export function ApkPill({ label, size = 'md' }: { label: string; size?: 'sm' | '
     <a
       href={APK_URL}
       download
-      className={`inline-flex items-center justify-center gap-2 rounded-full bg-[#F6EEE2] font-semibold text-[#0B0B10] transition-[transform,background-color] duration-200 hover:bg-white active:scale-[0.97] ${size === 'sm' ? 'h-9 px-4 text-sm' : 'h-12 px-7 text-[15px]'}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#D4AF37] to-[#c58528] font-semibold text-white transition-all duration-200 hover:shadow-lg hover:shadow-gold/30 active:scale-[0.97] ${size === 'sm' ? 'h-9 px-4 text-sm' : 'h-12 px-7 text-[15px]'}`}
     >
       <DownloadIcon className="h-4 w-4" aria-hidden />
       {label}
@@ -38,7 +38,7 @@ export function ApkPill({ label, size = 'md' }: { label: string; size?: 'sm' | '
 
 function LinkArrow({ href, children, light = true }: { href: string; children: React.ReactNode; light?: boolean }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={`group inline-flex items-center gap-1 text-[15px] font-medium ${light ? 'text-[#F2A274]' : 'text-[#C4552A]'}`}>
+    <a href={href} target="_blank" rel="noopener noreferrer" className={`group inline-flex items-center gap-1 text-[15px] font-medium ${light ? 'text-[#B8901F]' : 'text-[#B8901F]'}`}>
       <span className="group-hover:underline group-hover:underline-offset-4">{children}</span>
       <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
     </a>
@@ -73,7 +73,7 @@ export function Reveal({ t, name = true }: { t: Dict; name?: boolean }) {
 
   if (reduce) {
     return (
-      <section id="prologue" className="relative overflow-hidden bg-black px-5 pb-20 pt-32 text-center">
+      <section id="prologue" className="relative overflow-hidden bg-ink px-5 pb-20 pt-32 text-center">
         <Landscape id="reveal-dawn" phase="dawn" sunAt={0.3} veil />
         <div className="relative">
           <HeroText t={t} />
@@ -86,7 +86,7 @@ export function Reveal({ t, name = true }: { t: Dict; name?: boolean }) {
   }
 
   return (
-    <section id="prologue" ref={ref} className="relative h-[460vh] bg-black">
+    <section id="prologue" ref={ref} className="relative h-[460vh] bg-ink">
       <div className="sticky top-0 h-svh overflow-hidden">
         <motion.div className="absolute inset-0" style={{ opacity: nightOpacity }}>
           <Landscape id="reveal-night" phase="night" sunAt={0.2} sunX={0.88} sunAtMobile={0.62} sunXMobile={0.85} />
@@ -102,9 +102,9 @@ export function Reveal({ t, name = true }: { t: Dict; name?: boolean }) {
             initial={{ opacity: 0, y: 24, filter: 'blur(12px)' }}
             animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
             transition={{ duration: 1.4, ease: EASE, delay: 0.2 }}
-            className="select-none font-display text-[26vw] font-semibold leading-none tracking-[-0.06em] text-white sm:text-[20vw]"
+            className="select-none font-display text-[26vw] font-semibold leading-none tracking-[-0.06em] text-paper sm:text-[20vw]"
           >
-            Kalyx<span className="text-[#E6C682]">.</span>
+            Kalyx<span className="text-[#C79A2B]">.</span>
           </motion.p>
         </motion.div>
 
@@ -116,7 +116,7 @@ export function Reveal({ t, name = true }: { t: Dict; name?: boolean }) {
           <Phone />
         </motion.div>
 
-        <motion.p style={{ opacity: cue }} className="absolute inset-x-0 bottom-8 flex items-center justify-center gap-2 text-xs font-medium text-white/60">
+        <motion.p style={{ opacity: cue }} className="absolute inset-x-0 bottom-8 flex items-center justify-center gap-2 text-xs font-medium text-paper/60">
           {t.opening.cue} <ArrowDown className="h-3.5 w-3.5 animate-bounce" aria-hidden />
         </motion.p>
       </div>
@@ -127,11 +127,11 @@ export function Reveal({ t, name = true }: { t: Dict; name?: boolean }) {
 function HeroText({ t }: { t: Dict }) {
   return (
     <>
-      <p className="text-sm font-semibold text-[#E6C682]">Kalyx Wallet</p>
-      <h2 className="mx-auto mt-3 max-w-4xl font-display text-[2.6rem] font-semibold leading-[1.04] tracking-[-0.035em] text-white sm:text-6xl lg:text-7xl">
+      <p className="text-sm font-semibold text-[#C79A2B]">Kalyx Wallet</p>
+      <h2 className="mx-auto mt-3 max-w-4xl font-display text-[2.6rem] font-semibold leading-[1.04] tracking-[-0.035em] text-paper sm:text-6xl lg:text-7xl">
         {t.hero.line1} {t.hero.line2} <span className="grad-warm">{t.hero.line3}</span>
       </h2>
-      <p className="mx-auto mt-5 max-w-xl text-[17px] leading-relaxed text-white/75 sm:text-xl">{t.hero.sub}</p>
+      <p className="mx-auto mt-5 max-w-xl text-[17px] leading-relaxed text-paper/75 sm:text-xl">{t.hero.sub}</p>
       <div className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
         <ApkPill label={t.hero.cta} />
         <LinkArrow href={WEB_APP_URL}>{t.nav.webApp}</LinkArrow>
@@ -168,10 +168,10 @@ export function Highlights({ t }: { t: Dict }) {
   }, []);
 
   return (
-    <section id="fonctionnement" className="scroll-mt-12 bg-black py-24 sm:py-32">
+    <section id="fonctionnement" className="scroll-mt-12 bg-ink py-24 sm:py-32">
       <div className="mx-auto max-w-page px-5 sm:px-8">
-        <h2 className="font-display text-[2.6rem] font-semibold leading-[1.05] tracking-[-0.035em] text-white sm:text-6xl">
-          {t.how.title} <span className="text-white/45">{t.how.titleEm}</span>
+        <h2 className="font-display text-[2.6rem] font-semibold leading-[1.05] tracking-[-0.035em] text-paper sm:text-6xl">
+          {t.how.title} <span className="text-paper/45">{t.how.titleEm}</span>
         </h2>
       </div>
       <div
@@ -183,12 +183,12 @@ export function Highlights({ t }: { t: Dict }) {
           {t.how.steps.map((s, i) => (
             <li
               key={s.title}
-              className="relative flex h-[560px] w-[82vw] max-w-[420px] shrink-0 snap-start flex-col overflow-hidden rounded-[28px] bg-[#161617] p-8 sm:w-[420px]"
+              className="relative flex h-[560px] w-[82vw] max-w-[420px] shrink-0 snap-start flex-col overflow-hidden rounded-[28px] bg-white ring-1 ring-paper/10 shadow-sm p-8 sm:w-[420px]"
             >
               <div aria-hidden className="pointer-events-none absolute -bottom-40 left-1/2 h-80 w-[140%] -translate-x-1/2 rounded-full opacity-40 blur-3xl" style={{ background: GLOW[i] }} />
               <p className="relative text-sm font-semibold" style={{ color: GLOW[i] }}>{s.label}</p>
-              <h3 className="relative mt-3 font-display text-[1.9rem] font-semibold leading-[1.1] tracking-[-0.03em] text-white">{s.title}</h3>
-              <p className="relative mt-4 text-[15px] leading-relaxed text-white/60">{s.text}</p>
+              <h3 className="relative mt-3 font-display text-[1.9rem] font-semibold leading-[1.1] tracking-[-0.03em] text-paper">{s.title}</h3>
+              <p className="relative mt-4 text-[15px] leading-relaxed text-paper/60">{s.text}</p>
               <div className="relative mt-auto">
                 {i === 1 ? (
                   <HoldToSend value={s.value} label={s.label} />
@@ -205,14 +205,14 @@ export function Highlights({ t }: { t: Dict }) {
       <div className="mx-auto mt-6 flex max-w-page items-center justify-between px-5 sm:px-8">
         <div className="flex gap-2" aria-hidden>
           {Array.from({ length: n }, (_, i) => (
-            <span key={i} className={`h-2 rounded-full transition-all duration-300 ${i === at ? 'w-6 bg-white/80' : 'w-2 bg-white/25'}`} />
+            <span key={i} className={`h-2 rounded-full transition-all duration-300 ${i === at ? 'w-6 bg-paper/80' : 'w-2 bg-paper/25'}`} />
           ))}
         </div>
         <div className="flex gap-3">
-          <button type="button" onClick={() => go(-1)} aria-label="←" className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 disabled:opacity-30" disabled={at === 0}>
+          <button type="button" onClick={() => go(-1)} aria-label="←" className="flex h-11 w-11 items-center justify-center rounded-full bg-paper/10 text-paper transition-colors hover:bg-paper/20 disabled:opacity-30" disabled={at === 0}>
             <ChevronLeft className="h-5 w-5" />
           </button>
-          <button type="button" onClick={() => go(1)} aria-label="→" className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 disabled:opacity-30" disabled={at >= n - 1}>
+          <button type="button" onClick={() => go(1)} aria-label="→" className="flex h-11 w-11 items-center justify-center rounded-full bg-paper/10 text-paper transition-colors hover:bg-paper/20 disabled:opacity-30" disabled={at >= n - 1}>
             <ChevronRight className="h-5 w-5" />
           </button>
         </div>
@@ -236,22 +236,22 @@ export function Giant({ value, label, text }: { value: string; label: string; te
   const capY = useTransform(p, [0.45, 0.6], [24, 0]);
   if (reduce) {
     return (
-      <section className="bg-black px-5 py-28 text-center">
+      <section className="bg-ink px-5 py-28 text-center">
         <p className="grad-warm font-display text-[38vw] font-semibold leading-none tracking-[-0.06em] sm:text-[26vw]">{value}</p>
-        <p className="mt-4 text-2xl font-semibold text-white">{label}</p>
-        <p className="mx-auto mt-3 max-w-xl text-white/60">{text}</p>
+        <p className="mt-4 text-2xl font-semibold text-paper">{label}</p>
+        <p className="mx-auto mt-3 max-w-xl text-paper/60">{text}</p>
       </section>
     );
   }
   return (
-    <section ref={ref} className="relative h-[220vh] bg-black">
+    <section ref={ref} className="relative h-[220vh] bg-ink">
       <div className="sticky top-0 flex h-svh flex-col items-center justify-center overflow-hidden px-5 text-center">
         <motion.p style={{ scale, opacity }} className="grad-warm font-display text-[42vw] font-semibold leading-[0.85] tracking-[-0.06em] sm:text-[30vw]">
           {value}
         </motion.p>
         <motion.div style={{ opacity: capOpacity, y: capY }}>
-          <p className="mt-4 font-display text-3xl font-semibold tracking-[-0.03em] text-white sm:text-5xl">{label}</p>
-          <p className="mx-auto mt-4 max-w-xl text-[17px] leading-relaxed text-white/60">{text}</p>
+          <p className="mt-4 font-display text-3xl font-semibold tracking-[-0.03em] text-paper sm:text-5xl">{label}</p>
+          <p className="mx-auto mt-4 max-w-xl text-[17px] leading-relaxed text-paper/60">{text}</p>
         </motion.div>
       </div>
     </section>
@@ -266,7 +266,7 @@ function LitWord({ word, i, n, p, accent }: { word: string; i: number; n: number
   const start = i / n;
   const opacity = useTransform(p, [start, start + 1.5 / n], [0.16, 1]);
   return (
-    <motion.span style={{ opacity }} className={accent ? 'text-[#E6C682]' : undefined}>
+    <motion.span style={{ opacity }} className={accent ? 'text-[#C79A2B]' : undefined}>
       {word}{' '}
     </motion.span>
   );
@@ -278,12 +278,12 @@ export function LitText({ parts, className = '', dark = true }: { parts: [string
   const ref = useRef<HTMLParagraphElement>(null);
   const p = useProgress(ref, ['start 0.85', 'end 0.35']);
   const words = parts.flatMap(([text, accent]) => text.split(/\s+/).filter(Boolean).map((w) => ({ w, accent: !!accent })));
-  const cls = `font-display text-[1.9rem] font-semibold leading-[1.18] tracking-[-0.03em] sm:text-5xl lg:text-[3.6rem] ${dark ? 'text-white' : 'text-paper'} ${className}`;
+  const cls = `font-display text-[1.9rem] font-semibold leading-[1.18] tracking-[-0.03em] sm:text-5xl lg:text-[3.6rem] ${dark ? 'text-paper' : 'text-paper'} ${className}`;
   if (reduce) {
     return (
       <p className={cls}>
         {parts.map(([text, accent], i) => (
-          <span key={i} className={accent ? 'text-[#E6C682]' : undefined}>
+          <span key={i} className={accent ? 'text-[#C79A2B]' : undefined}>
             {text}{' '}
           </span>
         ))}
@@ -326,13 +326,13 @@ export function SecurityScroll({ t }: { t: Dict }) {
   }, []);
 
   return (
-    <section id="voler" className="relative scroll-mt-12 bg-black px-5 pt-24 sm:px-8 sm:pt-32">
+    <section id="voler" className="relative scroll-mt-12 bg-ink px-5 pt-24 sm:px-8 sm:pt-32">
       <div className="mx-auto max-w-page">
-        <p className="text-sm font-semibold text-[#E6C682]">{s.kicker}</p>
-        <h2 className="mt-3 max-w-4xl font-display text-[2.6rem] font-semibold leading-[1.05] tracking-[-0.035em] text-white sm:text-6xl lg:text-7xl">
-          {s.title} <span className="text-white/45">{s.titleEm}</span>
+        <p className="text-sm font-semibold text-[#C79A2B]">{s.kicker}</p>
+        <h2 className="mt-3 max-w-4xl font-display text-[2.6rem] font-semibold leading-[1.05] tracking-[-0.035em] text-paper sm:text-6xl lg:text-7xl">
+          {s.title} <span className="text-paper/45">{s.titleEm}</span>
         </h2>
-        <p className="mt-6 max-w-xl text-[17px] leading-relaxed text-white/60 sm:text-xl">{s.lead}</p>
+        <p className="mt-6 max-w-xl text-[17px] leading-relaxed text-paper/60 sm:text-xl">{s.lead}</p>
 
         <div className="mt-10 grid lg:grid-cols-2 lg:gap-16">
           <div>
@@ -345,25 +345,25 @@ export function SecurityScroll({ t }: { t: Dict }) {
                 data-i={i}
                 className="flex flex-col justify-center py-14 lg:min-h-[100svh] lg:py-0"
               >
-                <p className={`text-sm font-semibold transition-colors duration-500 ${active === i ? 'text-[#E6C682]' : 'text-white/40'}`}>
+                <p className={`text-sm font-semibold transition-colors duration-500 ${active === i ? 'text-[#C79A2B]' : 'text-paper/40'}`}>
                   {s.scene} {i + 1} · {sc.k}
                 </p>
-                <h3 className={`mt-3 font-display text-3xl font-semibold leading-[1.1] tracking-[-0.03em] transition-colors duration-500 sm:text-[2.6rem] ${active === i ? 'text-white' : 'text-white/35'}`}>
+                <h3 className={`mt-3 font-display text-3xl font-semibold leading-[1.1] tracking-[-0.03em] transition-colors duration-500 sm:text-[2.6rem] ${active === i ? 'text-paper' : 'text-paper/35'}`}>
                   {sc.title}
                 </h3>
-                <p className="mt-4 max-w-md text-[17px] leading-relaxed text-white/60">{sc.text}</p>
-                {sc.foot ? <p className="mt-3 max-w-md text-sm leading-relaxed text-white/40">{sc.foot}</p> : null}
+                <p className="mt-4 max-w-md text-[17px] leading-relaxed text-paper/60">{sc.text}</p>
+                {sc.foot ? <p className="mt-3 max-w-md text-sm leading-relaxed text-paper/40">{sc.foot}</p> : null}
                 {/* Sur téléphone, la démo suit directement le texte. */}
-                <div className="mt-8 rounded-[24px] bg-[#161617] p-6 lg:hidden">{sc.demo}</div>
+                <div className="mt-8 rounded-[24px] bg-white ring-1 ring-paper/10 shadow-sm p-6 lg:hidden">{sc.demo}</div>
               </div>
             ))}
           </div>
           <div className="hidden lg:block">
             <div className="sticky top-0 flex h-svh items-center justify-center">
-              <PhoneFrame screen="bg-[#0B0B10]" className="text-white">
+              <PhoneFrame screen="bg-white" className="text-paper">
                 <div className="h-[620px] px-5 pt-16">
-                  <div className="mb-6 flex items-center justify-between text-xs text-white/50">
-                    <span className="font-semibold text-white">Kalyx</span>
+                  <div className="mb-6 flex items-center justify-between text-xs text-paper/50">
+                    <span className="font-semibold text-paper">Kalyx</span>
                     <span>
                       {active + 1} / {scenes.length}
                     </span>
@@ -395,13 +395,14 @@ export function Finale({ t, children }: { t: Dict; children?: React.ReactNode })
   const opacity = useTransform(p, [0.3, 0.8], [0, 1]);
   return (
     <section id="telecharger" ref={ref} className="relative flex min-h-[110svh] scroll-mt-12 items-center overflow-hidden px-5 py-28 sm:px-8">
-      <Landscape id="finale" phase="dawn" sunAt={0.2} sunX={0.86} sunAtMobile={0.12} veil parallax="through" rise />
-      <motion.div style={reduce ? undefined : { y, opacity }} className="relative mx-auto max-w-3xl text-center text-white">
-        <p className="text-sm font-semibold text-[#FFE1B8]">{t.download.kicker}</p>
-        <h2 className="mt-3 font-display text-[2.8rem] font-semibold leading-[1.02] tracking-[-0.04em] sm:text-7xl lg:text-8xl">
-          {t.download.title} <span className="text-white/60">{t.download.titleEm}</span>
+      {/* Lueur dorée sur fond clair (thème Coinwise). */}
+      <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 h-[620px] w-[1000px] max-w-[170vw] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(212,175,55,0.22),transparent)] blur-2xl" />
+      <motion.div style={reduce ? undefined : { y, opacity }} className="relative mx-auto max-w-3xl text-center text-paper">
+        <span className="inline-flex items-center space-x-2 rounded-full border border-white/50 bg-white/70 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-mist shadow-sm backdrop-blur-md"><span className="h-1.5 w-1.5 rounded-full bg-gold" aria-hidden /><span>{t.download.kicker}</span></span>
+        <h2 className="mt-6 text-5xl font-extrabold leading-[1.05] tracking-tight sm:text-7xl lg:text-[80px]">
+          {t.download.title} <span className="bg-gradient-to-r from-[#D4AF37] to-[#c58528] bg-clip-text text-transparent">{t.download.titleEm}</span>
         </h2>
-        <p className="mx-auto mt-6 max-w-lg text-[17px] leading-relaxed text-white/80 sm:text-xl">{t.download.sub}</p>
+        <p className="mx-auto mt-6 max-w-lg text-lg font-medium leading-relaxed text-mist sm:text-xl">{t.download.sub}</p>
         <div className="mt-9 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
           <ApkPill label={t.download.cta} />
           <LinkArrow href="https://t.me/kalyxntw">{t.download.telegram}</LinkArrow>

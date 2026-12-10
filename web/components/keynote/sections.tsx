@@ -29,16 +29,16 @@ export function Networks({ t }: { t: Dict }) {
     { name: 'TON', icon: <TonIcon size={22} /> },
   ];
   return (
-    <section aria-label={t.networks.label} className="bg-black px-5 pb-8 pt-20 text-center sm:px-8">
+    <section aria-label={t.networks.label} className="bg-ink px-5 pb-8 pt-20 text-center sm:px-8">
       <Stagger as="ul" className="mx-auto flex max-w-page flex-wrap items-center justify-center gap-x-10 gap-y-4" gap={0.08}>
         {chains.map((c) => (
-          <Item key={c.name} as="li" className="flex items-center gap-2.5 text-lg font-semibold text-white">
+          <Item key={c.name} as="li" className="flex items-center gap-2.5 text-lg font-semibold text-paper">
             {c.icon}
             {c.name}
           </Item>
         ))}
       </Stagger>
-      <p className="mx-auto mt-5 max-w-2xl text-[15px] text-white/50">
+      <p className="mx-auto mt-5 max-w-2xl text-[15px] text-paper/50">
         {t.networks.walletconnect}. {t.networks.soon}
       </p>
     </section>
@@ -79,35 +79,35 @@ export function Keep({ t }: { t: Dict }) {
 /** Le copilote : un halo de couleurs, comme une intelligence qui s'allume. */
 export function Copilot({ t }: { t: Dict }) {
   return (
-    <section id="copilote" className="relative scroll-mt-12 overflow-hidden bg-black px-5 py-28 sm:px-8 sm:py-36">
+    <section id="copilote" className="relative scroll-mt-12 overflow-hidden bg-ink px-5 py-28 sm:px-8 sm:py-36">
       <div aria-hidden className="ai-glow pointer-events-none absolute left-1/2 top-24 h-[520px] w-[900px] max-w-[160vw] -translate-x-1/2 rounded-full opacity-50 blur-[120px]" />
       <div className="relative mx-auto max-w-page text-center">
-        <Reveal as="p" className="text-sm font-semibold text-white/60">
+        <Reveal as="p" className="text-sm font-semibold text-paper/60">
           {t.ai.kicker}
         </Reveal>
         <Reveal as="h2" className="mx-auto mt-3 max-w-4xl font-display text-[2.6rem] font-semibold leading-[1.05] tracking-[-0.035em] [text-wrap:balance] sm:text-6xl lg:text-7xl">
-          <span className="text-white">{t.ai.title}</span> <span className="grad-ai">{t.ai.titleEm}</span>
+          <span className="text-paper">{t.ai.title}</span> <span className="bg-gradient-to-r from-[#D4AF37] to-[#c58528] bg-clip-text text-transparent">{t.ai.titleEm}</span>
         </Reveal>
-        <Reveal as="p" delay={0.1} className="mx-auto mt-6 max-w-2xl text-[17px] leading-relaxed text-white/60 sm:text-xl">
+        <Reveal as="p" delay={0.1} className="mx-auto mt-6 max-w-2xl text-[17px] leading-relaxed text-paper/60 sm:text-xl">
           {t.ai.lead}
         </Reveal>
         <div className="mt-16 grid gap-4 text-left sm:grid-cols-2 lg:grid-cols-4">
           {t.ai.items.map((it, i) => (
             <Reveal key={it.label} delay={i * 0.06} className="ai-border rounded-[24px] p-[1px]">
-              <div className="h-full rounded-[23px] bg-[#0E0E12] p-7">
-                <CountUp value={it.value} className="block font-display text-6xl font-semibold leading-none tracking-[-0.05em] text-white" />
-                <p className="mt-5 text-lg font-semibold leading-snug text-white">{it.label}</p>
-                <p className="mt-2 text-sm leading-relaxed text-white/55">{it.note}</p>
+              <div className="h-full rounded-[23px] bg-white/90 p-7 backdrop-blur-md">
+                <CountUp value={it.value} className="block font-display text-6xl font-semibold leading-none tracking-[-0.05em] text-paper" />
+                <p className="mt-5 text-lg font-semibold leading-snug text-paper">{it.label}</p>
+                <p className="mt-2 text-sm leading-relaxed text-paper/55">{it.note}</p>
               </div>
             </Reveal>
           ))}
         </div>
-        <Reveal as="p" className="mx-auto mt-14 max-w-3xl text-xl leading-relaxed text-white/80 sm:text-2xl">
+        <Reveal as="p" className="mx-auto mt-14 max-w-3xl text-xl leading-relaxed text-paper/80 sm:text-2xl">
           {t.ai.p1a}
-          <span className="font-semibold text-white">{t.ai.p1em}</span>
+          <span className="font-semibold text-paper">{t.ai.p1em}</span>
           {t.ai.p1b}
         </Reveal>
-        <Reveal as="p" delay={0.1} className="mx-auto mt-5 max-w-2xl text-[15px] leading-relaxed text-white/50">
+        <Reveal as="p" delay={0.1} className="mx-auto mt-5 max-w-2xl text-[15px] leading-relaxed text-paper/50">
           {t.ai.p2}
         </Reveal>
       </div>
@@ -172,12 +172,12 @@ export function Fees({ t }: { t: Dict }) {
 /** Les chiffres du projet, alignés comme une fiche technique. */
 export function Specs({ t }: { t: Dict }) {
   return (
-    <section className="bg-black px-5 pb-24 sm:px-8">
-      <div className="mx-auto grid max-w-page grid-cols-2 gap-y-10 border-t border-white/15 pt-12 sm:grid-cols-4">
+    <section className="bg-ink px-5 pb-24 sm:px-8">
+      <div className="mx-auto grid max-w-page grid-cols-2 gap-y-10 border-t border-paper/15 pt-12 sm:grid-cols-4">
         {['64', '15', '270', '0'].map((v, i) => (
           <div key={t.vision.stats[i]} className="text-center">
             <CountUp value={v} className="grad-warm block font-display text-6xl font-semibold leading-none tracking-[-0.05em] sm:text-7xl" />
-            <p className="mt-3 text-[15px] text-white/55">{t.vision.stats[i]}</p>
+            <p className="mt-3 text-[15px] text-paper/55">{t.vision.stats[i]}</p>
           </div>
         ))}
       </div>
@@ -188,20 +188,20 @@ export function Specs({ t }: { t: Dict }) {
 /** Sous la finale : la vérification du fichier, en ligne de commande. */
 export function Verify({ t }: { t: Dict }) {
   return (
-    <div className="mx-auto mt-12 max-w-xl rounded-2xl bg-black/35 p-4 text-left font-mono text-xs leading-relaxed text-white/80 ring-1 ring-white/10 backdrop-blur">
-      <p className="text-white/55">{t.download.verify}</p>
+    <div className="mx-auto mt-12 max-w-xl rounded-2xl bg-white/80 p-4 shadow-sm text-left font-mono text-xs leading-relaxed text-paper/80 ring-1 ring-paper/10 backdrop-blur">
+      <p className="text-paper/55">{t.download.verify}</p>
       <p className="mt-2" dir="ltr">
-        <span className="text-[#E6C682]">$</span> sha256sum kalyx-wallet.apk
+        <span className="text-[#C79A2B]">$</span> sha256sum kalyx-wallet.apk
       </p>
       <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
-        <a href={RELEASES_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-white">
+        <a href={RELEASES_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-paper">
           {t.download.verifyLink} ↗
         </a>
-        <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-white">
+        <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-paper">
           {t.footer.source} ↗
         </a>
       </p>
-      <p className="mt-3 font-sans text-white/50">{t.download.note}</p>
+      <p className="mt-3 font-sans text-paper/50">{t.download.note}</p>
     </div>
   );
 }

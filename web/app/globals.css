@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;800&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -10,13 +12,13 @@
 
 /* Thème Crème de l'app (ui/tokens.ts) : fond crème, encre brune, or du logo. */
 :root {
-  --color-ink: #F4EEE5;
-  --color-ink-2: #FFFBF5;
-  --color-ink-3: #EFE7DB;
-  --color-paper: #1D1A16;
-  --color-sage: #B8863A;
-  --color-mist: #6B6358;
-  --color-bone: #463018;
+  --color-ink: #FAFAFA;
+  --color-ink-2: #FFFFFF;
+  --color-ink-3: #F1F5F9;
+  --color-paper: #0F172A;
+  --color-sage: #D4AF37;
+  --color-mist: #64748B;
+  --color-bone: #0F172A;
   color-scheme: light;
 }
 
@@ -41,10 +43,10 @@ body {
   color: var(--color-ink);
 }
 
-/* Titres : General Sans gras, serré comme dans l'app. */
+/* Titres : Inter très gras, serré (thème Coinwise). */
 .font-display {
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-weight: 800;
+  letter-spacing: -0.025em;
 }
 
 /* Barre de défilement dans l'encre. */
@@ -229,25 +231,25 @@ body {
 /* ---------------------------------------------------------------- */
 /* Keynote : textes en dégradé, halo du copilote, galerie sans barre. */
 .grad-warm {
-  background: linear-gradient(100deg, #F2A274 0%, #E6C682 45%, #FFE1B8 100%);
+  background: linear-gradient(to right, #D4AF37, #c58528);
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
 .grad-earth {
-  background: linear-gradient(100deg, #C4552A 0%, #B8863A 55%, #9A6C12 100%);
+  background: linear-gradient(to right, #D4AF37, #c58528);
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
 .grad-ai {
-  background: linear-gradient(90deg, #F6A982, #E6C682, #B9ABFF, #9DBEF5, #F6A982);
+  background: linear-gradient(90deg, #D4AF37, #c58528, #E6C766, #D4AF37);
   background-size: 300% 100%;
   -webkit-background-clip: text; background-clip: text; color: transparent;
   animation: grad-flow 8s linear infinite;
 }
 .ai-glow {
-  background: conic-gradient(from 0deg, #F6A982, #E6C682, #72D9AC, #9DBEF5, #B9ABFF, #F6A982);
+  background: conic-gradient(from 0deg, #D4AF37, #F5E7C8, #c58528, #FFF7E0, #D4AF37);
   animation: spin-slow 24s linear infinite;
 }
 .ai-border {
-  background: linear-gradient(135deg, rgba(246,169,130,0.7), rgba(185,171,255,0.55), rgba(157,190,245,0.5), rgba(230,198,130,0.7));
+  background: linear-gradient(135deg, rgba(212,175,55,0.65), rgba(197,133,40,0.35), rgba(15,23,42,0.08), rgba(212,175,55,0.65));
   background-size: 300% 300%;
   animation: grad-flow 10s ease-in-out infinite;
 }

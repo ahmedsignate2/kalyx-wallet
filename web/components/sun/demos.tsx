@@ -108,7 +108,7 @@ export function Lookalike({ s }: { s: Dict['stolen']['s1'] }) {
         return (
           <span
             key={i}
-            className={`transition-colors duration-300 ${!shown ? 'text-white/15' : diff ? (danger ? 'bg-[#FF6B5E]/20 text-[#FF8F85]' : 'text-white/45') : 'text-white'}`}
+            className={`transition-colors duration-300 ${!shown ? 'text-paper/15' : diff ? (danger ? 'bg-[#FF6B5E]/20 text-[#FF8F85]' : 'text-paper/45') : 'text-paper'}`}
           >
             {c}
           </span>
@@ -119,7 +119,7 @@ export function Lookalike({ s }: { s: Dict['stolen']['s1'] }) {
   return (
     <div ref={ref} className="relative space-y-4">
       <div>
-        <p className="mb-1 font-mono text-[11px] uppercase tracking-[0.14em] text-white/45">{s.friend}</p>
+        <p className="mb-1 font-mono text-[11px] uppercase tracking-[0.14em] text-paper/45">{s.friend}</p>
         {row(FRIEND, LOOK, false)}
       </div>
       <div className={blocked && !reduce ? 'shake-once' : ''}>
@@ -130,7 +130,7 @@ export function Lookalike({ s }: { s: Dict['stolen']['s1'] }) {
         initial={false}
         animate={{ opacity: blocked ? 1 : 0, y: blocked ? 0 : 8 }}
         transition={{ duration: 0.4 }}
-        className="text-lg font-semibold text-white"
+        className="text-lg font-semibold text-paper"
       >
         {s.closing1} <span className="text-[#FF8F85]">{s.closingEm}</span>
         {s.closing2}
@@ -177,8 +177,8 @@ export function Decode({ s }: { s: Dict['stolen']['s2'] }) {
   }, [seen, reduce, target]);
   return (
     <div ref={ref}>
-      <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/45">{s.unknownAsks}</p>
-      <p className={`mt-3 min-h-[4.5rem] break-all text-lg leading-snug ${done ? 'font-semibold text-white' : 'font-mono text-sm text-white/60'}`}>{out}</p>
+      <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-paper/45">{s.unknownAsks}</p>
+      <p className={`mt-3 min-h-[4.5rem] break-all text-lg leading-snug ${done ? 'font-semibold text-paper' : 'font-mono text-sm text-paper/60'}`}>{out}</p>
       <motion.p initial={false} animate={{ opacity: done ? 1 : 0 }} className="mt-4 inline-flex rounded-full bg-[#FF6B5E]/15 px-3 py-1 text-xs font-medium text-[#FF8F85]">
         {s.danger}
       </motion.p>
@@ -208,16 +208,16 @@ export function PinLock({ s }: { s: Dict['stolen']['s3'] }) {
           <span
             key={i}
             className={`flex h-9 w-9 items-center justify-center rounded-full font-mono text-xs transition-all duration-300 ${
-              i < n ? (i < 6 ? 'bg-white/15 text-white' : 'bg-[#FF6B5E]/20 text-[#FF8F85]') : 'bg-white/[0.04] text-white/25'
+              i < n ? (i < 6 ? 'bg-paper/15 text-paper' : 'bg-[#FF6B5E]/20 text-[#FF8F85]') : 'bg-paper/[0.04] text-paper/25'
             }`}
           >
             {i + 1}
           </span>
         ))}
       </div>
-      <dl className="mt-6 divide-y divide-white/10 border-y border-white/10 text-sm">
+      <dl className="mt-6 divide-y divide-paper/10 border-y border-paper/10 text-sm">
         {s.tries.map((tries, i) => (
-          <div key={tries} className={`flex items-center justify-between py-2.5 transition-colors duration-300 ${i === row ? 'text-white' : 'text-white/40'}`}>
+          <div key={tries} className={`flex items-center justify-between py-2.5 transition-colors duration-300 ${i === row ? 'text-paper' : 'text-paper/40'}`}>
             <dt>{i === 0 || i === s.tries.length - 1 ? s.attempts : s.attempt} {tries}</dt>
             <dd className="font-mono">{s.waits[i]}</dd>
           </div>
@@ -240,12 +240,12 @@ export function Whitelist({ s }: { s: Dict['stolen']['s4'] }) {
         return (
           <li key={label}>
             <div className="flex items-baseline justify-between gap-4 text-sm">
-              <span className="text-white/60">{label}</span>
-              <span className={`font-mono ${locked ? 'text-[#FF8F85]' : 'text-white'}`}>{value}</span>
+              <span className="text-paper/60">{label}</span>
+              <span className={`font-mono ${locked ? 'text-[#FF8F85]' : 'text-paper'}`}>{value}</span>
             </div>
-            <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/10">
+            <div className="mt-2 h-1 overflow-hidden rounded-full bg-paper/10">
               <motion.div
-                className={`h-full rounded-full ${locked ? 'bg-[#FF6B5E]' : 'bg-[#E6C682]'}`}
+                className={`h-full rounded-full ${locked ? 'bg-[#FF6B5E]' : 'bg-[#C79A2B]'}`}
                 initial={{ width: locked ? '100%' : '0%' }}
                 animate={{ width: locked || seen ? '100%' : '0%' }}
                 transition={{ duration: reduce ? 0 : 6 + i * 2, ease: 'linear' }}
@@ -272,36 +272,36 @@ export function Duress({ s }: { s: Dict['stolen']['s5'] }) {
   }, [seen, reduce]);
   return (
     <div ref={ref}>
-      <div role="tablist" className="inline-flex rounded-full bg-white/[0.06] p-1">
+      <div role="tablist" className="inline-flex rounded-full bg-paper/[0.06] p-1">
         {s.rows.map(([label], i) => (
           <button
             key={label}
             role="tab"
             aria-selected={which === i}
             onClick={() => setWhich(i)}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${which === i ? 'bg-[#F6EEE2] text-[#0B0B10]' : 'text-white/60 hover:text-white'}`}
+            className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${which === i ? 'bg-gradient-to-r from-[#D4AF37] to-[#c58528] text-white' : 'text-paper/60 hover:text-paper'}`}
           >
             {label}
           </button>
         ))}
       </div>
       {/* Le même écran, au pixel près : seul le libellé du dessous change. */}
-      <div className="mt-5 rounded-2xl bg-white/[0.05] p-4 ring-1 ring-white/10">
+      <div className="mt-5 rounded-2xl bg-paper/[0.05] p-4 ring-1 ring-paper/10">
         <div className="flex items-center justify-between">
-          <span className="h-2 w-20 rounded-full bg-white/25" />
-          <span className="font-mono text-white/70">•••• €</span>
+          <span className="h-2 w-20 rounded-full bg-paper/25" />
+          <span className="font-mono text-paper/70">•••• €</span>
         </div>
         <div className="mt-4 space-y-2.5">
           {[0, 1, 2].map((r) => (
             <div key={r} className="flex items-center gap-3">
-              <span className="h-7 w-7 rounded-full bg-white/10" />
-              <span className="h-2 flex-1 rounded-full bg-white/10" />
-              <span className="font-mono text-xs text-white/50">••••</span>
+              <span className="h-7 w-7 rounded-full bg-paper/10" />
+              <span className="h-2 flex-1 rounded-full bg-paper/10" />
+              <span className="font-mono text-xs text-paper/50">••••</span>
             </div>
           ))}
         </div>
       </div>
-      <motion.p key={which} initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mt-3 font-mono text-xs text-white/60">
+      <motion.p key={which} initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mt-3 font-mono text-xs text-paper/60">
         → {s.rows[which][1]}
       </motion.p>
     </div>

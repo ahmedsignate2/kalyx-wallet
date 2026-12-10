@@ -2,9 +2,10 @@ import React from 'react';
 import { notFound } from 'next/navigation';
 import { Nav } from '../../components/landing/nav';
 import { Footer } from '../../components/landing/footer';
-import { Finale, Giant, Highlights, LitText, Reveal, SecurityScroll } from '../../components/keynote/scenes';
+import { Finale, Giant, Highlights, LitText, SecurityScroll } from '../../components/keynote/scenes';
 import { Copilot, Fees, Keep, Networks, Specs, Verify } from '../../components/keynote/sections';
-import { Credits, FilmOpening, Theater, TitleCard } from '../../components/film/film';
+import { Credits, TitleCard } from '../../components/film/film';
+import { Hero } from '../../components/landing/hero';
 import { getDictionary, isLocale } from '../../i18n';
 
 /**
@@ -18,25 +19,11 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
   const c = t.chapters;
   const first = t.how.steps[0];
   const s = t.stolen;
-  const chapters = [
-    { id: 'ouverture', label: t.opening.title },
-    { id: 'prologue', label: c.prologue },
-    { id: 'fonctionnement', label: c.how },
-    { id: 'perdre', label: c.lose },
-    { id: 'voler', label: c.stolen },
-    { id: 'copilote', label: c.ai },
-    { id: 'frais', label: c.fees },
-    { id: 'vision', label: c.vision },
-    { id: 'telecharger', label: c.epilogue },
-  ];
   return (
-    <div className="min-h-screen bg-black">
-      <Theater chapters={chapters} />
+    <div className="min-h-screen bg-ink text-paper">
       <Nav t={t} lang={lang} />
       <main>
-        <FilmOpening t={t} />
-        <TitleCard word={c.prologue} name={t.hero.kicker.split('·').pop()?.trim() ?? c.prologue} />
-        <Reveal t={t} name={false} />
+        <Hero t={t} lang={lang} />
         <Networks t={t} />
 
         <TitleCard numeral="I" word={c.chapter} name={c.how} />
@@ -48,7 +35,7 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
 
         <TitleCard numeral="III" word={c.chapter} name={c.stolen} />
         <SecurityScroll t={t} />
-        <section className="bg-black px-5 py-24 sm:px-8 sm:py-36">
+        <section className="bg-ink px-5 py-24 sm:px-8 sm:py-36">
           <div className="mx-auto max-w-5xl">
             <LitText parts={[[s.footer1], [s.footerEm, true], [s.footer2]]} />
           </div>
@@ -61,7 +48,7 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
         <Fees t={t} />
 
         <TitleCard numeral="VI" word={c.chapter} name={c.vision} />
-        <section id="vision" className="scroll-mt-12 bg-black px-5 py-24 sm:px-8 sm:py-32">
+        <section id="vision" className="scroll-mt-12 bg-ink px-5 py-24 sm:px-8 sm:py-32">
           <div className="mx-auto max-w-5xl">
             <LitText parts={[[`${t.vision.title} ${t.vision.titleEm}`, true], [t.vision.lines.join(' ')]]} />
           </div>
