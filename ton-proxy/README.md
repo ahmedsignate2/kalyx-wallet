@@ -153,6 +153,7 @@ POST /referral/register | redeem | link | consume | swap
 POST /partner/enroll                          enrôlement partenaire (code à usage unique)
 POST /push/register | /push/unregister        jeton Expo Push de l'appareil
 POST /hook/alchemy                            webhook Alchemy (signature vérifiée)
+POST /search  { q, lang }                     recherche web de l'assistant (Tavily)
 ```
 
 - Chaque écriture est signée par la clé du wallet ; jamais le même appareil, jamais sa
@@ -170,3 +171,16 @@ POST /hook/alchemy                            webhook Alchemy (signature vérifi
 
 Secrets supplémentaires : `ALCHEMY_HOOKS` et `ALCHEMY_NOTIFY_TOKEN` (notifications),
 `STRIPE_SECRET_KEY`, `MOONPAY_*`, `NFT_AUTHORITY_KEY`.
+
+## Recherche web de l'assistant (Tavily)
+
+`POST /search { q, lang }` (en-tête facultatif `x-kalyx-device`). Ordre : **cache D1** (la même question, mots
+dans n'importe quel ordre, accents et ponctuation ignorés, ne coûte rien : 30 min pour l'actualité, 24 h sinon)
+→ **15 recherches par appareil et par jour** → **30 par jour pour tout Kalyx** (`SEARCH_DAILY_MAX`) → quota
+Tavily (432/433/429 mémorisés) → Tavily. Une limite atteinte répond 429 avec `reason`
+(`device_limit`, `daily_limit`, `quota`) : l'app passe à la recherche du fournisseur d'IA (Anthropic, OpenRouter),
+sinon à DuckDuckGo + Wikipédia.
+
+```bash
+npx wrangler secret put TAVILY_KEY   # facultatif : sans clé, accès « keyless » de Tavily, plus limité
+```

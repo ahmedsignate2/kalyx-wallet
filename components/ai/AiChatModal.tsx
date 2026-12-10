@@ -302,6 +302,8 @@ export function AiChatModal({ visible, onClose, context }: { visible: boolean, o
   const loadedRef = useRef<Set<Need>>(new Set());
   /** Résultats des outils en direct (<MARCHE>, <FRAIS/>, <RECHERCHE>) pour le message en cours. */
   const liveRef = useRef<string[]>([]);
+  /** La recherche Kalyx est épuisée : la recherche du fournisseur d'IA est activée pour la relance. */
+  const providerSearchRef = useRef(false);
 
   /** Consigne des données à la demande, et résultat de ce qui vient d'être chargé. */
   function onDemandBlock(): string {
@@ -551,6 +553,7 @@ une source externe.`}`;
       diagRef.current = null;
       loadedRef.current = new Set();
       liveRef.current = [];
+      providerSearchRef.current = false;
       startTurn();
       /** Charge ce que l'assistant a demandé (chaque donnée une seule fois par message). */
       const loadNeeds = async (needs: Need[]) => {
@@ -603,8 +606,6 @@ une source externe.`}`;
         body.messages = apiMessages;
         body.max_tokens = anthropicMaxTokens(model, 1000);
         Object.assign(body, anthropicBodyExtras(model));
-        // Recherche web native (actualité, « pourquoi ça baisse ») si l'utilisateur a activé les outils.
-        if (aiToolsEnabled) body.tools = [ANTHROPIC_WEB_SEARCH];
       } else if (aiToolsEnabled) {
         /*
          * OPT-IN STRICT. Les outils ne sont même pas ANNONCÉS au modèle tant que
@@ -623,12 +624,7 @@ une source externe.`}`;
 
       let res = await requestAi(url, headers, body);
       let data = await res.json().catch(() => ({}));
-      // Recherche native refusée (désactivée par l'organisation, modèle trop ancien) : on repart sans elle.
-      if (provider === 'anthropic' && body.tools && res.status === 400 && /web_search|tool/i.test(JSON.stringify(data).slice(0, 800))) {
-        delete body.tools;
-        res = await requestAi(url, headers, body);
-        data = await res.json().catch(() => ({}));
-      }
+
       /*
        * REQUÊTE TROP VOLUMINEUSE (413, ou dépassement de contexte) : une seconde
        * tentative COMPACTE — les consignes (en tête du prompt) sont gardées, le
@@ -717,7 +713,19 @@ une source externe.`}`;
            };
            const [, liveOut] = await Promise.all([
              loadNeeds(needs),
-             live.length ? runLiveTools(live, { vs: fiat, lang: language, feeChains }) : Promise.resolve([] as string[]),
+             live.length
+               ? runLiveTools(live, {
+                   vs: fiat,
+                   lang: language,
+                   feeChains,
+                   search: {
+                     // Recherche du fournisseur d'IA, en relais quand celle de Kalyx (Tavily) est épuisée.
+                     providerSearch: provider === 'anthropic' || provider === 'openrouter',
+                     useProviderSearch: () => { providerSearchRef.current = true; },
+                     device: async () => (await import('../../lib/referral')).deviceId(),
+                   },
+                 })
+               : Promise.resolve([] as string[]),
            ]);
            liveRef.current = liveOut;
            const sys2 = withAiLanguage(buildSystemPrompt(context, msgToSend), language);
@@ -725,9 +733,20 @@ une source externe.`}`;
            else if (Array.isArray(body.messages) && body.messages[0]?.role === 'system') body.messages = [{ role: 'system', content: sys2 }, ...body.messages.slice(1)];
            delete body.tools;
            delete body.tool_choice;
+           if (providerSearchRef.current) {
+             if (provider === 'anthropic') body.tools = [ANTHROPIC_WEB_SEARCH];
+             if (provider === 'openrouter') body.plugins = [{ id: 'web', max_results: 5 }];
+           }
            setCopilotStatus('generating');
-           const res2 = await requestAi(url, headers, body);
-           const data2 = await res2.json().catch(() => ({}));
+           let res2 = await requestAi(url, headers, body);
+           let data2 = await res2.json().catch(() => ({}));
+           // Recherche du fournisseur refusée (désactivée, modèle trop ancien) : on repart sans elle.
+           if (res2.status === 400 && (body.tools || body.plugins)) {
+             delete body.tools;
+             delete body.plugins;
+             res2 = await requestAi(url, headers, body);
+             data2 = await res2.json().catch(() => ({}));
+           }
            const again = res2.ok ? (provider === 'anthropic' ? anthropicText(data2) : data2.choices?.[0]?.message?.content) : '';
            if (again) rawReply = again;
          }

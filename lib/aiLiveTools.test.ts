@@ -53,3 +53,26 @@ describe('recherche web', () => {
     expect(r[0].url).toBe('https://en.wikipedia.org/wiki/Bitcoin_halving');
   });
 });
+
+describe('recherche par le relais (Tavily)', () => {
+  const { relaySearch } = jest.requireActual('./webSearch') as typeof import('./webSearch');
+  const realFetch = global.fetch;
+  afterEach(() => { global.fetch = realFetch; });
+  const respond = (status: number, body: unknown) => { global.fetch = jest.fn(async () => new Response(JSON.stringify(body), { status })) as never; };
+
+  it('rend les résultats et le résumé', async () => {
+    respond(200, { answer: 'R', cached: true, results: [{ title: 'T', url: 'https://a.b', content: 'c', published: '2026-12-09' }] });
+    const r = await relaySearch('btc', 'fr', 'https://relay', 'dev-0123456789abcdef');
+    expect(r).toEqual({ kind: 'ok', answer: 'R', cached: true, results: [{ title: 'T', url: 'https://a.b', snippet: 'c', published: '2026-12-09' }] });
+    expect((global.fetch as jest.Mock).mock.calls[0][1].headers['x-kalyx-device']).toBe('dev-0123456789abcdef');
+  });
+  it('limite du jour ou quota : « limited » avec la raison', async () => {
+    respond(429, { reason: 'daily_limit' });
+    expect(await relaySearch('btc', 'fr', 'https://relay', null)).toEqual({ kind: 'limited', reason: 'daily_limit' });
+  });
+  it('sans relais : limited sans appel réseau', async () => {
+    global.fetch = jest.fn() as never;
+    expect(await relaySearch('btc', 'fr', '', null)).toEqual({ kind: 'limited', reason: 'no_relay' });
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+});

@@ -66,6 +66,38 @@ async function duckduckgo(query: string): Promise<WebSearchResult[]> {
   return out.slice(0, 4);
 }
 
+export type RelaySearch =
+  | { kind: 'ok'; answer?: string; results: (WebSearchResult & { published?: string })[]; cached: boolean }
+  | { kind: 'limited'; reason: string };
+
+/**
+ * Recherche Tavily par le relais Kalyx (cache partagé, limites par appareil et par jour).
+ * `limited` : limite du jour, quota épuisé ou relais absent — l'appelant passe à la recherche suivante.
+ */
+export async function relaySearch(query: string, lang: string, relayUrl: string, device: string | null): Promise<RelaySearch> {
+  if (!relayUrl) return { kind: 'limited', reason: 'no_relay' };
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 10_000);
+  try {
+    const res = await fetch(`${relayUrl}/search`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(device ? { 'x-kalyx-device': device } : {}) },
+      body: JSON.stringify({ q: query.slice(0, 200), lang }),
+      signal: ctrl.signal,
+    });
+    const j = (await res.json().catch(() => null)) as { reason?: string; answer?: string; cached?: boolean; results?: { title?: string; url?: string; content?: string; published?: string }[] } | null;
+    if (!res.ok || !j || !Array.isArray(j.results)) return { kind: 'limited', reason: j?.reason ?? `http_${res.status}` };
+    const results = j.results
+      .filter((r) => typeof r.url === 'string' && typeof r.title === 'string')
+      .map((r) => ({ title: r.title!, url: r.url!, snippet: r.content ?? '', ...(r.published ? { published: r.published } : {}) }));
+    return { kind: 'ok', ...(j.answer ? { answer: j.answer } : {}), results, cached: j.cached === true };
+  } catch {
+    return { kind: 'limited', reason: 'unreachable' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Recherche sans clé ; un service en panne n'empêche pas les autres de répondre. */
 export async function searchWeb(query: string, lang = 'fr'): Promise<WebSearchResult[]> {
   const q = query.trim().slice(0, 200);

@@ -24,6 +24,7 @@ import { ambassadorVerdict, claimMessage, NFT_SCHEMA, COLLECTIONS, CORE_PROGRAM,
 import { recoverSigner } from './evmSig';
 import { linkMessage, LINK_SCHEMA, parseLink, verifySolSignature } from './walletLink';
 import { dealWindow, enrollMessage, enrollVerdict, MAX_FAILED_PER_HOUR, parseEnroll, partnerCodeHash, PARTNER_SCHEMA, walletIsFresh } from './partnerEnroll';
+import { dayOf, GENERAL_TTL_S, isNewsQuery, limitVerdict, NEWS_TTL_S, normalizeQuery, parseSearchRequest, quotaSeconds, SEARCH_GLOBAL_PER_DAY, SEARCH_SCHEMA, tavilyBody, TAVILY_SEARCH_URL, trimTavily } from './search';
 import { API_HOST, buyParams, canonicalIp, isTxId, quoteQuery, signedBuyUrl, trimCurrencies, trimQuote, trimRegion, trimTx, type MoonpayEnvName } from './moonpay';
 
 export interface Env {
@@ -67,6 +68,10 @@ export interface Env {
   STANDARD_FEE_BPS?: string;
   /** NFT Kalyx : clé déléguée des collections (base58) — SECRET : `wrangler secret put NFT_AUTHORITY_KEY`. */
   NFT_AUTHORITY_KEY?: string;
+  /** Tavily (recherche web de l'assistant) — SECRET : `wrangler secret put TAVILY_KEY`. Sans clé : accès sans clé de Tavily. */
+  TAVILY_KEY?: string;
+  /** Recherches Tavily par jour pour tout Kalyx (défaut 30). */
+  SEARCH_DAILY_MAX?: string;
 }
 
 const json = (status: number, body: unknown, extra: Record<string, string> = {}) =>
@@ -104,6 +109,7 @@ export default {
     if (url.pathname.startsWith('/referral/')) return referral(request, url, env, corsHeaders);
     if (url.pathname === '/hook/alchemy') return alchemyHook(request, env, ctx);
     if (url.pathname.startsWith('/partner/')) return partnerRoute(request, url, env, corsHeaders);
+    if (url.pathname === '/search') return searchRoute(request, env, ctx, corsHeaders);
     if (url.pathname.startsWith('/push/')) return pushRoute(request, url, env, ctx, corsHeaders);
     if (url.pathname.startsWith('/kalyx-nft/')) return kalyxNft(request, url, env, corsHeaders);
     if (url.pathname.startsWith('/rpc/')) return rpc(request, url, env, ctx, corsHeaders);
@@ -1422,4 +1428,82 @@ async function partnerRoute(request: Request, url: URL, env: Env, corsHeaders: R
   } catch {
     return reply(502, { error: 'partner unavailable' });
   }
+}
+
+
+/* ── Recherche web de l'assistant (Tavily), voir src/search.ts ─────────────── */
+let searchSchemaReady = false;
+const searchInflight = new Map<string, Promise<Response>>();
+
+async function searchRoute(request: Request, env: Env, ctx: ExecutionContext, corsHeaders: Record<string, string>): Promise<Response> {
+  const reply = (status: number, body: unknown, extra: Record<string, string> = {}) => json(status, body, { ...corsHeaders, 'cache-control': 'no-store', ...extra });
+  if (request.method !== 'POST') return reply(405, { error: 'method not allowed' });
+  const db = env.REF_DB;
+  if (!db) return reply(503, { error: 'not configured', reason: 'quota' });
+  if (Number(request.headers.get('content-length') ?? '0') > 1024) return reply(413, { error: 'body too large' });
+  const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
+  if (env.LIMITER) {
+    const { success } = await env.LIMITER.limit({ key: `search:${ip}` });
+    if (!success) return reply(429, { error: 'rate limited', reason: 'device_limit' }, { 'retry-after': '10' });
+  }
+  const req = parseSearchRequest(await request.json().catch(() => null));
+  if (!req) return reply(400, { error: 'bad query' });
+  if (!searchSchemaReady) {
+    await db.batch(SEARCH_SCHEMA.map((q) => db.prepare(q)));
+    searchSchemaReady = true;
+  }
+  const now = Date.now();
+  const key = await sha256(`search:${normalizeQuery(req.q)}`);
+
+  // 1. Cache : la même question ne coûte rien et ne compte pas dans les limites.
+  const hit = await db.prepare('SELECT body FROM search_cache WHERE key = ? AND expires > ?').bind(key, now).first<{ body: string }>();
+  if (hit) return reply(200, { ...JSON.parse(hit.body), cached: true });
+
+  // 2. Limites : appareil (IP hachée + identifiant d'appareil haché), global du jour, quota Tavily.
+  const day = dayOf(now);
+  const deviceHeader = request.headers.get('x-kalyx-device') ?? '';
+  const who = await sha256(`kalyx-search:${ip}:${/^[A-Za-z0-9-]{16,64}$/.test(deviceHeader) ? deviceHeader : ''}`);
+  const counts = await db.prepare('SELECT who, n FROM search_usage WHERE day = ? AND who IN (?, ?)').bind(day, who, '*').all<{ who: string; n: number }>();
+  const count = (w: string) => counts.results?.find((r) => r.who === w)?.n ?? 0;
+  const globalMax = Number(env.SEARCH_DAILY_MAX) > 0 ? Number(env.SEARCH_DAILY_MAX) : SEARCH_GLOBAL_PER_DAY;
+  const limit = limitVerdict(count(who), count('*'), globalMax, await quotaHit('tavily'));
+  if (limit) return reply(429, { error: 'search limit', reason: limit });
+
+  // 3. Tavily. Requêtes identiques simultanées : un seul appel.
+  let pending = searchInflight.get(key);
+  if (!pending) {
+    pending = fetch(TAVILY_SEARCH_URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(env.TAVILY_KEY ? { authorization: `Bearer ${env.TAVILY_KEY}` } : { 'x-tavily-access-mode': 'keyless' }) },
+      body: JSON.stringify(tavilyBody(req)),
+    });
+    searchInflight.set(key, pending);
+    pending.finally(() => searchInflight.delete(key)).catch(() => {});
+  }
+  let res: Response;
+  try {
+    res = (await pending).clone();
+  } catch {
+    return reply(502, { error: 'search unavailable', reason: 'quota' });
+  }
+  const pause = quotaSeconds(res.status, res.headers.get('retry-after'));
+  if (pause) {
+    rememberQuota('tavily', pause, ctx);
+    return reply(429, { error: 'search limit', reason: 'quota' });
+  }
+  if (!res.ok) return reply(502, { error: 'search unavailable', reason: 'quota' });
+  const trimmed = trimTavily(await res.json().catch(() => null));
+  if (!trimmed) return reply(502, { error: 'search unavailable', reason: 'quota' });
+
+  const ttl = isNewsQuery(req.q) ? NEWS_TTL_S : GENERAL_TTL_S;
+  const upsert = 'INSERT INTO search_usage (day, who, n) VALUES (?, ?, 1) ON CONFLICT (day, who) DO UPDATE SET n = n + 1';
+  ctx.waitUntil(db.batch([
+    db.prepare('INSERT OR REPLACE INTO search_cache (key, body, expires) VALUES (?, ?, ?)').bind(key, JSON.stringify(trimmed), now + ttl * 1000),
+    db.prepare(upsert).bind(day, who),
+    db.prepare(upsert).bind(day, '*'),
+    // Ménage : caches expirés et compteurs de plus de 2 jours.
+    db.prepare('DELETE FROM search_cache WHERE expires < ?').bind(now - 86_400_000),
+    db.prepare('DELETE FROM search_usage WHERE day < ?').bind(dayOf(now - 2 * 86_400_000)),
+  ]).then(() => undefined).catch(() => undefined));
+  return reply(200, { ...trimmed, cached: false });
 }

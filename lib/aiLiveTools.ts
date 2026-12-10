@@ -12,7 +12,8 @@
  */
 import { getMarkets, getMarketsByIds, getPrices, getTrendingIds, searchCoins, type MarketCoin, type SearchCoin } from '../src/domain/prices/coingecko';
 import { requestBillableCall, rememberResult, TOOL_TIMEOUT_MS } from './aiToolBudget';
-import { searchWeb } from './webSearch';
+import { relaySearch, searchWeb } from './webSearch';
+import { RELAY_URL } from '../src/domain/net/relay';
 
 export type LiveTool = 'market' | 'fees' | 'search';
 export interface LiveRequest {
@@ -117,8 +118,30 @@ async function fees(chains: FeeChain[], vs: string): Promise<string> {
   return `FRAIS RÉSEAU d'un envoi simple, mesurés à l'instant (un swap ou un contrat coûte plus ; le montant exact s'affiche avant validation) :\n${lines.join('\n')}`;
 }
 
-async function search(arg: string, lang: string): Promise<string> {
-  const results = await searchWeb(arg, lang);
+export interface SearchCtx {
+  lang: string;
+  /** Le fournisseur d'IA a sa propre recherche web (Anthropic, OpenRouter). */
+  providerSearch: boolean;
+  /** Appelé quand la recherche Kalyx est épuisée et que celle du fournisseur doit prendre le relais. */
+  useProviderSearch?: () => void;
+  device?: () => Promise<string | null>;
+}
+
+/**
+ * Recherche web, dans cet ordre : Tavily par le relais (cache partagé, limites du jour) → recherche du
+ * fournisseur d'IA s'il en a une → DuckDuckGo + Wikipédia.
+ */
+async function search(arg: string, ctx: SearchCtx): Promise<string> {
+  const device = ctx.device ? await ctx.device().catch(() => null) : null;
+  const viaRelay = await relaySearch(arg, ctx.lang, RELAY_URL, device);
+  if (viaRelay.kind === 'ok' && viaRelay.results.length) {
+    return `RECHERCHE WEB « ${arg} » (Tavily${viaRelay.cached ? ', déjà cherché récemment' : ''} ; cite la source quand tu t'en sers, avec sa date si elle est donnée) :\n${viaRelay.answer ? `Résumé : ${viaRelay.answer.slice(0, 600)}\n` : ''}${viaRelay.results.slice(0, 6).map((r) => `- ${r.title}${r.published ? ` (${r.published.slice(0, 16)})` : ''} : ${r.snippet.slice(0, 400)} (${r.url})`).join('\n')}`;
+  }
+  if (ctx.providerSearch && ctx.useProviderSearch) {
+    ctx.useProviderSearch();
+    return `RECHERCHE « ${arg} » : la recherche Kalyx est épuisée pour aujourd'hui. Ta propre recherche web est activée pour cette réponse : utilise-la.`;
+  }
+  const results = await searchWeb(arg, ctx.lang);
   if (!results.length) return `RECHERCHE « ${arg} » : aucun résultat. Dis-le, n'invente rien.`;
   return `RECHERCHE « ${arg} » (Wikipédia / DuckDuckGo ; cite la source quand tu t'en sers) :\n${results.slice(0, 6).map((r) => `- ${r.title} : ${r.snippet.slice(0, 300)} (${r.url})`).join('\n')}`;
 }
@@ -128,14 +151,14 @@ function withTimeout<T>(p: Promise<T>): Promise<T> {
 }
 
 /** Exécute les outils demandés, sous budget ; rend un bloc de texte par outil, jamais d'exception. */
-export async function runLiveTools(reqs: LiveRequest[], ctx: { vs: string; lang: string; feeChains: () => FeeChain[] }): Promise<string[]> {
+export async function runLiveTools(reqs: LiveRequest[], ctx: { vs: string; lang: string; feeChains: () => FeeChain[]; search?: Omit<SearchCtx, 'lang'> }): Promise<string[]> {
   return Promise.all(reqs.map(async (r) => {
     const key = `live:${r.tool}:${r.arg.toLowerCase()}`;
     const verdict = requestBillableCall(key);
     if (verdict.cached != null) return String(verdict.cached);
     if (!verdict.allowed) return `${r.tool} : ${verdict.reason ?? 'limite atteinte'}`;
     try {
-      const text = await withTimeout(r.tool === 'market' ? market(r.arg, ctx.vs) : r.tool === 'fees' ? fees(ctx.feeChains(), ctx.vs) : search(r.arg, ctx.lang));
+      const text = await withTimeout(r.tool === 'market' ? market(r.arg, ctx.vs) : r.tool === 'fees' ? fees(ctx.feeChains(), ctx.vs) : search(r.arg, { providerSearch: false, ...ctx.search, lang: ctx.lang }));
       rememberResult(key, text);
       return text;
     } catch (e) {
@@ -151,7 +174,7 @@ export function liveToolsGuide(webAllowed: boolean): string {
     '- <MARCHE>btc, pepe</MARCHE> : cours, variations 24 h / 7 j / 30 j et capitalisation de N\'IMPORTE QUELLE crypto (5 au plus, par symbole ou nom). <MARCHE>top</MARCHE> : les 10 plus grosses et les tendances. À utiliser pour toute question sur un actif non détenu ou sur « le marché ».',
     '- <FRAIS/> : frais réseau d\'un envoi simple, mesurés à l\'instant sur les réseaux de l\'utilisateur. Pour « combien coûte un envoi », « les frais sont-ils élevés ».',
     webAllowed
-      ? '- <RECHERCHE>mots-clés</RECHERCHE> : recherche web (encyclopédie, définitions, protocoles, projets). Pour l\'actualité ou un « pourquoi ça baisse », elle peut ne rien trouver : dis-le alors, sans inventer de cause. Jamais d\'adresse ni de montant de l\'utilisateur dans la requête.'
+      ? '- <RECHERCHE>mots-clés</RECHERCHE> : vraie recherche web (actualité, « pourquoi ça baisse », protocoles, projets, définitions). Mots-clés courts et précis. Si elle ne trouve rien, dis-le, sans inventer de cause. Jamais d\'adresse ni de montant de l\'utilisateur dans la requête.'
       : '- Recherche web : DÉSACTIVÉE par l\'utilisateur (Réglages IA → Outils). Si elle serait utile, dis-lui qu\'il peut l\'activer.',
     'Tu peux combiner plusieurs balises dans la même réponse (3 au plus).',
   ].join('\n');
