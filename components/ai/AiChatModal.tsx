@@ -19,7 +19,7 @@ import { KeyboardAvoidingView, Platform, View, TextInput, ScrollView, FlatList }
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text, IconButton, Chip, Pressable as KPressable } from '../../ui/kit';
 import { space, radius, fontSize, radii } from '../../ui/tokens';
-import { GOLD, IconDisc, Orbit, Pulse, Rise, TypingDots } from '../../ui/nova';
+import { GOLD, IconDisc, Pulse, Rise, TypingDots } from '../../ui/nova';
 import { useTheme } from '../../ui/theme';
 import { useAiStore } from '../../lib/aiStore';
 import { useSettings, useT, fiatSymbol } from '../../lib/settingsStore';
@@ -243,6 +243,9 @@ export function AiChatModal({ visible, onClose, context }: { visible: boolean, o
   const activeChain = useWallet((s) => s.activeChain);
   const accounts = useWallet((s) => s.accounts);
   const activeAccountIndex = useWallet((s) => s.activeAccountIndex);
+  // Abonné : l'accueil se met à jour quand les soldes arrivent (avant : lu une fois, la carte manquait souvent).
+  const pfHoldings = usePortfolioStore((s) => s.holdings);
+  const pfKey = usePortfolioStore((s) => s.key);
   const { ethGas, fetchGas } = useGasTracker(useShallow((s) => ({ ethGas: s.ethGas, fetchGas: s.fetchGas })));
   // Les frais sont exprimés dans la devise de l'utilisateur, pas en dollars.
   useEffect(() => { if (visible) fetchGas(fiat); }, [visible, fiat, fetchGas]);
@@ -783,9 +786,10 @@ une source externe.`}`;
    * traiter, sauvegarde à risque, ce qui a bougé (24 h, 30 j), concentration, position principale, frais — et jamais une
    * question déjà posée dans cette conversation : la liste se renouvelle au fil des réponses.
    */
-  const pfSug = usePortfolioStore.getState();
-  const ins = computeInsights(pfSug.holdings);
-  const d30Sug = pfSug.key ? lastPeriods(pfSug.key)?.d30 ?? null : null;
+  const ins = computeInsights(pfHoldings);
+  const d30Sug = pfKey ? lastPeriods(pfKey)?.d30 ?? null : null;
+  /** Gwei lisibles : 0,08 au lieu de « 0 » quand le réseau est calme. */
+  const gweiTxt = (g: number) => (g >= 10 ? String(Math.round(g)) : g >= 1 ? g.toFixed(1).replace('.', ',') : g >= 0.01 ? g.toFixed(2).replace('.', ',') : '< 0,01');
   const pctTxt = (v: number) => `${Math.abs(v).toFixed(1).replace('.', ',')} %`;
   const sugFacts: SuggestionFacts = {
     changePct: ins?.change?.pct ?? null,
@@ -793,7 +797,7 @@ une source externe.`}`;
     topSymbol: ins?.top?.symbol ?? null,
     d30Pct: d30Sug ? d30Sug.pct : null,
     backupAtRisk: useSettings.getState().backupVerified !== true || backupStaleNow(),
-    hasErrors: technicalLogger.hasErrors(),
+    hasErrors: technicalLogger.hasRecentErrors(),
   };
   const sugLabel = (sg: Suggestion) => fill(t(sg.key as never), sg.vars?.pct !== undefined ? { pct: pctTxt(sg.vars.pct) } : { symbol: sg.vars?.symbol ?? '' });
   const SUGGESTIONS: { icon: IconName; label: string }[] = pickSuggestions(
@@ -846,52 +850,57 @@ une source externe.`}`;
               {messages.length === 0 ? (
                 /* État d'accueil au centre */
                 /* Défilant : sur un petit écran, le résumé et les quatre suggestions ne tenaient plus et étaient coupés. */
-                <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[5], paddingVertical: space[4], gap: space[3] }} keyboardShouldPersistTaps="handled">
-                  <View style={{ width: 64, height: 64, alignItems: 'center', justifyContent: 'center' }}>
-                    <View pointerEvents="none" style={{ position: 'absolute', left: 32, top: 32 }}><Orbit cx={0} cy={0} r={44} /></View>
-                    <IconDisc name="sparkles" tone="gold" size={56} />
-                  </View>
-                  <Text variant="title2" style={{ textAlign: 'center' }}>{profileName ? t('aiGreetingName').replace('{name}', profileName) : t('aiGreeting')}</Text>
-                  <Text variant="bodySecondary" tone="secondary" style={{ textAlign: 'center' }}>{greeting}</Text>
-                  {/*
-                    Le coût n'est affiché QUE s'il est connu : le prix de l'ETH
-                    peut manquer alors que les gwei, eux, sont mesurés. On
-                    montre alors l'information juste, sans en inventer une.
-                  */}
-                  {ethGas ? (
+                <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: space[4], paddingTop: space[5], paddingBottom: space[4], gap: space[4] }} keyboardShouldPersistTaps="handled">
+                  {/* Accueil : salutation alignée à gauche, puis le portefeuille, puis les questions. Plus de grand logo vide. */}
+                  <Rise style={{ gap: space[1] }}>
+                    <Text variant="title2">{profileName ? t('aiGreetingName').replace('{name}', profileName) : t('aiGreeting')}</Text>
+                    <Text variant="bodySecondary" tone="secondary">{greeting}</Text>
+                  </Rise>
+                  {/* Résumé VIVANT du portefeuille (calculé par l'app), à un appui de l'analyse complète. */}
+                  {ins ? (
+                    <Rise delay={60}>
+                      <KPressable onPress={() => { onClose(); router.push('/insights'); }} haptic="light" accessibilityRole="button" accessibilityLabel={t('insOpen')} style={{ gap: space[2], padding: space[4], borderRadius: radii.lg, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <Text variant="caption" tone="secondary">{t('insTitle')}</Text>
+                          <Icon name="chevron" size={13} tone="muted" />
+                        </View>
+                        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space[2] }}>
+                          <Text tabular style={{ fontSize: 28, fontFamily: 'Kalyx-Bold', color: colors.text }}>{`${formatFiat(ins.total)} ${fiatSymbol(fiat)}`}</Text>
+                          {ins.change ? <Text tabular variant="caption" style={{ color: ins.change.abs >= 0 ? colors.up : colors.down }}>{`${ins.change.abs >= 0 ? '+' : '−'}${pctTxt(ins.change.pct)} · 24 h`}</Text> : null}
+                        </View>
+                        {/* Barre de répartition (5 plus gros actifs). */}
+                        <View style={{ flexDirection: 'row', height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: colors.surface2 }}>
+                          {ins.allocation.slice(0, 5).map((a, k) => <View key={a.symbol} style={{ width: `${a.pct}%`, backgroundColor: ['#5B8DEF', '#F2A93B', '#9B6EF3', '#3CC6A8', '#E86A6A'][k] }} />)}
+                        </View>
+                        <Text variant="micro" tone="tertiary" numberOfLines={1}>{ins.allocation.slice(0, 3).map((a) => `${a.symbol} ${Math.round(a.pct)} %`).join(' · ')}</Text>
+                        {/* Gas Ethereum : le coût n'est affiché QUE s'il est connu (le prix de l'ETH peut manquer). */}
+                        {ethGas ? (
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: space[2], borderTopWidth: 1, borderTopColor: colors.border }}>
+                            <Icon name="networks" size={12} tone="muted" />
+                            <Text variant="micro" tone="tertiary" numberOfLines={1}>
+                              {ethGas.fiatTransfer == null
+                                ? t('aiEthGas').replace('{gas}', gweiTxt(ethGas.gwei))
+                                : t('aiEthGasCost').replace('{gas}', gweiTxt(ethGas.gwei)).replace('{cost}', `${formatFiat(ethGas.fiatTransfer)} ${fiatSymbol(ethGas.fiat)}`)}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </KPressable>
+                    </Rise>
+                  ) : ethGas ? (
                     <Text variant="micro" tone="tertiary">
                       {ethGas.fiatTransfer == null
-                        ? t('aiEthGas').replace('{gas}', String(Math.round(ethGas.gwei)))
-                        : t('aiEthGasCost')
-                            .replace('{gas}', String(Math.round(ethGas.gwei)))
-                            .replace('{cost}', `${formatFiat(ethGas.fiatTransfer)} ${fiatSymbol(ethGas.fiat)}`)}
+                        ? t('aiEthGas').replace('{gas}', gweiTxt(ethGas.gwei))
+                        : t('aiEthGasCost').replace('{gas}', gweiTxt(ethGas.gwei)).replace('{cost}', `${formatFiat(ethGas.fiatTransfer)} ${fiatSymbol(ethGas.fiat)}`)}
                     </Text>
                   ) : null}
-                  {/* Kalyx AI : résumé VIVANT du portefeuille (calculé par l'app), à un appui de l'analyse complète. */}
-                  {ins ? (
-                    <KPressable onPress={() => { onClose(); router.push('/insights'); }} haptic="light" accessibilityRole="button" accessibilityLabel={t('insOpen')} style={{ width: '100%', gap: space[2], padding: space[3], borderRadius: radii.lg, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, marginTop: space[2] }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <Text variant="caption" tone="secondary">{t('insTitle')}</Text>
-                        <Icon name="chevron" size={13} tone="muted" />
-                      </View>
-                      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space[2] }}>
-                        <Text tabular style={{ fontSize: 24, fontFamily: 'Kalyx-Bold', color: colors.text }}>{`${formatFiat(ins.total)} ${fiatSymbol(fiat)}`}</Text>
-                        {ins.change ? <Text tabular variant="caption" style={{ color: ins.change.abs >= 0 ? colors.up : colors.down }}>{`${ins.change.abs >= 0 ? '+' : '−'}${pctTxt(ins.change.pct)} · 24 h`}</Text> : null}
-                      </View>
-                      {/* Barre de répartition (5 plus gros actifs). */}
-                      <View style={{ flexDirection: 'row', height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: colors.surface2 }}>
-                        {ins.allocation.slice(0, 5).map((a, k) => <View key={a.symbol} style={{ width: `${a.pct}%`, backgroundColor: ['#5B8DEF', '#F2A93B', '#9B6EF3', '#3CC6A8', '#E86A6A'][k] }} />)}
-                      </View>
-                      <Text variant="micro" tone="tertiary" numberOfLines={1}>{ins.allocation.slice(0, 3).map((a) => `${a.symbol} ${Math.round(a.pct)} %`).join(' · ')}</Text>
-                    </KPressable>
-                  ) : null}
-                  {/* Quatre questions pour démarrer, en cartes : plus lisibles qu'une rangée de puces. */}
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], marginTop: space[3], width: '100%' }}>
+                  {/* Questions pour démarrer : une liste pleine largeur, le texte entier se lit d'un coup d'œil. */}
+                  <View style={{ borderRadius: radii.lg, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' }}>
                     {SUGGESTIONS.map((sg, i) => (
-                      <Rise key={sg.label} delay={120 + i * 60} style={{ width: '48.5%' }}>
-                        <KPressable onPress={() => sendMessage(sg.label)} haptic="light" accessibilityLabel={sg.label} style={{ minHeight: 92, padding: space[3], gap: space[2], borderRadius: radii.lg, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.border }}>
+                      <Rise key={sg.label} delay={120 + i * 50}>
+                        <KPressable onPress={() => sendMessage(sg.label)} haptic="light" accessibilityLabel={sg.label} style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 58, paddingHorizontal: space[3], borderTopWidth: i === 0 ? 0 : 1, borderTopColor: colors.border }}>
                           <IconDisc name={sg.icon} size={32} />
-                          <Text variant="caption" numberOfLines={3}>{sg.label}</Text>
+                          <Text variant="body" numberOfLines={2} style={{ flex: 1 }}>{sg.label}</Text>
+                          <Icon name="chevron" size={13} tone="muted" />
                         </KPressable>
                       </Rise>
                     ))}

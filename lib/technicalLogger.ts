@@ -15,6 +15,8 @@ export interface LogEntry {
   chain?: string;
   details?: Record<string, any>;
   isError?: boolean;
+  /** Horodatage complet (ms), pour savoir si une erreur est récente. */
+  at?: number;
 }
 
 export type TechnicalLogEntry = {
@@ -149,6 +151,7 @@ class TechnicalLogger {
 
     const entry: LogEntry = {
       timestamp,
+      at: now.getTime(),
       category,
       message: cleanMessage,
       chain: detectedChain ? String(detectedChain) : undefined,
@@ -357,6 +360,11 @@ class TechnicalLogger {
 
   public hasErrors(): boolean {
     return this.logs.some((l) => l.isError);
+  }
+
+  /** Erreur dans les `ms` dernières millisecondes (15 min par défaut) : une vieille erreur déjà passée ne compte plus. */
+  public hasRecentErrors(ms = 15 * 60_000, now = Date.now()): boolean {
+    return this.logs.some((l) => l.isError && typeof l.at === 'number' && now - l.at <= ms);
   }
 
   public clear() {
