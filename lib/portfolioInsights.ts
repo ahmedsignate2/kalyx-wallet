@@ -44,6 +44,8 @@ export interface PortfolioInsights {
   movers: Mover[];
   /** Positions sans cours connu : leur valeur n'est pas comptée. */
   unpriced: number;
+  /** Variation du COURS sur 24 h de chaque actif détenu (%, sans seuil de montant), par valeur détenue. */
+  prices24?: { symbol: string; pct: number }[];
 }
 
 /** Positions sous ce seuil (en devise) ignorées : la poussière ne fait pas une répartition. */
@@ -97,7 +99,13 @@ export function computeInsights(holdings: Holding[]): PortfolioInsights | null {
   const riskTop = top && !isStablecoin(top.symbol) ? top.pct : 0;
   const concentration = allocation.length > 1 || riskTop > 0 ? (riskTop >= 60 ? 'high' : riskTop >= 35 ? 'medium' : 'low') : 'low';
 
-  return { total, change, allocation, top, concentration, stablePct, movers: movers.slice(0, 4), unpriced };
+  const prices24 = [...bySymbol.entries()]
+    .filter(([, v]) => v.known && v.prev > 0)
+    .sort(([, a], [, b]) => b.fiat - a.fiat)
+    .slice(0, 10)
+    .map(([key, v]) => ({ symbol: label.get(key) ?? key, pct: ((v.fiat - v.prev) / v.prev) * 100 }));
+
+  return { total, change, allocation, top, concentration, stablePct, movers: movers.slice(0, 4), unpriced, prices24 };
 }
 
 const n2 = (v: number) => v.toFixed(2);
@@ -117,6 +125,9 @@ export function insightsForAi(ins: PortfolioInsights | null, fiatCode: string): 
     `- Concentration : ${ins.concentration === 'high' ? 'élevée' : ins.concentration === 'medium' ? 'moyenne' : 'faible'}${ins.top ? ` (plus grosse position : ${ins.top.symbol}, ${n2(ins.top.pct)} %)` : ''}`,
     `- Part des stablecoins : ${n2(ins.stablePct)} %`,
     `- Ce qui a fait bouger le total sur 24 h : ${ins.movers.length ? ins.movers.map((m) => `${m.symbol} ${m.abs >= 0 ? '+' : ''}${n2(m.abs)} ${cur} (cours ${m.pct >= 0 ? '+' : ''}${n2(m.pct)} %)`).join(', ') : 'aucune variation notable'}`,
+    ins.prices24?.length
+      ? `- Cours sur 24 h des actifs détenus (sert aussi quand on demande si « les cryptos », « le marché » ou « les réseaux » montent ou baissent) : ${ins.prices24.map((p) => `${p.symbol} ${p.pct >= 0 ? '+' : ''}${n2(p.pct)} %`).join(', ')}. Tu ne connais pas le reste du marché : dis-le si on te demande un actif non détenu.`
+      : '',
     ins.unpriced ? `- ${ins.unpriced} position(s) sans cours connu : non comptée(s) dans le total.` : '',
     `RÈGLES POUR CES DONNÉES : utilise ces chiffres tels quels, ne les recalcule pas et n'en invente pas d'autres. Tu sais toujours d'où vient chaque chiffre : calculé par l'app (ci-dessus) ou non disponible. Ne te rétracte que si le MÊME chiffre pour la MÊME période a changé ; une donnée qui n'est plus chargée n'est pas une donnée fausse. Ces chiffres suivent les cours en direct et se rafraîchissent entre deux messages : un léger écart avec un chiffre donné plus tôt (par exemple 69,63 % puis 69,59 %) est un mouvement de cours normal, pas une erreur. Donne le chiffre actuel avec « à l'instant », sans parler de correction ni t'excuser. Explique le « pourquoi » à partir de la ligne « Ce qui a fait bouger ». Tu peux décrire la concentration et le risque qu'elle représente, mais ne recommande JAMAIS d'acheter, de vendre ou de rééquilibrer. Si une donnée manque (cause d'une baisse de marché, actualité), dis que tu ne sais pas plutôt que d'inventer.`,
   ];

@@ -123,12 +123,13 @@ Pré-requis (une fois) sur expo.dev :
 ### Mise à jour à distance (OTA)
 
 ```bash
-# production : com.kalyx.wallet, version 1.0.0
-EAS_BUILD_PROFILE=production-apk npx eas-cli update --channel production --platform android \
-  --environment production --message "…"
-# test : com.kalyx.wallet.test, version 0.1.0
-APP_VARIANT=test npx eas-cli update --channel test --environment production --message "…"
+node scripts/ota.mjs production "message"   # com.kalyx.wallet, version 1.0.0
+node scripts/ota.mjs test "message"         # com.kalyx.wallet.test, version 0.1.0
 ```
+
+Toujours passer par ce script : `eas update` seul n'applique pas les variables `env` de
+`eas.json` (adresse du relais, adresses de commission, stade bêta) et l'app mise à jour
+perdrait le relais. Le script les injecte puis vérifie le bundle publié.
 
 Seul le JavaScript change ; l'app télécharge la mise à jour au lancement et l'applique au
 lancement suivant. Une mise à jour n'atteint que les APK de la même version.

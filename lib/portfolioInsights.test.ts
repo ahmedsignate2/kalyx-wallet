@@ -110,3 +110,12 @@ describe('variations 7 j / 30 j données à l’IA : vérifiables', () => {
     expect(parts.reduce((a, b) => a + b, 0)).toBeCloseTo(p.abs, 4);
   });
 });
+
+describe('cours sur 24 h des actifs détenus', () => {
+  it('donne la variation du cours de chaque actif, même petite, et la transmet à l’IA', () => {
+    const ins = computeInsights([h('XAUt0', 2, 0.5), h('USDC', 0.4, 0), h('TON', 0.1, -3)])!;
+    expect(ins.prices24?.map((p) => p.symbol)).toEqual(['XAUt0', 'USDC', 'TON']);
+    expect(ins.prices24?.[2].pct).toBeCloseTo(-3, 6);
+    expect(insightsForAi(ins, 'eur')).toContain('TON -3.00 %');
+  });
+});

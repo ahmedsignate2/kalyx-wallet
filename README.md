@@ -312,12 +312,12 @@ Les correctifs JavaScript partent sans nouvel APK, sur le canal de chaque varian
 
 ```bash
 # production (com.kalyx.wallet, version 1.0.0)
-EAS_BUILD_PROFILE=production-apk npx eas-cli update --channel production --platform android --environment production --message "…"
+node scripts/ota.mjs production "…"
 # version de test (com.kalyx.wallet.test, version 0.1.0)
-APP_VARIANT=test npx eas-cli update --channel test --environment production --message "…"
+node scripts/ota.mjs test "…"
 ```
 
-Une mise à jour n'atteint que les APK de la même version (`runtimeVersion` = version de l'app). Un changement natif (permission, module) exige un nouvel APK.
+Toujours publier par `scripts/ota.mjs` : `eas update` seul n'applique pas les variables de `eas.json` (relais, adresses de commission). Une mise à jour n'atteint que les APK de la même version (`runtimeVersion` = version de l'app). Un changement natif (permission, module) exige un nouvel APK.
 
 | Profil (`eas.json`) | Sortie | Canal OTA | Usage |
 |---|---|---|---|
