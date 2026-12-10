@@ -46,7 +46,7 @@ export function settingsForAi(c: ConfigSnapshot, now = Date.now()): string {
     `- Analyse de sécurité des sites (GoPlus) : ${on(c.securityScan)}. Désactivée, le navigateur ne vérifie plus la réputation des sites visités. Écran : EXTENSIONS (mode expert).`,
     `- Écran privé : ${on(c.privacyGuard)}. Activé, le contenu est masqué dans les apps récentes. Écran : SETTINGS.`,
     `- Liens copiés (WalletConnect / TON Connect) : ${on(c.clipConnect)}. Activé, un lien copié est proposé à l'ouverture de l'app (Android affiche un message de lecture du presse-papiers). Écran : SETTINGS.`,
-    `- Outils de l'assistant (recherche web, historique) : ${on(c.aiToolsEnabled)}. Désactivés, tu ne peux consulter aucune source externe. Écran : AI_SETTINGS.`,
+    `- Outils de l'assistant (recherche web, historique) : ${on(c.aiToolsEnabled)}. Désactivés, tu n'as pas la recherche web (les cours de marché et les frais réseau restent disponibles). Écran : AI_SETTINGS.`,
     `- Notifications de transactions : ${on(c.notifTx)} ; alertes de prix : ${on(c.notifPrice)}. Désactivées, aucune notification n'arrive, même si le téléphone les autorise. Écran : NOTIFICATIONS (et les autorisations du téléphone).`,
     `- Biométrie : ${on(c.biometricEnabled)}. Désactivée, le code est demandé à chaque déverrouillage et signature. Écran : SETTINGS.`,
     `- Verrouillage automatique : ${c.autoLockMinutes > 0 ? `après ${c.autoLockMinutes} min` : 'immédiat'}. Écran : SETTINGS.`,

@@ -1,3 +1,8 @@
+/**
+ * Recherche web de l'assistant, sans clé : Wikipédia (langue de l'utilisateur, puis anglais) et les réponses
+ * instantanées de DuckDuckGo. Les cours ne passent plus par ici : l'outil <MARCHE> (lib/aiLiveTools.ts) les lit
+ * sur CoinGecko pour n'importe quelle crypto. Rien n'est journalisé : la requête peut être personnelle.
+ */
 export interface WebSearchResult {
   title: string;
   snippet: string;
@@ -11,7 +16,7 @@ interface DuckDuckGoResponse {
   RelatedTopics?: unknown[];
 }
 
-const PRICE_QUERY = /\b(sol(?:ana)?|btc|bitcoin|eth|ethereum|crypto(?:monnaie)?|cours|prix)\b/i;
+const WIKI_LANGS = new Set(['fr', 'en', 'es', 'de', 'it', 'pt', 'nl', 'pl', 'ru', 'tr', 'ar', 'ja', 'zh', 'ko', 'hi', 'id', 'vi', 'uk']);
 
 function flattenTopics(topics: unknown[], output: WebSearchResult[]): void {
   for (const topic of topics) {
@@ -24,77 +29,59 @@ function flattenTopics(topics: unknown[], output: WebSearchResult[]): void {
   }
 }
 
-async function fetchCryptoPrices(query: string): Promise<WebSearchResult[]> {
-  const response = await fetch(
-    'https://api.coingecko.com/api/v3/simple/price?ids=solana,ethereum,bitcoin&vs_currencies=usd,eur&include_24hr_change=true',
-  );
-  const data = await response.json().catch(() => null) as Record<string, {
-    usd?: number;
-    eur?: number;
-    usd_24h_change?: number;
-    eur_24h_change?: number;
-  }> | null;
-  console.log('[WebSearch] CoinGecko réponse brute :', JSON.stringify(data));
-  if (!response.ok) throw new Error(`CoinGecko indisponible (${response.status}).`);
-  if (!data) throw new Error('Réponse CoinGecko invalide.');
-
-  return [
-    ['Solana', 'solana'],
-    ['Ethereum', 'ethereum'],
-    ['Bitcoin', 'bitcoin'],
-  ].map(([label, id]) => {
-    const price = data[id];
-    return {
-      title: `${label} — prix actuel`,
-      snippet: `${label}: ${price?.eur ?? 'indisponible'} EUR / ${price?.usd ?? 'indisponible'} USD, variation 24h: ${price?.eur_24h_change?.toFixed(2) ?? 'indisponible'}%. Requête: ${query}`,
-      url: `https://www.coingecko.com/en/coins/${id}`,
-    };
-  });
+/** Retire le balisage HTML des extraits Wikipédia (`<span class="searchmatch">`). */
+export function stripHtml(s: string): string {
+  return s.replace(/<[^>]*>/g, '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
 }
 
-/** Public search with a deterministic price fallback; no provider key is embedded. */
-export async function searchWeb(query: string): Promise<WebSearchResult[]> {
-  const normalized = query.trim();
-  if (!normalized) throw new Error('Requête de recherche vide.');
-  const startedAt = Date.now();
-  console.log('[WebSearch] Exécution de la requête :', normalized);
-  try {
-    const response = await fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(normalized)}&format=json&no_html=1&skip_disambig=1`);
-    const raw = await response.text();
-    let data: DuckDuckGoResponse;
-    try {
-      data = JSON.parse(raw) as DuckDuckGoResponse;
-    } catch (error) {
-      console.error('[WebSearch Error] JSON DuckDuckGo invalide :', error);
-      throw new Error('Réponse DuckDuckGo invalide.');
-    }
-    console.log('[WebSearch] Réponse brute du service :', JSON.stringify(data));
-    if (!response.ok) throw new Error(`DuckDuckGo indisponible (${response.status}).`);
+export function parseWikipedia(json: unknown, lang: string): WebSearchResult[] {
+  const list = (json as { query?: { search?: { title?: string; snippet?: string }[] } } | null)?.query?.search;
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((r) => typeof r?.title === 'string')
+    .map((r) => ({
+      title: r.title!,
+      snippet: stripHtml(r.snippet ?? ''),
+      url: `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(r.title!.replace(/ /g, '_'))}`,
+    }));
+}
 
-    const results: WebSearchResult[] = [];
-    if (data.AbstractText && data.AbstractURL) {
-      results.push({ title: data.Heading || normalized, snippet: data.AbstractText, url: data.AbstractURL });
-    }
-    flattenTopics(data.RelatedTopics ?? [], results);
-    if (results.length > 0) {
-      console.log('[WebSearch] Résultats normalisés :', results.length, `(${Date.now() - startedAt} ms)`);
-      return results.slice(0, 8);
-    }
-    console.warn('[WebSearch] DuckDuckGo ne renvoie aucun résultat.');
-  } catch (error) {
-    console.error('[WebSearch Error]', error);
-    if (!PRICE_QUERY.test(normalized)) throw error;
-  }
+async function wikipedia(query: string, lang: string): Promise<WebSearchResult[]> {
+  const res = await fetch(`https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&srlimit=4&format=json&origin=*`, {
+    // Règle Wikimedia : un client identifié (sinon limité très vite).
+    headers: { 'Api-User-Agent': 'KalyxWallet/1.0 (https://kalyxwallet.com)' },
+  });
+  if (!res.ok) return [];
+  return parseWikipedia(await res.json().catch(() => null), lang);
+}
 
-  if (PRICE_QUERY.test(normalized)) {
-    try {
-      const prices = await fetchCryptoPrices(normalized);
-      console.log('[WebSearch] Fallback CoinGecko terminé :', prices.length, `(${Date.now() - startedAt} ms)`);
-      return prices;
-    } catch (error) {
-      console.error('[WebSearch Error] Fallback CoinGecko :', error);
-      throw error;
+async function duckduckgo(query: string): Promise<WebSearchResult[]> {
+  const res = await fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`);
+  if (!res.ok) return [];
+  const data = (await res.json().catch(() => null)) as DuckDuckGoResponse | null;
+  if (!data) return [];
+  const out: WebSearchResult[] = [];
+  if (data.AbstractText && data.AbstractURL) out.push({ title: data.Heading || query, snippet: data.AbstractText, url: data.AbstractURL });
+  flattenTopics(data.RelatedTopics ?? [], out);
+  return out.slice(0, 4);
+}
+
+/** Recherche sans clé ; un service en panne n'empêche pas les autres de répondre. */
+export async function searchWeb(query: string, lang = 'fr'): Promise<WebSearchResult[]> {
+  const q = query.trim().slice(0, 200);
+  if (!q) throw new Error('Requête de recherche vide.');
+  const l = WIKI_LANGS.has(lang) ? lang : 'en';
+  const settled = await Promise.allSettled([duckduckgo(q), wikipedia(q, l), l === 'en' ? Promise.resolve([]) : wikipedia(q, 'en')]);
+  const seen = new Set<string>();
+  const out: WebSearchResult[] = [];
+  for (const s of settled) {
+    if (s.status !== 'fulfilled') continue;
+    for (const r of s.value) {
+      if (seen.has(r.url)) continue;
+      seen.add(r.url);
+      out.push(r);
     }
   }
-  return [];
+  if (!out.length && settled.every((s) => s.status === 'rejected')) throw new Error('Recherche indisponible (hors ligne ?).');
+  return out.slice(0, 8);
 }

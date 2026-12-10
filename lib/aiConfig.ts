@@ -253,6 +253,9 @@ const CLAUDE_5 = /^claude-(opus|sonnet|haiku|fable)-5/;
 const claudeHasFallbacks = (model: string) => /^claude-(opus|sonnet|fable)-5/.test(model);
 
 /** Champs à ajouter au corps d'une requête Anthropic pour ce modèle. */
+/** Recherche web native d'Anthropic (payée par la clé de l'utilisateur), 2 recherches par réponse au plus. */
+export const ANTHROPIC_WEB_SEARCH = { type: 'web_search_20250305', name: 'web_search', max_uses: 2 } as const;
+
 export function anthropicBodyExtras(model: string): Record<string, unknown> {
   if (!CLAUDE_5.test(model)) return {};
   return { output_config: { effort: 'low' }, ...(claudeHasFallbacks(model) ? { fallbacks: 'default' } : {}) };
@@ -267,6 +270,12 @@ export function anthropicMaxTokens(model: string, wanted: number): number {
 export function anthropicText(data: unknown): string | undefined {
   const content = (data as { content?: { type?: string; text?: string }[] } | null)?.content;
   if (!Array.isArray(content)) return undefined;
+  // Recherche web native : le texte final est découpé en blocs (citations) après le dernier résultat de recherche.
+  const lastTool = content.map((b) => b?.type ?? '').lastIndexOf('web_search_tool_result');
+  if (lastTool >= 0) {
+    const tail = content.slice(lastTool + 1).filter((b) => b?.type === 'text' && typeof b.text === 'string').map((b) => b.text).join('');
+    if (tail.trim()) return tail.trim();
+  }
   const block = content.find((b) => b?.type === 'text' && typeof b.text === 'string') ?? content.find((b) => typeof b?.text === 'string' && !!b.text);
   return block?.text;
 }

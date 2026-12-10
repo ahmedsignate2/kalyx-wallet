@@ -31,7 +31,7 @@ import { STANDARD_FEE_BPS, kalyxFeeBps } from '../../src/domain/swap/feeRate';
 import { GOLD_TARGET_BPS, PREMIUM_FEE_BPS } from '../../src/domain/swap/premium';
 import { lastPeriods, loadPeriods } from '../../lib/portfolioInsightsLoad';
 import { pickSuggestions, type Suggestion, type SuggestionFacts } from '../../lib/aiSuggestions';
-import { buildAiRequestParams, anthropicBodyExtras, anthropicMaxTokens, anthropicText, aiErrorFromHttp, aiLanguageDirective, aiLanguageName, formatAiError, withAiLanguage } from '../../lib/aiConfig';
+import { ANTHROPIC_WEB_SEARCH, buildAiRequestParams, anthropicBodyExtras, anthropicMaxTokens, anthropicText, aiErrorFromHttp, aiLanguageDirective, aiLanguageName, formatAiError, withAiLanguage } from '../../lib/aiConfig';
 import { useAiChatHistoryStore, isUntitledSession } from '../../lib/aiChatHistoryStore';
 import { useGasTracker } from '../../lib/gasTrackerStore';
 import { Icon, type IconName } from '../../ui/icon';
@@ -45,6 +45,9 @@ import { useHistoryStore } from '../../lib/historyStore';
 import { useWallet, backupStaleNow } from '../../lib/walletStore';
 import { getAdapter } from '../../src';
 import { FETCH_WALLET_HISTORY_TOOL, WEB_SEARCH_TOOL } from '../../lib/copilotTools';
+import { startTurn } from '../../lib/aiToolBudget';
+import { liveToolsGuide, parseLiveRequests, runLiveTools, stripLiveTags, type FeeChain } from '../../lib/aiLiveTools';
+import { estimateTransferFee } from '../../lib/aiFees';
 import { copilotError, copilotLog, newCopilotTraceId } from '../../lib/copilotLogger';
 import * as Clipboard from 'expo-clipboard';
 import { toast } from '../../lib/toast';
@@ -297,18 +300,24 @@ export function AiChatModal({ visible, onClose, context }: { visible: boolean, o
   const diagRef = useRef<Diagnostics | null>(null);
   /** Données chargées à la demande pour le message en cours. */
   const loadedRef = useRef<Set<Need>>(new Set());
+  /** Résultats des outils en direct (<MARCHE>, <FRAIS/>, <RECHERCHE>) pour le message en cours. */
+  const liveRef = useRef<string[]>([]);
 
   /** Consigne des données à la demande, et résultat de ce qui vient d'être chargé. */
   function onDemandBlock(): string {
     const got = loadedRef.current;
     const lines = ['DONNÉES À LA DEMANDE (rien n\'est chargé tant que tu ne le demandes pas, pour ne pas faire de requêtes inutiles) :'];
     if (diagRef.current) lines.push(diagnosticsForAi(diagRef.current));
+    if (liveRef.current.length) lines.push(...liveRef.current);
+    const done = got.size > 0 || liveRef.current.length > 0;
+    if (done) lines.push(`Ce que tu as demandé est chargé (voir ci-dessus) : réponds maintenant à l'utilisateur avec ces données, et n'écris plus aucune balise.`);
     if (got.size) lines.push(`Tu as demandé : ${[...got].map((n) => NEED[n]).join(', ')}. C'est chargé (voir ci-dessus et ci-dessous) : réponds maintenant à l'utilisateur et n'écris plus ces balises.`);
-    else lines.push(
+    if (!done) lines.push(
       `- ${NEED.diagnostic} : mesure à l'instant l'autorisation des notifications et le jeton, le relais Kalyx, la santé des serveurs RPC et le dernier chargement des soldes. Seulement si l'utilisateur signale un dysfonctionnement (pas de notification, réseau ou solde qui ne marche pas, envoi ou devis qui échoue, app lente) que la configuration n'explique pas.`,
       `- ${NEED.history} : charge les transactions récentes du réseau actif. Seulement si la question porte sur une transaction, un envoi, une réception ou l'historique, et que l'activité récente du contexte ne suffit pas.`,
       `- ${NEED.performance} : calcule les variations sur 7 et 30 jours. Seulement si la question porte sur la performance de la semaine ou du mois.`,
-      'Pour en demander, réponds UNIQUEMENT par la ou les balises (ex. « <HISTORIQUE/> »), sans autre texte. Ne demande RIEN pour une question qui n\'en a pas besoin (cours, explications, frais, parrainage, réglages) : réponds directement.',
+      'Pour en demander, réponds UNIQUEMENT par la ou les balises (ex. « <HISTORIQUE/> »), sans autre texte. Ne demande RIEN pour une question à laquelle le contexte répond déjà (tes actifs, explications, frais Kalyx, parrainage, réglages) : réponds directement.',
+      liveToolsGuide(aiToolsEnabled),
     );
     return lines.join('\n');
   }
@@ -541,6 +550,8 @@ une source externe.`}`;
     try {
       diagRef.current = null;
       loadedRef.current = new Set();
+      liveRef.current = [];
+      startTurn();
       /** Charge ce que l'assistant a demandé (chaque donnée une seule fois par message). */
       const loadNeeds = async (needs: Need[]) => {
         await Promise.all(needs.map(async (n) => {
@@ -592,6 +603,8 @@ une source externe.`}`;
         body.messages = apiMessages;
         body.max_tokens = anthropicMaxTokens(model, 1000);
         Object.assign(body, anthropicBodyExtras(model));
+        // Recherche web native (actualité, « pourquoi ça baisse ») si l'utilisateur a activé les outils.
+        if (aiToolsEnabled) body.tools = [ANTHROPIC_WEB_SEARCH];
       } else if (aiToolsEnabled) {
         /*
          * OPT-IN STRICT. Les outils ne sont même pas ANNONCÉS au modèle tant que
@@ -610,6 +623,12 @@ une source externe.`}`;
 
       let res = await requestAi(url, headers, body);
       let data = await res.json().catch(() => ({}));
+      // Recherche native refusée (désactivée par l'organisation, modèle trop ancien) : on repart sans elle.
+      if (provider === 'anthropic' && body.tools && res.status === 400 && /web_search|tool/i.test(JSON.stringify(data).slice(0, 800))) {
+        delete body.tools;
+        res = await requestAi(url, headers, body);
+        data = await res.json().catch(() => ({}));
+      }
       /*
        * REQUÊTE TROP VOLUMINEUSE (413, ou dépassement de contexte) : une seconde
        * tentative COMPACTE — les consignes (en tête du prompt) sont gardées, le
@@ -679,10 +698,28 @@ une source externe.`}`;
           * puis lui repose la question avec. Une seule fois par message, quel que soit le fournisseur.
           */
          const needs = (Object.keys(NEED) as Need[]).filter((n) => rawReply.includes(NEED[n]));
-         if (needs.length && loadedRef.current.size === 0) {
-           setCopilotStatus('analyzing_sources', null);
-           copilotLog(traceId, 'needs.requested', { needs });
-           await loadNeeds(needs);
+         const live = parseLiveRequests(rawReply).filter((r) => r.tool !== 'search' || aiToolsEnabled);
+         if ((needs.length || live.length) && loadedRef.current.size === 0 && liveRef.current.length === 0) {
+           const q = live.find((r) => r.tool === 'search')?.arg;
+           setCopilotStatus(q ? 'searching_web' : 'analyzing_sources', q ?? null);
+           copilotLog(traceId, 'needs.requested', { needs, live: live.map((r) => r.tool) });
+           const feeChains = (): FeeChain[] => {
+             const held = usePortfolioStore.getState().holdings.filter((h) => h.raw > 0n).map((h) => h.chainId);
+             return [...new Set([activeChain, ...held])].slice(0, 6).flatMap((id) => {
+               try {
+                 const a = getAdapter(id as never);
+                 const c = a.config;
+                 return [{ name: c.name, family: c.family, nativeSymbol: c.nativeSymbol, nativeDecimals: c.nativeDecimals, coingeckoId: c.coingeckoId, measure: () => estimateTransferFee(a) }];
+               } catch {
+                 return [];
+               }
+             });
+           };
+           const [, liveOut] = await Promise.all([
+             loadNeeds(needs),
+             live.length ? runLiveTools(live, { vs: fiat, lang: language, feeChains }) : Promise.resolve([] as string[]),
+           ]);
+           liveRef.current = liveOut;
            const sys2 = withAiLanguage(buildSystemPrompt(context, msgToSend), language);
            if (provider === 'anthropic') body.system = sys2;
            else if (Array.isArray(body.messages) && body.messages[0]?.role === 'system') body.messages = [{ role: 'system', content: sys2 }, ...body.messages.slice(1)];
@@ -695,6 +732,7 @@ une source externe.`}`;
            if (again) rawReply = again;
          }
          for (const tag of Object.values(NEED)) rawReply = rawReply.split(tag).join('');
+         rawReply = stripLiveTags(rawReply);
          rawReply = rawReply.trim() || t('aiConnectionFailed');
       }
       

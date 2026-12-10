@@ -147,7 +147,8 @@ function write(s: Persisted) {
     privacyGuard: s.privacyGuard,
     clipConnect: s.clipConnect,
     soundEnabled: s.soundEnabled,
-    aiToolsEnabled: s.aiToolsEnabled,
+    // Clé « aiTools2 » : l'ancienne « aiToolsEnabled » valait false par défaut sans choix de l'utilisateur.
+    aiTools2: s.aiToolsEnabled,
     hapticsEnabled: s.hapticsEnabled,
     encryptedBackupAt: s.encryptedBackupAt,
     driveBackupAt: s.driveBackupAt,
@@ -175,7 +176,7 @@ export const useSettings = create<SettingsState>((set, get) => ({
   privacyGuard: true,
   clipConnect: true,
   soundEnabled: true,
-  aiToolsEnabled: false,
+  aiToolsEnabled: true,
   hapticsEnabled: true,
   encryptedBackupAt: null,
   driveBackupAt: null,
@@ -204,8 +205,9 @@ export const useSettings = create<SettingsState>((set, get) => ({
       privacyGuard: s?.privacyGuard !== false,
       clipConnect: s?.clipConnect !== false,
       soundEnabled: s?.soundEnabled !== false,
-      // Opt-in strict : absent en stockage = désactivé.
-      aiToolsEnabled: s?.aiToolsEnabled === true,
+      // Activés par défaut (cours, frais, recherche). L'ancienne clé valait false par défaut, sans choix de
+      // l'utilisateur : elle est ignorée ; seule « aiTools2 » (écrite après cette version) compte.
+      aiToolsEnabled: typeof s?.aiTools2 === 'boolean' ? (s.aiTools2 as boolean) : true,
       hapticsEnabled: s?.hapticsEnabled !== false,
       encryptedBackupAt: typeof s?.encryptedBackupAt === 'string' ? s.encryptedBackupAt : null,
       driveBackupAt: typeof s?.driveBackupAt === 'string' ? s.driveBackupAt : null,
