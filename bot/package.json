@@ -12,7 +12,7 @@
     "setup": "bash scripts/setup.sh"
   },
   "dependencies": {
-    "grammy": "^1.32.0"
+    "grammy": "^1.48.0"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250204.0",
