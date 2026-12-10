@@ -10,15 +10,18 @@ on:
   # Lancement manuel (onglet Actions ou `gh workflow run CI`).
   workflow_dispatch:
 
+# Lecture seule pour tous les jobs : aucun n'écrit dans le dépôt.
+permissions: read-all
+
 jobs:
   test:
     name: Typecheck & tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 20
           cache: npm
@@ -38,7 +41,7 @@ jobs:
     name: Anti-log de secret
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Aucun fichier interdit suivi (secret, .db, build, brouillon)
         run: node scripts/check-repo-files.mjs
       - name: Bonne adresse par chaîne (pas de nouvel account.address)
@@ -57,9 +60,9 @@ jobs:
     name: Extension (typecheck, tests, build)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
