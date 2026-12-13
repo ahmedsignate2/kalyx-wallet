@@ -1,51 +1,51 @@
-# Bot Telegram Kalyx (Cloudflare Worker)
+# Kalyx Telegram bot (Cloudflare Worker)
 
-Point d'entrée vers la Mini App et copilote marché dans Telegram. **Il ne
-touche jamais aux clés** : il ne détient que le jeton du bot et, en base, des
-identifiants Telegram, leur langue et leurs alertes de prix. Toute action (envoyer, swap)
-se fait dans la Mini App, signée sur le téléphone.
+The entry point to the Mini App and a market copilot inside Telegram. **It
+never touches keys**: it only holds the bot token and, in its database,
+Telegram IDs, their language and their price alerts. Every action (send, swap)
+happens in the Mini App, signed on the phone.
 
-## Commandes
-| Commande | Rôle |
+## Commands
+| Command | Purpose |
 |---|---|
-| `/start` | Premier lancement : choix de la langue (15 langues, boutons) puis accueil + bouton Mini App + installer l'app |
-| `/lang` | Changer de langue (mémorisée en D1) |
-| `/app` (`/wallet`) | Ouvre `app.kalyxwallet.com` dans Telegram (bouton `web_app`) |
-| `/site` (`/web`) | Site officiel, téléchargement Android, support |
-| `/price eth` | Cours CoinGecko (cache 60 s) |
-| `/gas` | Gas Ethereum / Base / Arbitrum / Polygon / BNB + priorité Solana (cache 30 s) |
-| `/scan 0x…` | Rapport GoPlus : honeypot, taxes, droits du owner |
-| `/alert eth 3000` | Pose une alerte de prix (cron 5 min). Plafond : 20 alertes ouvertes par personne |
-| `/alerts` (`/unalert`) | Liste les alertes, un bouton par alerte pour la supprimer (+ « tout supprimer ») |
-| `/help` | Modèle non-custodial, ce que le bot ne demande jamais |
+| `/start` | First launch: language choice (15 languages, buttons), then welcome + Mini App button + install the app |
+| `/lang` | Change language (saved in D1) |
+| `/app` (`/wallet`) | Opens `app.kalyxwallet.com` inside Telegram (`web_app` button) |
+| `/site` (`/web`) | Official website, Android download, support |
+| `/price eth` | CoinGecko price (60 s cache) |
+| `/gas` | Ethereum / Base / Arbitrum / Polygon / BNB gas + Solana priority fee (30 s cache) |
+| `/scan 0x…` | GoPlus report: honeypot, taxes, owner rights |
+| `/alert eth 3000` | Sets a price alert (5-minute cron). Limit: 20 open alerts per person |
+| `/alerts` (`/unalert`) | Lists alerts, one button per alert to delete it (+ "delete all") |
+| `/help` | Non-custodial model, what the bot will never ask for |
 
-Réponses dans les 15 langues de l'app (fr, en, es, pt, de, it, nl, pl, tr, ru, ar, hi, zh, ja, ko) : langue choisie au `/start`, sinon celle de Telegram, sinon anglais.
+Replies in the app's 15 languages (fr, en, es, pt, de, it, nl, pl, tr, ru, ar, hi, zh, ja, ko): the language chosen at `/start`, otherwise Telegram's, otherwise English.
 
-## Sécurité
-- Webhook Telegram authentifié par `X-Telegram-Bot-Api-Secret-Token` (comparaison à temps constant).
-- Messages en `parse_mode: HTML` avec échappement systématique (jamais de Markdown : une adresse ou un pseudo ne peut pas injecter de formatage).
-- Limitation de débit par les limiteurs intégrés de Cloudflare (`wrangler.toml`, sans écriture KV) : 20 messages / minute par personne, 5 scans / minute par personne, 30 scans / minute pour tout le bot (GoPlus public).
-- Aucune clé d'API : prix, gas et scans passent par des services publics gratuits (CoinGecko, DefiLlama, Binance, RPC publicnode et Solana, GoPlus), avec 60 s de cache. Rien à épuiser ni à facturer.
-- KV ou limiteur indisponible (panne, quota gratuit de 1 000 écritures / jour atteint) : le bot continue de répondre, sans cache.
-- Suppression d'alerte autorisée par le `telegram_id` dans le `WHERE` : un identifiant deviné ne donne accès à rien.
-- 20 alertes ouvertes au maximum par personne : le cron relit toutes les alertes toutes les 5 minutes.
-- Aucune donnée sensible en base (voir `schema.sql`).
+## Security
+- Telegram webhook authenticated by `X-Telegram-Bot-Api-Secret-Token` (constant-time comparison).
+- Messages in `parse_mode: HTML` with systematic escaping (never Markdown: an address or a username can't inject formatting).
+- Rate limiting by Cloudflare's built-in limiters (`wrangler.toml`, no KV writes): 20 messages / minute per person, 5 scans / minute per person, 30 scans / minute for the whole bot (public GoPlus).
+- No API key: prices, gas and scans go through free public services (CoinGecko, DefiLlama, Binance, publicnode and Solana RPCs, GoPlus), with a 60 s cache. Nothing to exhaust or to be billed for.
+- KV or limiter unavailable (outage, free quota of 1,000 writes / day reached): the bot keeps answering, without cache.
+- Alert deletion authorized by the `telegram_id` in the `WHERE` clause: a guessed ID gives access to nothing.
+- At most 20 open alerts per person: the cron re-reads every alert every 5 minutes.
+- No sensitive data in the database (see `schema.sql`).
 
-## Déploiement
+## Deployment
 ```bash
 cd bot && npm install
 wrangler login
-wrangler d1 create kalyx-bot          # → coller database_id dans wrangler.toml
-wrangler kv namespace create CACHE    # → coller id dans wrangler.toml
+wrangler d1 create kalyx-bot          # → paste database_id into wrangler.toml
+wrangler kv namespace create CACHE    # → paste the id into wrangler.toml
 npm run db:init
-wrangler secret put BOT_TOKEN         # jeton donné par @BotFather
-wrangler secret put WEBHOOK_SECRET    # chaîne aléatoire longue (openssl rand -hex 32)
+wrangler secret put BOT_TOKEN         # token given by @BotFather
+wrangler secret put WEBHOOK_SECRET    # long random string (openssl rand -hex 32)
 npm run deploy
-BOT_TOKEN=… WEBHOOK_SECRET=… WORKER_URL=https://kalyx-telegram-bot.<compte>.workers.dev bash scripts/setup.sh
+BOT_TOKEN=… WEBHOOK_SECRET=… WORKER_URL=https://kalyx-telegram-bot.<account>.workers.dev bash scripts/setup.sh
 ```
 
-Chez **@BotFather** : `/newbot`, puis `/setdomain` → `app.kalyxwallet.com` (nécessaire pour les boutons `web_app`), et une description courte. Le bouton Menu est posé par `setup.sh`.
+With **@BotFather**: `/newbot`, then `/setdomain` → `app.kalyxwallet.com` (required for `web_app` buttons), and a short description. The Menu button is set by `setup.sh`.
 
-## Développement
-`npm run dev` (wrangler dev) puis exposer avec `cloudflared tunnel` pour tester le webhook.
+## Development
+`npm run dev` (wrangler dev), then expose it with `cloudflared tunnel` to test the webhook.
 `npm run typecheck`.

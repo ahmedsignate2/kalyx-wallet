@@ -1,70 +1,70 @@
-# Publier la bêta (non répertoriée) sur le Chrome Web Store
+# Publishing the (unlisted) beta on the Chrome Web Store
 
-Une extension **non répertoriée** n'apparaît ni dans les recherches ni dans
-les listes du store : seules les personnes qui ont le lien peuvent
-l'installer. Elle passe quand même l'examen de Google.
+An **unlisted** extension doesn't appear in the store's searches or lists:
+only people who have the link can install it. It still goes through Google's
+review.
 
-## 1. Le paquet
+## 1. The package
 
-Dans GitHub : onglet **Actions** → **Extension — paquet du store** →
-**Run workflow** (branche `main`). Au bout de quelques minutes, l'artefact
-`kalyx-extension` contient :
+In GitHub: **Actions** tab → **Extension — paquet du store** →
+**Run workflow** (`main` branch). After a few minutes, the
+`kalyx-extension` artifact contains:
 
-- `kalyx-extension-0.10.0-chrome.zip` : le fichier à déposer ;
-- `SHA256SUMS.txt` et `BUILD-HASH.txt` : les empreintes.
+- `kalyx-extension-0.10.0-chrome.zip`: the file to upload;
+- `SHA256SUMS.txt` and `BUILD-HASH.txt`: the checksums.
 
-Avec un tag `extension-v0.10.0` (poussé sur `main`), la même action crée en
-plus une release GitHub « bêta » avec ces fichiers.
+With an `extension-v0.10.0` tag (pushed on `main`), the same action also
+creates a "beta" GitHub release with these files.
 
-Sur un ordinateur, sans GitHub : `npm ci` (racine), `npm ci --prefix extension`,
-puis dans `extension/` : `npm run build && npm run zip` → `.output/*.zip`.
+On a computer, without GitHub: `npm ci` (root), `npm ci --prefix extension`,
+then in `extension/`: `npm run build && npm run zip` → `.output/*.zip`.
 
-## 2. Le compte développeur
+## 2. The developer account
 
-1. https://chrome.google.com/webstore/devconsole, avec le compte Google de Kalyx.
-2. Frais d'inscription uniques (5 $), vérification de l'adresse e-mail de contact.
+1. https://chrome.google.com/webstore/devconsole, with Kalyx's Google account.
+2. One-time registration fee ($5), contact email verification.
 
-## 3. Le dépôt
+## 3. The submission
 
-1. **Nouvel élément** → déposer le `.zip`.
-2. **Fiche** : textes de `listing-fr.md` (langue par défaut) et
-   `listing-en.md` (ajouter l'anglais). Images de `images/` :
-   - captures 1280×800 : `fr-1-keys.png`, `fr-2-phrase.png` (et `en-…` pour l'anglais) ;
-   - petite tuile 440×280 : `fr-tile-440x280.png` ;
-   - icône 128×128 : déjà dans le paquet.
-3. **Pratiques de confidentialité** : recopier `permissions.md` (objet unique,
-   justification de chaque permission, pas de code distant, aucune donnée
-   collectée). Politique : `https://kalyxwallet.com/privacy` (§ 7).
-4. **Distribution** → Visibilité : **Non répertorié**. Régions : toutes.
-5. **Envoyer pour examen.** Les portefeuilles crypto sont souvent examinés
-   plus longtemps (quelques jours) ; Google peut demander des précisions sur
-   l'accès à tous les sites : la réponse est dans `permissions.md`.
+1. **New item** → upload the `.zip`.
+2. **Listing**: texts from `listing-fr.md` (default language) and
+   `listing-en.md` (add English). Images from `images/`:
+   - 1280×800 screenshots: `fr-1-keys.png`, `fr-2-phrase.png` (and `en-…` for English);
+   - small 440×280 tile: `fr-tile-440x280.png`;
+   - 128×128 icon: already in the package.
+3. **Privacy practices**: copy `permissions.md` (single purpose,
+   justification for each permission, no remote code, no data
+   collected). Policy: `https://kalyxwallet.com/privacy` (§ 7).
+4. **Distribution** → Visibility: **Unlisted**. Regions: all.
+5. **Submit for review.** Crypto wallets are often reviewed for longer
+   (a few days); Google may ask about access to all sites: the answer is
+   in `permissions.md`.
 
-## 4. Inviter les testeurs
+## 4. Invite testers
 
-Une fois acceptée, la page de l'extension a une adresse
-`https://chromewebstore.google.com/detail/…` : c'est ce lien qu'on envoie,
-avec `BETA.md`.
+Once accepted, the extension's page has an address like
+`https://chromewebstore.google.com/detail/…`: that's the link to send,
+together with `BETA.md`.
 
-## 5. Captures avec de vrais soldes et une vraie dApp
+## 5. Screenshots with real balances and a real dApp
 
-Pendant la bêta, sur un ordinateur avec un vrai portefeuille de test :
-capture de l'écran (popup ou panneau latéral, fenêtre de signature d'une
-vraie dApp), puis mise en page au même format :
+During the beta, on a computer with a real test wallet: capture the screen
+(popup or side panel, signing window of a real dApp), then lay it out in
+the same format:
 
 ```
-FRAME=capture.png TITLE="Chaque signature expliquée." SUB="…" OUT=store/images/fr-3-sign.png node scripts/store-images.mjs
+FRAME=capture.png TITLE="Every signature explained." SUB="…" OUT=store/images/en-3-sign.png node scripts/store-images.mjs
 ```
 
-Jamais un solde, un site ou une adresse inventés.
+Never an invented balance, site or address.
 
-## 6. Mise à jour
+## 6. Updating
 
-Monter `version` dans `extension/package.json` (0.9.1…), relancer l'action,
-déposer le nouveau `.zip` dans la console (**Paquet** → **Importer un nouveau
-paquet**). Chrome met à jour les testeurs tout seul.
+Bump `version` in `extension/package.json` (0.9.1…), run the action again,
+upload the new `.zip` in the console (**Package** → **Upload new
+package**). Chrome updates testers automatically.
 
-## 7. Sortie publique
+## 7. Public release
 
-Après la bêta : retirer « beta » de `version_name` (wxt.config.ts), passer en
-1.0.0, et Visibilité → **Public**.
+After the beta: remove "beta" from `version_name` (wxt.config.ts), move to
+1.0.0, and Visibility → **Public**.

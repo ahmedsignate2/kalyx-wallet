@@ -1,12 +1,12 @@
-# Kalyx Wallet — Documents de vente
+# Kalyx Wallet: sale documents
 
-Kalyx Wallet est disponible à l'acquisition (rachat complet) ou en licence en marque blanche.
+Kalyx Wallet is available for acquisition (full buyout) or as a white-label license.
 
-| Document | Contenu |
+| Document | Content |
 | --- | --- |
-| [Dossier de vente](dossier-de-vente.md) | Produit, sécurité, technique, modèle économique, ce qui est transféré, risques, preuves de transactions réelles sur le mainnet |
-| [Audit de propriété intellectuelle](audit-propriete-intellectuelle.md) | Ce qui appartient au vendeur, licences tierces, comptes et actifs à transférer |
-| [Annonce de vente](annonce-de-vente.md) | Textes d'annonce (plateformes de vente, message direct) et profils d'acheteurs |
-| [Modèle de licence en marque blanche](modele-licence-marque-blanche.md) | Modèle de contrat de licence, à faire relire par un avocat |
+| [Sale file](dossier-de-vente.md) | Product, security, technology, business model, what is transferred, risks, proof of real mainnet transactions |
+| [Intellectual property audit](audit-propriete-intellectuelle.md) | What belongs to the seller, third-party licenses, accounts and assets to transfer |
+| [Sale listing](annonce-de-vente.md) | Listing texts (marketplaces, direct message) and buyer profiles |
+| [White-label license template](modele-licence-marque-blanche.md) | License agreement template, to be reviewed by a lawyer |
 
-Contact : support@kalyxwallet.com ou Telegram [@kalyxntw](https://t.me/kalyxntw).
+Contact: support@kalyxwallet.com or Telegram [@kalyxntw](https://t.me/kalyxntw).

@@ -1,26 +1,26 @@
-# Extension Kalyx 0.10.0 — bêta
+# Kalyx extension 0.10.0 (beta)
 
-Bêta non répertoriée : pour les testeurs invités seulement.
+Unlisted beta: for invited testers only.
 
-Nouveau depuis la 0.9.0 :
-- Bitcoin : adresses, soldes, activité, envoi, sites Bitcoin (Wallet Standard) et mode compagnon.
-- TON : adresses, soldes, activité, envoi de TON et de jettons.
-- Tokens ERC-20 sur tous les réseaux, par le relais Kalyx (aucune clé d'API dans l'extension).
-- Fenêtre de signature : score de risque, simulation de la transaction, autorisations de tokens expliquées et plafonnées.
-- Sécurité : passkeys en second facteur (plusieurs appareils), code de contrainte (profil leurre), mode « téléphone seulement ».
-- Mode compagnon : tous les portefeuilles et comptes du téléphone en une liaison ; signe de vie pour que l'app affiche l'état réel de la connexion.
-- Nouveaux sélecteurs (réseaux, tokens, langues, devises) avec logos et recherche ; fenêtres refaites.
-- Plus rapide sur les appareils lents : chiffrement du coffre étalonné selon l'appareil, réseaux vides interrogés moins souvent.
+New since 0.9.0:
+- Bitcoin: addresses, balances, activity, sending, Bitcoin sites (Wallet Standard) and companion mode.
+- TON: addresses, balances, activity, sending TON and jettons.
+- ERC-20 tokens on every network, through the Kalyx relay (no API key in the extension).
+- Signing window: risk score, transaction simulation, token approvals explained and capped.
+- Security: passkeys as a second factor (several devices), duress code (decoy profile), "phone only" mode.
+- Companion mode: all the phone's wallets and accounts in one link; a heartbeat so the app shows the real state of the connection.
+- New pickers (networks, tokens, languages, currencies) with logos and search; redesigned windows.
+- Faster on slow devices: vault encryption calibrated to the device, empty networks queried less often.
 
-Toujours là :
-- Portefeuille non-custodial pour Ethereum, les réseaux EVM, Solana, Bitcoin et TON.
-- Créer un portefeuille, ou importer une phrase de 12 à 24 mots, une clé privée ou une sauvegarde de l'app mobile.
-- Connexion aux dApps (EIP-1193, EIP-6963, Wallet Standard) : chaque demande dans une fenêtre de Kalyx, avec l'explication de ce que tu signes.
-- Acheter : USDC, ETH ou SOL livrés sur ton compte, paiement sur la page sécurisée de Stripe (mode test pendant la bêta).
-- 15 langues.
+Still there:
+- Non-custodial wallet for Ethereum, EVM networks, Solana, Bitcoin and TON.
+- Create a wallet, or import a 12- to 24-word phrase, a private key or a mobile app backup.
+- dApp connection (EIP-1193, EIP-6963, Wallet Standard): every request in a Kalyx window, explaining what you sign.
+- Buy: USDC, ETH or SOL delivered to your account, paid on Stripe's secure page (test mode during the beta).
+- 15 languages.
 
-Limites connues de la bêta :
-- TON : pas encore de mode compagnon ni de sites TON Connect.
-- Chromium seulement (Chrome, Brave, Edge).
+Known beta limitations:
+- TON: no companion mode or TON Connect sites yet.
+- Chromium only (Chrome, Brave, Edge).
 
-Vérifier le paquet : `sha256sum -c SHA256SUMS.txt`. `BUILD-HASH.txt` est l'empreinte du contenu, identique à chaque build du même commit.
+Verify the package: `sha256sum -c SHA256SUMS.txt`. `BUILD-HASH.txt` is the content fingerprint, identical for every build of the same commit.

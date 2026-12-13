@@ -1,36 +1,36 @@
-# Publier le VDP sur une plateforme — kit prêt à coller
+# Publishing the VDP on a platform: a ready-to-paste kit
 
-**Publié** sur Intake Security : https://intakesecurity.io/programs/kalyx-wallet · référencé dans l'annuaire disclose.io (diodb).
+**Published** on Intake Security: https://intakesecurity.io/programs/kalyx-wallet · listed in the disclose.io directory (diodb).
 
-Ce dépôt est la **référence** du programme : politique [`VDP.md`](VDP.md),
-périmètre [`SCOPE.md`](SCOPE.md) (copie importable [`scope.csv`](scope.csv)),
-remerciements [`ACKNOWLEDGMENTS.md`](ACKNOWLEDGMENTS.md). Une plateforme ne fait
-que les reprendre. Ce fichier sert à remplir son formulaire sans rien réécrire.
+This repository is the program's **reference**: policy [`VDP.md`](VDP.md),
+scope [`SCOPE.md`](SCOPE.md) (importable copy [`scope.csv`](scope.csv)),
+acknowledgments [`ACKNOWLEDGMENTS.md`](ACKNOWLEDGMENTS.md). A platform only
+repeats them. This file is for filling in its form without rewriting anything.
 
-## 1. Canaux qui fonctionnent dès maintenant (gratuits)
+## 1. Channels that work right now (free)
 
-| Canal | État | Action |
+| Channel | Status | Action |
 | --- | --- | --- |
-| security@kalyxwallet.com | actif : accusé immédiat avec numéro KLX, tri, alerte Telegram | — |
-| Signalement privé GitHub | actif (bouton « Report a vulnerability » de l'onglet *Security*) | Pour être notifié : *Watch → All activity* sur le dépôt, ou *Custom → Security alerts*. |
-| `security.txt` (RFC 9116) | à jour dans le code | Redéployer le site (`web/`) et le dashboard (`extension/web/`) pour publier la nouvelle version. |
-| Annuaire disclose.io (diodb) | gratuit, à demander | Référence le programme dans l'annuaire public des politiques de divulgation (https://github.com/disclose/diodb). |
+| security@kalyxwallet.com | active: immediate acknowledgment with a KLX number, triage, Telegram alert | — |
+| GitHub private reporting | active ("Report a vulnerability" button in the *Security* tab) | To be notified: *Watch → All activity* on the repository, or *Custom → Security alerts*. |
+| `security.txt` (RFC 9116) | up to date in the code | Redeploy the website (`web/`) and the dashboard (`extension/web/`) to publish the new version. |
+| disclose.io directory (diodb) | free, on request | Lists the program in the public directory of disclosure policies (https://github.com/disclose/diodb). |
 
-## 2. Plateformes
+## 2. Platforms
 
-| Plateforme | Pour Kalyx | Coût |
+| Platform | For Kalyx | Cost |
 | --- | --- | --- |
-| HackerOne (VDP) | possible, visibilité maximale | payant pour une entreprise ; l'édition gratuite « Community » est réservée aux projets open source (ce dépôt est sous licence propriétaire) |
-| YesWeHack, Intigriti, Bugcrowd | possibles (YesWeHack et Intigriti sont européens) | sur devis |
-| Immunefi | spécialisé crypto, mais orienté primes (bug bounty) | primes à financer |
-| GitHub (signalement privé) | intégré au dépôt, suffisant pour démarrer | gratuit |
+| HackerOne (VDP) | possible, maximum visibility | paid for a company; the free "Community" edition is reserved for open-source projects (this repository is under a proprietary license) |
+| YesWeHack, Intigriti, Bugcrowd | possible (YesWeHack and Intigriti are European) | on quote |
+| Immunefi | crypto-focused, but bounty-oriented | bounties to fund |
+| GitHub (private reporting) | built into the repository, enough to start | free |
 
-Une fois une plateforme choisie : ajouter son lien dans `SECURITY.md`
-(section *Reporting a vulnerability*), dans les deux `security.txt`
-(`web/public/.well-known/security.txt` et `extension/web/vite.config.ts`) et en
-tête de `VDP.md`.
+Once a platform is chosen: add its link in `SECURITY.md`
+(*Reporting a vulnerability* section), in both `security.txt` files
+(`web/public/.well-known/security.txt` and `extension/web/vite.config.ts`) and at
+the top of `VDP.md`.
 
-## 3. Champs du formulaire (en anglais, comme les plateformes)
+## 3. Form fields
 
 **Program name**: Kalyx Wallet
 
@@ -38,19 +38,19 @@ tête de `VDP.md`.
 
 **Program type**: Vulnerability Disclosure Program (no monetary rewards; public credit with consent)
 
-**Short description** (≈ 150 caractères):
+**Short description** (≈ 150 characters):
 > Non-custodial crypto wallet (Android app, browser extension, web dashboard). Keys never leave the user's device. Help us keep it that way.
 
-**Policy**: le contenu de [`VDP.md`](VDP.md), à partir de « Kalyx Wallet is a non-custodial crypto wallet ».
+**Policy**: the content of [`VDP.md`](VDP.md), starting from "Kalyx Wallet is a non-custodial crypto wallet".
 
-**Scope**: importer [`scope.csv`](scope.csv) (colonnes au format HackerOne :
+**Scope**: import [`scope.csv`](scope.csv) (HackerOne-format columns:
 `identifier, asset_type, instruction, eligible_for_bounty, eligible_for_submission, max_severity`).
-Sur une autre plateforme, recopier le tableau de [`SCOPE.md`](SCOPE.md).
+On another platform, copy the table from [`SCOPE.md`](SCOPE.md).
 
 **Response targets**: first response 3 business days · triage 10 business days ·
 critical/high fix usually within 30 days · coordinated disclosure 90 days.
 
-**Safe harbor**: section *Safe harbor* de [`VDP.md`](VDP.md) (alignée sur disclose.io).
+**Safe harbor**: the *Safe harbor* section of [`VDP.md`](VDP.md) (aligned with disclose.io).
 
 **Disclosure**: coordinated; public disclosure after the fix or 90 days, whichever comes first.
 
@@ -58,10 +58,10 @@ critical/high fix usually within 30 days · coordinated disclosure 90 days.
 build, extension version or commit hash) · steps to reproduce · impact · proof of
 concept. Remind: never include a recovery phrase, private key, PIN, password or API key.
 
-## 4. Avant d'ouvrir le programme au public
+## 4. Before opening the program to the public
 
-- [x] Signalement privé GitHub activé (§ 1).
-- [ ] Site et dashboard redéployés (nouveau `security.txt`).
-- [ ] Versions de `SCOPE.md` / `scope.csv` = dernière release publiée.
-- [ ] Un essai de bout en bout : un mail de test à security@ reçoit son accusé et arrive dans le dashboard support.
-- [x] Lien de la plateforme ajouté partout (§ 2) : Intake Security.
+- [x] GitHub private reporting enabled (§ 1).
+- [ ] Website and dashboard redeployed (new `security.txt`).
+- [ ] Versions in `SCOPE.md` / `scope.csv` = latest published release.
+- [ ] An end-to-end test: a test email to security@ gets its acknowledgment and reaches the support dashboard.
+- [x] Platform link added everywhere (§ 2): Intake Security.

@@ -1,159 +1,159 @@
-# 📱 Kalyx Wallet sur Android — guide
+# 📱 Kalyx Wallet on Android: guide
 
-Trois façons d'avoir l'app sur un téléphone, de la plus simple à la plus technique :
+Three ways to get the app on a phone, from simplest to most technical:
 
-| Je veux… | Chemin |
+| I want to… | Path |
 |---|---|
-| **Utiliser / tester** la bêta | [1. Installer l'APK publié](#1-installer-lapk-publié) |
-| **Développer** et voir mes changements | [2. Build de développement](#2-build-de-développement-local) |
-| **Construire et publier** une version | [3. Builds EAS et releases](#3-builds-eas-et-releases) |
+| **Use / test** the beta | [1. Install the published APK](#1-install-the-published-apk) |
+| **Develop** and see my changes | [2. Development build](#2-development-build-local) |
+| **Build and publish** a release | [3. EAS builds and releases](#3-eas-builds-and-releases) |
 
-> L'app utilise des modules natifs (SecureStore, biométrie, anti-capture, caméra,
-> crypto). **Expo Go ne suffit pas** : il faut un APK Kalyx (publié, ou construit
-> par vous).
+> The app uses native modules (SecureStore, biometrics, screenshot protection,
+> camera, crypto). **Expo Go is not enough**: you need a Kalyx APK (published,
+> or built by you).
 
 ---
 
-## 1. Installer l'APK publié
+## 1. Install the published APK
 
-1. Sur le téléphone, ouvrez [kalyxwallet.com/download](https://kalyxwallet.com/download)
-   (dernière release de [kalyx-wallet-release](https://github.com/ahmedsignate2/kalyx-wallet-release/releases/latest)).
-2. Autorisez « Installer des applis inconnues » pour le navigateur quand Android le demande.
-3. Facultatif mais recommandé — vérifiez le fichier avant de l'installer :
+1. On the phone, open [kalyxwallet.com/download](https://kalyxwallet.com/download)
+   (latest release of [kalyx-wallet-release](https://github.com/ahmedsignate2/kalyx-wallet-release/releases/latest)).
+2. Allow "Install unknown apps" for the browser when Android asks.
+3. Optional but recommended: check the file before installing it:
    ```bash
    sha256sum -c kalyx-wallet.apk.sha256
    ```
 
-Les correctifs de code JavaScript arrivent par **mise à jour à distance (OTA)**, sans nouvel APK ; un changement natif
-(permission, module) = un nouvel APK à installer par-dessus (les portefeuilles sont conservés).
+JavaScript fixes arrive as **over-the-air (OTA) updates**, without a new APK; a native change
+(permission, module) means a new APK to install over the old one (wallets are kept).
 
 ---
 
-## 2. Build de développement (local)
+## 2. Development build (local)
 
-### Prérequis
-- **Node.js 20** et npm.
-- **Android Studio** (SDK Android, Gradle, émulateur) → https://developer.android.com/studio
-- `ANDROID_HOME` défini (Android Studio l'affiche dans SDK Manager) :
+### Requirements
+- **Node.js 20** and npm.
+- **Android Studio** (Android SDK, Gradle, emulator): https://developer.android.com/studio
+- `ANDROID_HOME` set (Android Studio shows it in SDK Manager):
   ```bash
   export ANDROID_HOME=$HOME/Android/Sdk
   export PATH=$PATH:$ANDROID_HOME/platform-tools
   ```
-- Un émulateur (Device Manager → Create device) **ou** un téléphone en
-  **débogage USB** (Réglages → À propos → 7 appuis sur « Numéro de build », puis
-  Options développeur → Débogage USB).
+- An emulator (Device Manager → Create device) **or** a phone with
+  **USB debugging** (Settings → About → tap "Build number" 7 times, then
+  Developer options → USB debugging).
 
-### Lancer
+### Run
 
 ```bash
 npm ci
-cp .env.example .env          # renseigner au minimum ALCHEMY, WALLETCONNECT_ID
-npx expo run:android          # compile, installe et démarre l'app
+cp .env.example .env          # fill in at least ALCHEMY and WALLETCONNECT_ID
+npx expo run:android          # builds, installs and starts the app
 ```
 
-Ensuite, pour recharger le JavaScript sans recompiler :
+Then, to reload the JavaScript without rebuilding:
 
 ```bash
 npm start
 ```
 
-Il ne faut **recompiler** (`npx expo run:android`) qu'après un changement natif :
-nouvelle dépendance native, `app.config.ts`, plugin Expo.
+You only need to **rebuild** (`npx expo run:android`) after a native change:
+a new native dependency, `app.config.ts`, an Expo plugin.
 
-### Tester sans risque : les réseaux de test
+### Test safely: testnets
 
-1. Créez un portefeuille (Bienvenue → Créer), notez et vérifiez la phrase, choisissez un PIN.
-2. Réseaux → **Afficher les réseaux de test**.
-3. Récupérez des jetons sur un faucet (Sepolia, Base Sepolia, Solana Devnet, TON Testnet).
-4. L'accueil affiche une section **Réseaux de test** (sans valeur, hors du total) ;
-   Envoyer propose un onglet **Testnet**.
+1. Create a wallet (Welcome → Create), write down and verify the phrase, choose a PIN.
+2. Networks → **Show testnets**.
+3. Get tokens from a faucet (Sepolia, Base Sepolia, Solana Devnet, TON Testnet).
+4. The home screen shows a **Testnets** section (no value, not in the total);
+   Send offers a **Testnet** tab.
 
 ---
 
-## 3. Builds EAS et releases
+## 3. EAS builds and releases
 
-Les builds de distribution se font **sur EAS** (serveurs Expo), pas en local.
+Distribution builds run **on EAS** (Expo's servers), or locally with `eas build --local`.
 
-### Profils (`eas.json`)
+### Profiles (`eas.json`)
 
-| Profil | Sortie | Version | Usage |
+| Profile | Output | Version | Use |
 |---|---|---|---|
-| `preview` | APK | 0.1.0 | Testeurs |
-| `test` | APK `com.kalyx.wallet.test` | 0.1.0 | Version de test, canal OTA `test` |
-| `production-apk` | APK | 1.0.0 | Release publique, canal OTA `production` |
-| `production` | AAB | 1.0.0 | Play Store, canal OTA `production` |
+| `preview` | APK | 0.1.0 | Testers |
+| `test` | APK `com.kalyx.wallet.test` | 0.1.0 | Test version, OTA channel `test` |
+| `production-apk` | APK | 1.0.0 | Public release, OTA channel `production` |
+| `production` | AAB | 1.0.0 | Play Store, OTA channel `production` |
 
-Les clés d'API (`EXPO_PUBLIC_*`) viennent des **variables d'environnement EAS**
-(expo.dev → projet → Environment variables), environnement `preview` ou `production`.
+API keys (`EXPO_PUBLIC_*`) come from the **EAS environment variables**
+(expo.dev → project → Environment variables), `preview` or `production` environment.
 
-### Publier une release (build local)
+### Publish a release (local build)
 
 ```bash
-EAS_BUILD_PROFILE=production-apk ANDROID_HOME=/chemin/android-sdk \
+EAS_BUILD_PROFILE=production-apk ANDROID_HOME=/path/to/android-sdk \
   npx eas-cli build --local --platform android --profile production-apk --output kalyx-wallet.apk
 sha256sum kalyx-wallet.apk > kalyx-wallet.apk.sha256
-apksigner verify --print-certs kalyx-wallet.apk   # même certificat que la release précédente
+apksigner verify --print-certs kalyx-wallet.apk   # same certificate as the previous release
 ```
 
-`EAS_BUILD_PROFILE` est obligatoire en local : sans lui la version vaut 0.1.0 et le build
-échoue (« Runtime version mismatch »).
+`EAS_BUILD_PROFILE` is required locally: without it the version is 0.1.0 and the build
+fails ("Runtime version mismatch").
 
-Créer ensuite la release `v1.0.0-<versionCode>` sur
-[kalyx-wallet-release](https://github.com/ahmedsignate2/kalyx-wallet-release) avec les deux
-fichiers, **nommés exactement** `kalyx-wallet.apk` et `kalyx-wallet.apk.sha256`, et la marquer
-comme dernière : [kalyxwallet.com/download](https://kalyxwallet.com/download) la sert aussitôt.
+Then create the `v1.0.0-<versionCode>` release on
+[kalyx-wallet-release](https://github.com/ahmedsignate2/kalyx-wallet-release) with both
+files, **named exactly** `kalyx-wallet.apk` and `kalyx-wallet.apk.sha256`, and mark it
+as latest: [kalyxwallet.com/download](https://kalyxwallet.com/download) serves it right away.
 
-### Publier une release (sur EAS)
+### Publish a release (on EAS)
 
-Le workflow [`.eas/workflows/release-production.yml`](.eas/workflows/release-production.yml)
-construit l'APK `production-apk` puis le publie avec `scripts/publish-release.mjs`.
+The [`.eas/workflows/release-production.yml`](.eas/workflows/release-production.yml) workflow
+builds the `production-apk` APK and publishes it with `scripts/publish-release.mjs`.
 
 ```bash
-git push origin main:release                         # déclenche le workflow
-# ou :
+git push origin main:release                         # starts the workflow
+# or:
 npx eas-cli workflow:run release-production.yml
 ```
 
-Pré-requis (une fois) sur expo.dev :
-- **Project settings → GitHub** : relier `ahmedsignate2/kalyx-wallet` ;
-- **Environment variables → production** : `GH_RELEASE_TOKEN` (visibilité *Secret*),
-  jeton GitHub *fine-grained* limité à `kalyx-wallet-release`, permission
-  **Contents: Read and write**.
+One-time requirements on expo.dev:
+- **Project settings → GitHub**: link `ahmedsignate2/kalyx-wallet`;
+- **Environment variables → production**: `GH_RELEASE_TOKEN` (*Secret* visibility),
+  a *fine-grained* GitHub token limited to `kalyx-wallet-release`, with the
+  **Contents: Read and write** permission.
 
-### Mise à jour à distance (OTA)
+### Over-the-air update (OTA)
 
 ```bash
 node scripts/ota.mjs production "message"   # com.kalyx.wallet, version 1.0.0
 node scripts/ota.mjs test "message"         # com.kalyx.wallet.test, version 0.1.0
 ```
 
-Toujours passer par ce script : `eas update` seul n'applique pas les variables `env` de
-`eas.json` (adresse du relais, adresses de commission, stade bêta) et l'app mise à jour
-perdrait le relais. Le script les injecte puis vérifie le bundle publié.
+Always go through this script: `eas update` alone doesn't apply the `env` variables from
+`eas.json` (relay address, fee addresses, beta stage), and the updated app would lose
+the relay. The script injects them and then checks the published bundle.
 
-Seul le JavaScript change ; l'app télécharge la mise à jour au lancement et l'applique au
-lancement suivant. Une mise à jour n'atteint que les APK de la même version.
+Only the JavaScript changes; the app downloads the update at launch and applies it at the
+next launch. An update only reaches APKs of the same version.
 
-### Bêta ou stable
+### Beta or stable
 
-`EXPO_PUBLIC_APP_STAGE` (dans `eas.json`) vaut **`beta`** en production pendant la
-bêta ouverte : badge Bêta et avertissement à l'accueil. Pour la sortie définitive,
-le passer à `stable`.
+`EXPO_PUBLIC_APP_STAGE` (in `eas.json`) is **`beta`** in production during the open
+beta: Beta badge and warning on the home screen. For the final release, set it to
+`stable`.
 
 ---
 
-## 4. Dépannage
+## 4. Troubleshooting
 
-| Symptôme | Piste |
+| Symptom | Lead |
 |---|---|
-| `expo run:android` : « SDK location not found » | `ANDROID_HOME` non défini (voir §2). |
-| Écran blanc au démarrage | `npm start -c` (vider le cache Metro). `index.js` doit importer `./polyfills` en premier (c'est le cas). |
-| Soldes ou historique vides | Clés manquantes dans `.env` (Alchemy, Etherscan, Helius) — l'app reste utilisable, ces écrans restent vides. |
-| Biométrie absente | Normal sur un émulateur sans empreinte : utiliser le PIN. |
-| Workflow EAS : « An Expo user account is required » | Lancer depuis expo.dev (dépôt relié) ou se connecter avec `npx eas-cli login`. |
-| Publication : `GH_RELEASE_TOKEN manquant` / HTTP 401-403 | Variable absente de l'environnement `production`, ou jeton sans droit d'écriture sur `kalyx-wallet-release`. |
-| Publication : HTTP 422 | Cette version (`v<version>-<build>`) est déjà publiée. |
-| Build local : « Runtime version mismatch » | Ajouter `EAS_BUILD_PROFILE=production-apk` (ou `APP_VARIANT=test` pour la version de test). |
-| `eas update` : « Cannot automatically write to dynamic config » | Même cause : préciser `EAS_BUILD_PROFILE` ou `APP_VARIANT`. |
-| Site : lien de téléchargement en 404 | L'asset de la release ne s'appelle pas exactement `kalyx-wallet.apk`. |
-| Mise à jour refusée par Android | APK signé avec un autre certificat que la version installée. |
+| `expo run:android`: "SDK location not found" | `ANDROID_HOME` not set (see §2). |
+| White screen at startup | `npm start -c` (clear the Metro cache). `index.js` must import `./polyfills` first (it does). |
+| Empty balances or history | Missing keys in `.env` (Alchemy, Etherscan, Helius): the app stays usable, those screens stay empty. |
+| No biometrics | Normal on an emulator without a fingerprint: use the PIN. |
+| EAS workflow: "An Expo user account is required" | Start it from expo.dev (linked repository) or log in with `npx eas-cli login`. |
+| Publishing: `GH_RELEASE_TOKEN manquant` / HTTP 401-403 | Variable missing from the `production` environment, or token without write access to `kalyx-wallet-release`. |
+| Publishing: HTTP 422 | This version (`v<version>-<build>`) is already published. |
+| Local build: "Runtime version mismatch" | Add `EAS_BUILD_PROFILE=production-apk` (or `APP_VARIANT=test` for the test version). |
+| `eas update`: "Cannot automatically write to dynamic config" | Same cause: set `EAS_BUILD_PROFILE` or `APP_VARIANT`. |
+| Website: download link returns 404 | The release asset isn't named exactly `kalyx-wallet.apk`. |
+| Update refused by Android | APK signed with a different certificate than the installed version. |

@@ -1,47 +1,47 @@
-# Bêta de l'extension Kalyx — guide du testeur
+# Kalyx extension beta: tester's guide
 
-Merci de tester Kalyx ! C'est une **bêta** : utilise un **petit montant**,
-sur un portefeuille de test, jamais tes fonds principaux.
+Thanks for testing Kalyx! This is a **beta**: use a **small amount**,
+on a test wallet, never your main funds.
 
-## Installer
+## Install
 
-1. Ouvre le lien d'invitation dans Chrome, Brave ou Edge → **Ajouter à Chrome**.
-2. Épingle Kalyx : icône des extensions (la pièce de puzzle) → épingle.
+1. Open the invite link in Chrome, Brave or Edge → **Add to Chrome**.
+2. Pin Kalyx: extensions icon (the puzzle piece) → pin.
 
-## À essayer
+## Things to try
 
-Coche ce qui marche, note ce qui coince :
+Tick what works, note what doesn't:
 
-**Démarrer**
-- [ ] Créer un portefeuille : mot de passe, phrase notée, vérification.
-- [ ] Importer : phrase (12 à 24 mots), clé privée, ou sauvegarde de l'app mobile.
-- [ ] Les adresses sont les mêmes que dans l'app mobile pour la même phrase.
+**Getting started**
+- [ ] Create a wallet: password, phrase written down, verification.
+- [ ] Import: phrase (12 to 24 words), private key, or mobile app backup.
+- [ ] The addresses are the same as in the mobile app for the same phrase.
 
-**Portefeuille**
-- [ ] Soldes et valeur affichés sur tes réseaux (Ethereum, Base, Arbitrum, Solana…).
-- [ ] Onglet Activité : tes transactions récentes.
-- [ ] Panneau latéral (bouton ◫).
-- [ ] Verrouillage automatique, puis déverrouillage.
+**Wallet**
+- [ ] Balances and value shown on your networks (Ethereum, Base, Arbitrum, Solana…).
+- [ ] Activity tab: your recent transactions.
+- [ ] Side panel (◫ button).
+- [ ] Auto-lock, then unlock.
 
-**Envoyer et recevoir** (petits montants)
-- [ ] Recevoir : adresse et QR code.
-- [ ] Envoyer un peu d'ETH sur un réseau peu cher (Base, Arbitrum…).
-- [ ] Envoyer du SOL.
-- [ ] Liste blanche : activer, ajouter une adresse (utilisable après 24 h).
+**Send and receive** (small amounts)
+- [ ] Receive: address and QR code.
+- [ ] Send a little ETH on a cheap network (Base, Arbitrum…).
+- [ ] Send SOL.
+- [ ] Allowlist: turn it on, add an address (usable after 24 h).
 
 **dApps**
-- [ ] Se connecter à une dApp EVM (ex. Uniswap) et à une dApp Solana (ex. Jupiter).
-- [ ] Signer un message ; signer une transaction ; refuser une demande.
-- [ ] L'explication (« tu perds / tu reçois ») correspond à ce que la dApp annonce.
-- [ ] Réglages → Sites connectés : déconnecter un site.
+- [ ] Connect to an EVM dApp (e.g. Uniswap) and a Solana dApp (e.g. Jupiter).
+- [ ] Sign a message; sign a transaction; reject a request.
+- [ ] The explanation ("you lose / you receive") matches what the dApp says.
+- [ ] Settings → Connected sites: disconnect a site.
 
-## Signaler un problème
+## Report a problem
 
-Réglages → **Signaler un problème** : ton application d'e-mail s'ouvre avec la
-version de Kalyx et de ton navigateur. Décris ce qui s'est passé, ce que tu
-attendais, et le réseau ou le site concerné. Une capture d'écran aide.
+Settings → **Report a problem**: your email app opens with your Kalyx and
+browser versions. Describe what happened, what you expected, and the network
+or site involved. A screenshot helps.
 
-Ou sur Telegram : @kalyxntw.
+Or on Telegram: @kalyxntw.
 
-**N'envoie jamais ta phrase de récupération ni ta clé privée**, à personne,
-même pas au support de Kalyx.
+**Never send your recovery phrase or private key**, to anyone,
+not even to Kalyx support.

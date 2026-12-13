@@ -1,9 +1,9 @@
-# Lancer Kalyx Wallet en local
+# Running Kalyx Wallet locally
 
-Mise en route rapide pour développer. Pour Android en détail (émulateur, téléphone,
-builds EAS, releases) : [ANDROID_GUIDE.md](ANDROID_GUIDE.md).
+Quick start for development. For Android in detail (emulator, phone, EAS
+builds, releases): [ANDROID_GUIDE.md](ANDROID_GUIDE.md).
 
-## 1. Installer
+## 1. Install
 
 ```bash
 git clone https://github.com/ahmedsignate2/kalyx-wallet.git
@@ -12,37 +12,37 @@ npm ci
 cp .env.example .env
 ```
 
-Toutes les dépendances (moteur, app, web) sont dans le `package.json` racine ;
-`npm ci` suffit. Le site (`web/`), le bot (`bot/`) et le relais TON (`ton-proxy/`)
-ont chacun leur propre `package.json`.
+All dependencies (engine, app, web) are in the root `package.json`; `npm ci`
+is enough. The website (`web/`), the bot (`bot/`) and the TON relay
+(`ton-proxy/`) each have their own `package.json`.
 
-## 2. Clés d'API (`.env`)
+## 2. API keys (`.env`)
 
-L'app démarre sans aucune clé, mais certaines fonctions restent vides sans elles :
+The app starts without any key, but some features stay empty without them:
 
-| Variable | Sans elle… |
+| Variable | Without it… |
 |---|---|
-| `EXPO_PUBLIC_ALCHEMY_KEY` | RPC publics plus lents ; pas de liste de jetons EVM ni de simulation |
-| `EXPO_PUBLIC_ETHERSCAN_KEY` | Pas d'historique EVM |
-| `EXPO_PUBLIC_HELIUS_KEY` | RPC Solana public (limité) |
-| `EXPO_PUBLIC_WALLETCONNECT_ID` | Pas de WalletConnect ni de tableau de bord web |
-| `EXPO_PUBLIC_LIFI_KEY` | Swap / bridge limités |
-| `EXPO_PUBLIC_COINGECKO_KEY` | Cours soumis aux limites de l'API gratuite |
+| `EXPO_PUBLIC_ALCHEMY_KEY` | Slower public RPCs; no EVM token list and no simulation |
+| `EXPO_PUBLIC_ETHERSCAN_KEY` | No EVM history |
+| `EXPO_PUBLIC_HELIUS_KEY` | Public Solana RPC (rate-limited) |
+| `EXPO_PUBLIC_WALLETCONNECT_ID` | No WalletConnect and no web dashboard |
+| `EXPO_PUBLIC_LIFI_KEY` | Limited swap / bridge |
+| `EXPO_PUBLIC_COINGECKO_KEY` | Prices subject to the free API's limits |
 
-Après une modification de `.env`, relancer avec le cache vidé : `npx expo start -c`.
+After changing `.env`, restart with a cleared cache: `npx expo start -c`.
 
-## 3. Lancer
+## 3. Run
 
 ```bash
-npx expo run:android   # app native (Android Studio ou téléphone USB) — à refaire après un changement natif
-npm start              # serveur Metro : recharge le JavaScript
-npm run build:web      # tableau de bord web (app.kalyxwallet.com) → dist/
+npx expo run:android   # native app (Android Studio or USB phone), run again after any native change
+npm start              # Metro server: reloads the JavaScript
+npm run build:web      # web dashboard (app.kalyxwallet.com) → dist/
 ```
 
-**Expo Go ne suffit pas** : l'app utilise des modules natifs (SecureStore,
-biométrie, anti-capture, caméra).
+**Expo Go is not enough**: the app uses native modules (SecureStore,
+biometrics, screenshot protection, camera).
 
-## 4. Vérifier avant de pousser
+## 4. Check before pushing
 
 ```bash
 npm run typecheck
@@ -51,24 +51,24 @@ node scripts/check-repo-files.mjs
 node scripts/check-address-usage.mjs
 ```
 
-C'est ce que la CI exécute à chaque push.
+This is what the CI runs on every push.
 
-## 5. Repères dans le code
+## 5. Finding your way in the code
 
-| Dossier | Contenu |
+| Folder | Content |
 |---|---|
-| `app/` | Écrans (Expo Router) |
-| `ui/kit/` | Composants du design system |
-| `extension/` | Extension navigateur ; `extension/web/` = tableau de bord web et mini-app Telegram |
-| `lib/` | Stores, coffre chiffré, WalletConnect, TON Connect, earn, IA, i18n (15 langues dans `lib/i18n.ts`) |
-| `src/` | Moteur sans React : crypto, adaptateurs de chaînes, transactions, swap, sécurité |
+| `app/` | Screens (Expo Router) |
+| `ui/kit/` | Design system components |
+| `extension/` | Browser extension; `extension/web/` = web dashboard and Telegram mini-app |
+| `lib/` | Stores, encrypted vault, WalletConnect, TON Connect, earn, AI, i18n (15 languages in `lib/i18n.ts`) |
+| `src/` | React-free engine: crypto, chain adapters, transactions, swap, security |
 
-## 6. Sécurité côté appareil (rappel)
+## 6. On-device security (reminder)
 
-- La phrase est chiffrée (AES-256-GCM, clé dérivée du PIN par scrypt) dans un coffre
-  stocké dans SecureStore (Keystore Android).
-- Une copie facultative protégée par la **biométrie du système** permet le
-  déverrouillage rapide.
-- La phrase et les clés ne sont jamais dans l'état global : elles sont déchiffrées
-  le temps de signer, puis effacées.
-- Ne jamais logger, envoyer ou committer un secret (la CI le vérifie).
+- The phrase is encrypted (AES-256-GCM, key derived from the PIN with scrypt)
+  in a vault stored in SecureStore (Android Keystore).
+- An optional copy protected by the **system biometrics** allows quick
+  unlocking.
+- The phrase and keys are never in global state: they are decrypted only for
+  the time it takes to sign, then wiped.
+- Never log, send or commit a secret (the CI checks for it).

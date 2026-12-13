@@ -1,10 +1,10 @@
-# Kalyx Wallet — film vertical
+# Kalyx Wallet: vertical film
 
-Composition Remotion de 60 secondes, 1080 × 1920, 60 images/seconde.
+A 60-second Remotion composition, 1080 × 1920, 60 frames per second.
 
-Les cinq écrans du film sont des captures existantes de `web/public/screens`. Le logo et les couleurs reprennent `ui/KalyxLogo.tsx` et `ui/tokens.ts`. La composition ajoute uniquement la mise en scène, la typographie et l’animation autour de ces images.
+The film's five screens are existing captures from `web/public/screens`. The logo and colors come from `ui/KalyxLogo.tsx` and `ui/tokens.ts`. The composition only adds the staging, typography and animation around these images.
 
-## Démarrer
+## Get started
 
 ```sh
 npm install
@@ -12,11 +12,11 @@ npm run score
 npm run studio
 ```
 
-## Compiler et exporter
+## Build and export
 
 ```sh
 npm run typecheck
 npm run render
 ```
 
-L’export est écrit dans `out/kalyx-wallet-promo.mp4`. La composition `KalyxWalletPromo` se termine exactement à l’image 3 600 ; le score généré est également long de 60 secondes.
+The export is written to `out/kalyx-wallet-promo.mp4`. The `KalyxWalletPromo` composition ends exactly at frame 3,600; the generated score is also 60 seconds long.

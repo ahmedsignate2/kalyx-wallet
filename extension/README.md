@@ -1,94 +1,94 @@
-# Kalyx Wallet — extension de navigateur et tableau de bord web
+# Kalyx Wallet: browser extension and web dashboard
 
-Extension Manifest V3 pour Chromium (Chrome, Brave, Edge), construite avec WXT.
-Elle réutilise le cœur de l'app (`../src` : dérivation des clés, coffre, réseaux,
-adaptateurs EVM / Solana / Bitcoin / TON) ; seuls l'interface et les adaptateurs
-de plateforme sont propres à l'extension.
+A Manifest V3 extension for Chromium (Chrome, Brave, Edge), built with WXT.
+It reuses the app's core (`../src`: key derivation, vault, networks,
+EVM / Solana / Bitcoin / TON adapters); only the interface and the platform
+adapters are specific to the extension.
 
-Le même code sert aussi le **tableau de bord web** (`web/`, publié sur
-app.kalyxwallet.com) : mêmes écrans, mais relié au téléphone et sans aucune clé.
+The same code also serves the **web dashboard** (`web/`, published on
+app.kalyxwallet.com): the same screens, but linked to the phone and holding no key at all.
 
 ```bash
 cd extension
-npm install          # dépendances de l'extension uniquement (pas celles de l'app)
+npm install          # extension dependencies only (not the app's)
 npm run build        # → .output/chrome-mv3
-npm run typecheck    # TypeScript strict
-npm test             # tests unitaires (Vitest, faux navigateur)
-npm run test:smoke   # charge l'extension dans Chromium et parcourt les écrans
-npm run build:web    # tableau de bord web → .output/web (ou KALYX_WEB_OUT)
-npm run test:web     # build de test du tableau de bord + parcours dans Chromium
-npm run icons        # régénère les icônes depuis ../assets/icon.png
+npm run typecheck    # strict TypeScript
+npm test             # unit tests (Vitest, fake browser)
+npm run test:smoke   # loads the extension in Chromium and walks through the screens
+npm run build:web    # web dashboard → .output/web (or KALYX_WEB_OUT)
+npm run test:web     # test build of the dashboard + walkthrough in Chromium
+npm run icons        # regenerates the icons from ../assets/icon.png
 ```
 
-L'identifiant public WalletConnect est fourni au build par la variable
-`WALLETCONNECT_ID` ; il n'est pas écrit dans le dépôt.
+The public WalletConnect ID is provided at build time through the
+`WALLETCONNECT_ID` variable; it isn't written in the repository.
 
-Charger en développement : `chrome://extensions` → « Mode développeur » →
-« Charger l'extension non empaquetée » → `extension/.output/chrome-mv3`.
+Load it for development: `chrome://extensions` → "Developer mode" →
+"Load unpacked" → `extension/.output/chrome-mv3`.
 
-## Deux modes
+## Two modes
 
-- **Portefeuille autonome** : phrase créée ou importée dans l'extension,
-  chiffrée dans un coffre local (scrypt étalonné selon l'appareil + AES-256-GCM),
-  déverrouillé par mot de passe ou passkey.
-- **Compagnon du téléphone** : l'extension se relie à l'app Kalyx par
-  WalletConnect et ne détient aucune clé ; chaque signature est validée sur le
-  téléphone. Un signe de vie régulier permet à l'app d'afficher l'état réel de
-  la connexion (en ligne, silencieuse, expirée).
+- **Standalone wallet**: a phrase created or imported in the extension,
+  encrypted in a local vault (scrypt calibrated to the device + AES-256-GCM),
+  unlocked by password or passkey.
+- **Phone companion**: the extension links to the Kalyx app through
+  WalletConnect and holds no key; every signature is approved on the
+  phone. A regular heartbeat lets the app show the real state of the
+  connection (online, silent, expired).
 
-## Tableau de bord web (`web/`)
+## Web dashboard (`web/`)
 
-- `shim.ts` fournit l'API `browser` de l'extension au-dessus du stockage du
-  navigateur ; `host.ts` branche les modules de l'extension en mode
-  « téléphone seulement » (import ou création de phrase refusés).
-- Liaison seule : QR, bouton « Ouvrir dans l'app » sur téléphone, lien à
-  copier. Déconnexion automatique après 30 minutes d'inactivité.
-- Le build écrit `_headers` (CSP stricte avec Trusted Types, HSTS…) et
+- `shim.ts` provides the extension's `browser` API on top of browser
+  storage; `host.ts` wires the extension's modules in "phone only" mode
+  (importing or creating a phrase is refused).
+- Linking only: QR code, "Open in the app" button on a phone, a link to
+  copy. Automatic sign-out after 30 minutes of inactivity.
+- The build writes `_headers` (strict CSP with Trusted Types, HSTS…) and
   `.well-known/security.txt`.
-- Copilote IA avec la clé de l'utilisateur (DeepSeek, OpenAI, Anthropic,
-  Gemini…) : la clé reste dans le navigateur ; aucune adresse ni phrase de
-  récupération n'est envoyée au fournisseur.
+- AI Copilot with the user's own key (DeepSeek, OpenAI, Anthropic,
+  Gemini…): the key stays in the browser; no address or recovery phrase
+  is ever sent to the provider.
 
-## Ce qui vient de l'app
+## What comes from the app
 
-Le calcul des soldes (`../lib/portfolio/holdings`) et le tri anti-spam de
-l'historique (`../lib/historyTrust`) sont ceux de l'app, partagés tels quels.
-Au build, quelques modules sont remplacés pour l'extension seulement
-(`scripts/registryPlugin.ts`), entre autres :
+Balance computation (`../lib/portfolio/holdings`) and the history's anti-spam
+sorting (`../lib/historyTrust`) are the app's own, shared as is.
+At build time, a few modules are replaced for the extension only
+(`scripts/registryPlugin.ts`), among them:
 
-- le registre des réseaux → `lib/chainRegistry.ts` ;
-- le journal technique de l'app → `lib/noLog.ts` (l'extension ne garde aucun
-  journal).
+- the network registry → `lib/chainRegistry.ts`;
+- the app's technical log → `lib/noLog.ts` (the extension keeps no
+  log).
 
-Aucune clé d'API n'est embarquée : les appels qui en demandent passent par le
-relais Kalyx (Cloudflare). Les soldes natifs passent par des RPC publics.
+No API key is bundled: calls that need one go through the Kalyx relay
+(Cloudflare). Native balances go through public RPCs.
 
-## Pont vers les dApps
+## dApp bridge
 
 ```
-page (dApp) ── inpage.js (monde MAIN : EIP-1193 + EIP-6963, Wallet Standard)
-                 │ window.postMessage (même origine, même fenêtre)
-              relay.js (script isolé, page principale seulement) ── port ──►
-              service worker : origine lue par CHROME, permissions par site,
-              réseau par site, fenêtre d'approbation séparée (approval.html)
+page (dApp) ── inpage.js (MAIN world: EIP-1193 + EIP-6963, Wallet Standard)
+                 │ window.postMessage (same origin, same window)
+              relay.js (isolated script, top frame only) ── port ──►
+              service worker: origin read from CHROME, per-site permissions,
+              per-site network, separate approval window (approval.html)
 ```
 
-`inpage.js` est enregistré dynamiquement (`scripting`) : précédé de
-`inpage-flag.js` quand « Kalyx par défaut » est activé (il prend alors aussi
-`window.ethereum`). Rien n'est contacté tant qu'une page ne s'adresse pas à un
-portefeuille. Les demandes de signature s'ouvrent dans la fenêtre
-d'approbation, avec l'explication de la transaction et un score de risque.
+`inpage.js` is registered dynamically (`scripting`), preceded by
+`inpage-flag.js` when "Kalyx as default" is on (it then also takes
+`window.ethereum`). Nothing is contacted until a page addresses a
+wallet. Signature requests open in the approval window, with an
+explanation of the transaction and a risk score.
 
 ## Interface
 
-- `ui/picker.ts` : sélecteur Kalyx (réseaux, tokens, langues, devises…) qui
-  remplace les `<select>` du navigateur : feuille avec logos, recherche et
-  navigation au clavier.
-- `ui/sheet.ts` : feuilles (bas d'écran sur mobile, fenêtre centrée à partir
-  de 600 px de large).
-- Textes : `ui/i18n.ts` (français, anglais) et `ui/locales/` (13 autres langues).
+- `ui/picker.ts`: the Kalyx picker (networks, tokens, languages, currencies…)
+  that replaces the browser's `<select>`: a sheet with logos, search and
+  keyboard navigation.
+- `ui/sheet.ts`: sheets (bottom of the screen on mobile, a centered window from
+  600 px wide).
+- Texts: `ui/i18n.ts` (French, English) and `ui/locales/` (13 other languages).
 
-## Sécurité
+## Security
 
-Voir [SECURITY.md](../SECURITY.md) et la
-[politique de divulgation](../docs/security/VDP.md).
+See [SECURITY.md](../SECURITY.md) and the
+[disclosure policy](../docs/security/VDP.md).

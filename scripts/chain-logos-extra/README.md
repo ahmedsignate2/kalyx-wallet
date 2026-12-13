@@ -1,16 +1,16 @@
-# Logos de réseau complémentaires
+# Additional network logos
 
-Pastilles 24×24 pour les réseaux que web3icons ne couvre pas. Chaque fichier
-`<id-de-chaîne>.svg` est lu par `scripts/gen-chain-logos.mjs` quand web3icons
-n'a rien pour ce réseau.
+24×24 badges for networks that web3icons doesn't cover. Each
+`<chain-id>.svg` file is read by `scripts/gen-chain-logos.mjs` when web3icons
+has nothing for that network.
 
-Règles : uniquement le logo **officiel** du réseau (jamais redessiné), même
-format que web3icons (carré 24×24 plein, affiché en rond), vérifié à l'œil en
-grand et en 32 px avant ajout.
+Rules: only the network's **official** logo (never redrawn), same format as
+web3icons (full 24×24 square, displayed as a circle), checked by eye at large
+size and at 32 px before being added.
 
-| Réseau | Source | Récupéré |
+| Network | Source | Retrieved |
 |---|---|---|
-| memecore | Symbole extrait du logo SVG officiel (memecore.com, via Brandfetch), sans le texte, sur fond blanc comme l'icône officielle | 2026-10-31 |
+| memecore | Symbol extracted from the official SVG logo (memecore.com, via Brandfetch), without the text, on a white background like the official icon | 2026-10-31 |
 
-Les logos restent la propriété de leurs projets ; ils servent uniquement à
-identifier le réseau dans le portefeuille.
+The logos remain the property of their projects; they are only used to
+identify the network in the wallet.
