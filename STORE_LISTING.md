@@ -1,34 +1,37 @@
-# Kit de listing store — Kalyx Wallet
+# Store listing kit — Kalyx Wallet
 
-Tout le nécessaire pour publier Kalyx sur le Google Play Store (et App Store).
-Les assets graphiques sont dans `assets/store/`.
+Everything needed to publish Kalyx on the Google Play Store (and the App Store).
+The graphic assets are in `assets/store/`.
 
 ---
 
-## 1. Assets graphiques (prêts)
+## 1. Graphic assets (ready)
 
-| Asset | Fichier | Dimensions | Statut |
+| Asset | File | Dimensions | Status |
 |---|---|---|---|
-| Icône de l'app (build) | `assets/icon.png` | 1024×1024 | ✅ |
-| Icône haute-résolution (Play Console) | `assets/store/play-icon-512.png` | 512×512 | ✅ |
-| Adaptive icon Android (avant-plan) | `assets/adaptive-icon.png` | 1024×1024 | ✅ |
-| Adaptive icon Android (fond) | `assets/adaptive-bg.png` | 1024×1024 | ✅ |
+| App icon (build) | `assets/icon.png` | 1024×1024 | ✅ |
+| High-resolution icon (Play Console) | `assets/store/play-icon-512.png` | 512×512 | ✅ |
+| Android adaptive icon (foreground) | `assets/adaptive-icon.png` | 1024×1024 | ✅ |
+| Android adaptive icon (background) | `assets/adaptive-bg.png` | 1024×1024 | ✅ |
 | Splash | `assets/splash.png` | 1024×1024 | ✅ |
-| **Feature graphic** (bannière Play Store) | `assets/store/feature-graphic.png` | **1024×500** | ✅ |
-| Captures d'écran téléphone | `docs/screenshots/` (base, à légender — voir §4) | 1080×1920+ | 🟡 |
+| **Feature graphic** (Play Store banner) | `assets/store/feature-graphic.png` | **1024×500** | ✅ |
+| Phone screenshots | `docs/screenshots/` (base, captions to add — see §4) | 1080×1920+ | 🟡 |
 
-> Régénérer les assets store : `node scripts/gen-store-assets.js` (voir §5).
+> Regenerate the store assets: `node scripts/gen-store-assets.js` (see §5).
 
 ---
 
-## 2. Textes de la fiche (FR)
+## 2. Store copy (FR)
 
-**Nom de l'app :** `Kalyx — Wallet Crypto`
+> The French listing text below is published as is in the French store.
 
-**Description courte** (80 caractères max) :
+
+**App name:** `Kalyx — Wallet Crypto`
+
+**Short description** (80 chars max):
 > Wallet crypto non-custodial : 64 réseaux, swap, staking, dApps. Tes clés, tes cryptos.
 
-**Description complète :**
+**Full description:**
 
 > **Kalyx, ton portefeuille crypto non-custodial, simple et premium.**
 >
@@ -96,43 +99,43 @@ Les assets graphiques sont dans `assets/store/`.
 
 ---
 
-## 4. Plan de captures d'écran (à capturer depuis l'app)
+## 4. Screenshot plan (to capture from the app)
 
-Capture **6 à 8 écrans** (téléphone, portrait, ≥ 1080×1920). Ordre conseillé + légende à ajouter :
+Capture **6 to 8 screens** (phone, portrait, ≥ 1080×1920). Suggested order + caption to add:
 
-1. **Accueil / portefeuille** — solde total + courbe → « Tous tes actifs, en un coup d'œil »
-2. **Liste des réseaux** (avec logos) → « 64 réseaux : ETH, Base, Solana, Bitcoin, TON… »
-3. **Swap** (devis affiché) → « Swap & bridge au meilleur prix »
-4. **Navigateur dApps** (accueil premium) → « Uniswap, OpenSea… dans ton wallet »
-5. **Fenêtre de signature** (TxPreview / approbation) → « Tu vois toujours ce que tu signes »
-6. **Fiche token** (graphique) → « Cours, graphiques et alertes de prix »
-7. **Galerie NFT** → « Ta collection NFT »
-8. **Sécurité** (déverrouillage biométrique / sauvegarde) → « Biométrie, PIN, sauvegarde chiffrée »
-9. **Code de contrainte** → « Forcé de l'ouvrir ? Il ouvre un leurre. »
-10. **Gagner** → « Fais fructifier tes cryptos »
+1. **Home / portfolio** — total balance + chart → "All your assets at a glance"
+2. **Network list** (with logos) → "64 networks: ETH, Base, Solana, Bitcoin, TON…"
+3. **Swap** (quote shown) → "Swap & bridge at the best price"
+4. **dApp browser** (premium home) → "Uniswap, OpenSea… in your wallet"
+5. **Signing window** (TxPreview / approval) → "You always see what you sign"
+6. **Token page** (chart) → "Prices, charts and price alerts"
+7. **NFT gallery** → "Your NFT collection"
+8. **Security** (biometric unlock / backup) → "Biometrics, PIN, encrypted backup"
+9. **Duress code** → "Forced to open it? It opens a decoy."
+10. **Earn** → "Put your crypto to work"
 
-Captures de base déjà disponibles dans `docs/screenshots/` (accueil, marché, swap, explorer, gagner, sécurité, code de contrainte, liste blanche, autorisations, tableau de bord web).
+Base screenshots are already available in `docs/screenshots/` (home, market, swap, explorer, earn, security, duress code, allow list, approvals, web dashboard).
 
-**Comment capturer** : lance l'app (`npm start`), ouvre chaque écran, capture (bouton natif du téléphone). Astuce : utilise un compte de démo avec quelques actifs pour des visuels remplis. Je peux ensuite t'encadrer/ajouter les légendes si tu me transmets les captures brutes.
+**How to capture**: run the app (`npm start`), open each screen and take a screenshot (the phone's native button). Tip: use a demo account with a few assets so the visuals look full. Raw captures can then be framed and captioned.
 
 ---
 
-## 5. Métadonnées Play Console
+## 5. Play Console metadata
 
-- **Catégorie** : Finance
-- **Tags** : crypto, wallet, web3, bitcoin, ethereum, defi, nft
-- **Politique de confidentialité** (obligatoire) : https://kalyxwallet.com/privacy (version anglaise : https://kalyxwallet.com/en/privacy).
-- **Content rating** : questionnaire IARC (app financière, pas de contenu sensible).
-- **Data safety** : Kalyx ne collecte pas de données perso ; clés stockées **localement**, jamais transmises (cf. `PRIVACY.md`).
-- **Coordonnées** : e-mail de support.
+- **Category**: Finance
+- **Tags**: crypto, wallet, web3, bitcoin, ethereum, defi, nft
+- **Privacy policy** (required): https://kalyxwallet.com/privacy (English version: https://kalyxwallet.com/en/privacy).
+- **Content rating**: IARC questionnaire (financial app, no sensitive content).
+- **Data safety**: Kalyx collects no personal data; keys are stored **locally** and never transmitted (see `PRIVACY.md`).
+- **Contact details**: support email.
 
-## 6. Checklist de soumission
-- [x] Icône 512×512
-- [x] Feature graphic 1024×500
-- [ ] 6–8 captures d'écran légendées (§4 — base dans `docs/screenshots/`)
-- [x] Description courte + complète (FR/EN)
-- [x] URL politique de confidentialité en ligne (kalyxwallet.com/privacy)
-- [ ] Questionnaire content rating
-- [ ] Section « Sécurité des données »
-- [ ] Build AAB signé (`npx eas-cli build --profile production --platform android`)
-- [ ] Repasser `EXPO_PUBLIC_APP_STAGE` à `stable` dans `eas.json` à la sortie de bêta
+## 6. Submission checklist
+- [x] 512×512 icon
+- [x] 1024×500 feature graphic
+- [ ] 6–8 captioned screenshots (§4 — base in `docs/screenshots/`)
+- [x] Short + full description (FR/EN)
+- [x] Privacy policy URL online (kalyxwallet.com/privacy)
+- [ ] Content rating questionnaire
+- [ ] "Data safety" section
+- [ ] Signed AAB build (`npx eas-cli build --profile production --platform android`)
+- [ ] Set `EXPO_PUBLIC_APP_STAGE` back to `stable` in `eas.json` when leaving beta
