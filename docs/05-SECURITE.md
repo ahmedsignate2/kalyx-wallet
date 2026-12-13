@@ -1,79 +1,79 @@
-# 5. Risques de sécurité à éviter
+# 5. Security risks to avoid
 
-C'est **le document le plus important**. Dans un wallet non-custodial, une seule faille = fonds perdus, sans recours possible. La règle : **la sécurité prime toujours sur la fonctionnalité et sur le délai.**
+This is **the most important document**. In a non-custodial wallet, a single flaw = lost funds, with no way back. The rule: **security always comes before features and before deadlines.**
 
-## 5.1 Gestion des clés & de la seed
+## 5.1 Key & seed management
 
-| Risque | Contre-mesure |
+| Risk | Countermeasure |
 |--------|---------------|
-| Seed/clé stockée en clair (ex. AsyncStorage) | **Jamais.** Uniquement dans `expo-secure-store` (Keychain/Keystore), + surcouche AES-GCM chiffrée par une clé dérivée du PIN/biométrie. |
-| Clé privée qui traîne en mémoire | La clé en clair n'existe **que pendant la signature**, dans `KeyManager`, puis on la remet à zéro (zeroize `Uint8Array`). Jamais stockée dans un state global. |
-| Seed loggée par erreur | Interdiction absolue de `console.log` sur seed/clé. Lint/règle CI qui bloque. Désactiver les logs en prod. |
-| Seed envoyée sur le réseau | Aucun appel réseau ne doit contenir de secret. À vérifier au proxy (Charles/mitmproxy) : seules des **adresses publiques** partent. |
-| Aléatoire faible à la génération | `react-native-get-random-values` importé **en tout premier**. Ne jamais utiliser `Math.random()` pour de la crypto. |
+| Seed/key stored in clear text (e.g. AsyncStorage) | **Never.** Only in `expo-secure-store` (Keychain/Keystore), + an AES-GCM layer encrypted with a key derived from the PIN/biometrics. |
+| Private key lingering in memory | The clear-text key exists **only during signing**, in `KeyManager`, then it is zeroed (zeroize `Uint8Array`). Never stored in global state. |
+| Seed logged by mistake | Absolute ban on `console.log` of a seed/key. A lint/CI rule blocks it. Logs disabled in production. |
+| Seed sent over the network | No network call may contain a secret. To be checked with a proxy (Charles/mitmproxy): only **public addresses** go out. |
+| Weak randomness at generation | `react-native-get-random-values` imported **first of all**. Never use `Math.random()` for crypto. |
 
-## 5.2 Écrans sensibles (affichage de la seed)
+## 5.2 Sensitive screens (showing the seed)
 
-| Risque | Contre-mesure |
+| Risk | Countermeasure |
 |--------|---------------|
-| Capture / enregistrement d'écran de la seed | `FLAG_SECURE` sur Android, masquage du contenu à l'aperçu multitâche sur iOS, sur les écrans seed/backup uniquement. |
-| Seed copiée dans le presse-papier | Éviter au maximum ; si copie, vider le presse-papier après un court délai et avertir l'utilisateur. |
-| Seed visible en arrière-plan (app switcher) | Écran de garde (overlay/blur) quand l'app passe en arrière-plan. |
-| Utilisateur qui screenshote sa seed « pour la garder » | Avertissement UX explicite : « ne prends pas de photo, écris-la sur papier ». |
+| Screenshot / screen recording of the seed | `FLAG_SECURE` on Android, content hidden in the iOS app switcher preview, on seed/backup screens only. |
+| Seed copied to the clipboard | Avoid it as much as possible; if copied, clear the clipboard after a short delay and warn the user. |
+| Seed visible in the background (app switcher) | Privacy screen (overlay/blur) when the app goes to the background. |
+| A user screenshotting their seed "to keep it" | Explicit UX warning: "don't take a photo, write it on paper". |
 
-## 5.3 Authentification locale
+## 5.3 Local authentication
 
-| Risque | Contre-mesure |
+| Risk | Countermeasure |
 |--------|---------------|
-| PIN trop faible / brute force | Longueur minimale, **délai progressif** et blocage temporaire après N tentatives. PIN stocké **haché** (jamais en clair). |
-| Contournement de la biométrie | La biométrie **débloque** l'accès à la clé de chiffrement stockée dans le secure enclave, elle ne remplace pas le chiffrement. Fallback PIN. |
-| Pas de re-verrouillage | Auto-lock après inactivité + verrouillage au passage en arrière-plan. |
+| Weak PIN / brute force | Minimum length, **progressive delay** and temporary lockout after N attempts. PIN stored **hashed** (never in clear text). |
+| Bypassing biometrics | Biometrics **unlock** access to the encryption key stored in the secure enclave; they don't replace encryption. PIN fallback. |
+| No re-locking | Auto-lock after inactivity + lock when going to the background. |
 
 ## 5.4 Transactions
 
-| Risque | Contre-mesure |
+| Risk | Countermeasure |
 |--------|---------------|
-| Envoi non voulu / erreur de montant | Écran de confirmation obligatoire montrant destinataire, montant, frais, réseau. Rien ne part sans un tap explicite. |
-| Adresse malformée / mauvais réseau | Validation stricte de l'adresse selon la chaîne + checksum EVM. Avertir si adresse jamais utilisée. |
-| Frais de gas aberrants | Estimation + garde-fous (borne max), affichage clair des frais en fiat. |
-| Phishing / mauvaise adresse copiée (clipboard hijacking) | Afficher l'adresse complète à la confirmation, permettre le scan QR, comparer début/fin. |
+| Unintended send / wrong amount | Mandatory confirmation screen showing recipient, amount, fees, network. Nothing goes out without an explicit tap. |
+| Malformed address / wrong network | Strict per-chain address validation + EVM checksum. Warn if the address has never been used. |
+| Absurd gas fees | Estimate + safeguards (maximum cap), fees clearly shown in fiat. |
+| Phishing / wrong copied address (clipboard hijacking) | Show the full address at confirmation, allow QR scanning, compare beginning/end. |
 
-## 5.5 Plateforme & environnement
+## 5.5 Platform & environment
 
-| Risque | Contre-mesure |
+| Risk | Countermeasure |
 |--------|---------------|
-| Appareil rooté / jailbreaké | Détection (phase 5) + avertissement fort ; le secure storage y est moins fiable. |
-| Réseau man-in-the-middle | HTTPS only, épingler les endpoints RPC si possible, rejeter le trafic non chiffré. |
-| App fantôme / clone malveillant | Signature de l'app, distribution via stores officiels uniquement. |
-| Deep links malveillants | Valider et sanitiser tout paramètre entrant par deep link avant action. |
+| Rooted / jailbroken device | Detection (phase 5) + strong warning; secure storage is less reliable there. |
+| Man-in-the-middle network | HTTPS only, pin RPC endpoints if possible, reject unencrypted traffic. |
+| Fake app / malicious clone | App signing, distribution through official stores only. |
+| Malicious deep links | Validate and sanitize every incoming deep-link parameter before acting. |
 
-## 5.6 Chaîne d'approvisionnement (supply chain)
+## 5.6 Supply chain
 
-| Risque | Contre-mesure |
+| Risk | Countermeasure |
 |--------|---------------|
-| Dépendance npm compromise (vol de seed) | Minimiser les dépendances, préférer `@noble`/`@scure` (audités, zéro dépendance). Lockfile commité, `npm audit` en CI, mises à jour contrôlées. |
-| Typosquatting de package | Vérifier chaque nom de package, épingler les versions, review des mises à jour de deps crypto. |
-| Postinstall scripts malveillants | Auditer les scripts d'install, `--ignore-scripts` quand possible. |
+| Compromised npm dependency (seed theft) | Minimize dependencies, prefer `@noble`/`@scure` (audited, zero dependencies). Lockfile committed, `npm audit` in CI, controlled updates. |
+| Package typosquatting | Check every package name, pin versions, review updates of crypto dependencies. |
+| Malicious postinstall scripts | Audit install scripts, `--ignore-scripts` when possible. |
 
-## 5.7 Ce qu'on ne fait JAMAIS
+## 5.7 What we NEVER do
 
-- ❌ Écrire sa propre crypto (chiffrement, courbes, dérivation).
-- ❌ Envoyer une seed/clé à un serveur, même « juste pour un backup ».
-- ❌ Stocker un secret hors du secure storage.
-- ❌ Logger un secret, même en debug.
-- ❌ Mettre de vrais fonds avant un **audit de sécurité externe** (voir phase 5).
+- ❌ Write our own crypto (encryption, curves, derivation).
+- ❌ Send a seed/key to a server, even "just for a backup".
+- ❌ Store a secret outside secure storage.
+- ❌ Log a secret, even in debug.
+- ❌ Hold real funds before an **external security audit** (see phase 5).
 
-## 5.8 Checklist avant toute mise en prod
+## 5.8 Checklist before any production release
 
-État au 3 octobre 2026 (bêta ouverte) :
+Status as of October 3, 2026 (open beta):
 
-- [x] Aucun `console.log` de secret — garde CI « Anti-log de secret ».
-- [ ] Preuve réseau : aucune requête ne contient de clé/seed (à faire avec un proxy d'inspection).
-- [x] Seed exportée = mêmes adresses qu'un wallet de référence — vecteurs de test dans `src/crypto/*.test.ts`.
-- [x] Écrans seed protégés contre capture d'écran (`useNoScreenCapture`).
-- [x] Brute-force PIN limité et testé (horloge murale + monotone, `lib/walletPinLockout.test.ts`).
-- [x] Auto-lock + verrouillage arrière-plan (`ui/AutoLock.tsx`).
-- [ ] `npm audit` propre — alertes restantes via `@walletconnect/web3wallet` (voir [11-CARTE-AUDIT.md](11-CARTE-AUDIT.md), E4).
-- [x] Mise à jour à distance (OTA) : seul du code JavaScript peut être remplacé, et seulement pour les APK de la MÊME version (`runtimeVersion` = version de l'app), sur le canal `production`. Aucune permission ni module natif ne change sans nouvel APK. Publication réservée au compte EAS du projet (2FA obligatoire). À faire : signature de code des mises à jour (expo-updates code signing).
-- [x] Releases publiées avec leur empreinte SHA-256.
-- [ ] Revue de sécurité externe réalisée.
+- [x] No `console.log` of a secret: "Anti-log de secret" CI guard.
+- [ ] Network proof: no request contains a key/seed (to do with an inspection proxy).
+- [x] Exported seed = same addresses as a reference wallet: test vectors in `src/crypto/*.test.ts`.
+- [x] Seed screens protected against screenshots (`useNoScreenCapture`).
+- [x] PIN brute force limited and tested (wall clock + monotonic clock, `lib/walletPinLockout.test.ts`).
+- [x] Auto-lock + background lock (`ui/AutoLock.tsx`).
+- [ ] Clean `npm audit`: remaining alerts via `@walletconnect/web3wallet` (see [11-CARTE-AUDIT.md](11-CARTE-AUDIT.md), E4).
+- [x] Over-the-air (OTA) updates: only JavaScript code can be replaced, and only for APKs of the SAME version (`runtimeVersion` = app version), on the `production` channel. No permission or native module changes without a new APK. Publishing is restricted to the project's EAS account (2FA required). To do: code signing of updates (expo-updates code signing).
+- [x] Releases published with their SHA-256 checksum.
+- [ ] External security review done.

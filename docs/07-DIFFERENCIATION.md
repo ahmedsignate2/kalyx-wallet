@@ -1,58 +1,58 @@
-# 7. Différenciation — « pourquoi quitter MetaMask »
+# 7. Differentiation: "why leave MetaMask"
 
-> 📌 **Document de cadrage d'origine**, conservé pour l'historique des décisions.
-> État réel du projet : [README](../README.md) et le tableau d'avancement de [02-ROADMAP.md](02-ROADMAP.md).
+> 📌 **Original scoping document**, kept as a record of the decisions made.
+> The project's actual state: [README](../README.md) and the progress table in [02-ROADMAP.md](02-ROADMAP.md).
 
-Objectif : ne pas faire « MetaMask avec un autre logo », mais apporter ce que les wallets classiques n'ont pas, **sans jamais casser le modèle non-custodial**. Chaque idée est classée par compatibilité avec ce modèle, puis placée dans la roadmap.
+Goal: not to build "MetaMask with another logo", but to bring what classic wallets don't have, **without ever breaking the non-custodial model**. Each idea is ranked by compatibility with that model, then placed in the roadmap.
 
-## 7.1 Le classement (le plus important)
+## 7.1 The ranking (the most important part)
 
-### ✅ Catégorie A — 100 % client, compatibles non-custodial
-Aucun serveur ne voit de clé, aucune contrainte réglementaire. **C'est là qu'on gagne.**
+### ✅ Category A: 100% client-side, compatible with non-custodial
+No server ever sees a key, no regulatory constraint. **This is where we win.**
 
-| Fonction | Ce que ça apporte | Comment |
+| Feature | What it brings | How |
 |----------|-------------------|---------|
-| **Patrimoine total temps réel** | Vue « compte bancaire » agrégée multi-chain | Somme des soldes × prix (CoinGecko). Déjà en phase 2. |
-| **Détection d'arnaque avant signature** ⭐ | Le vrai différenciateur. Avertir AVANT de signer. | Simulation de transaction + décodage de l'intention (que va-t-il se passer ?), listes de contrats malveillants, alerte sur approbations `approve`/`setApprovalForAll` illimitées. |
-| **Vérification de contrats suspects** | Prévenir les scams token/approval | Réputation de contrat (bases publiques), détection d'approvals dangereux, honeypots. |
-| **Multi-wallets en un clic** | Créer/gérer plusieurs comptes facilement | Dérivation d'index HD supplémentaires (`.../0/1`, `.../0/2`…) sur la même seed. |
-| **Mode débutant / expert** | Simplicité pour les néophytes, contrôle pour les pros | Toggle qui masque/affiche gas avancé, nonce, hex data, réseaux de test. |
-| **Wallet caché (2e PIN)** ⭐ | Déni plausible, façon passphrase Ledger | Une seed « leurre » sous le PIN principal, une seed cachée sous un 2e PIN. Chiffrement séparé. **Réalisé sous la forme du code de contrainte** : un 2e code ouvre un portefeuille leurre (`app/duress.tsx`, `lib/decoyCurtain.ts`). |
-| **Alertes de prix** | Rétention, engagement | Seuils définis par l'utilisateur ; notifications locales (ou push via un service ne voyant que des symboles, jamais de clé). |
-| **UI ultra-fluide façon Revolut** | La première impression | Design system maison + Reanimated. Transversal. |
+| **Real-time total wealth** | An aggregated "bank account" view across chains | Sum of balances × prices (CoinGecko). Already in phase 2. |
+| **Scam detection before signing** ⭐ | The real differentiator. Warn BEFORE signing. | Transaction simulation + intent decoding (what is going to happen?), lists of malicious contracts, alerts on unlimited `approve`/`setApprovalForAll` approvals. |
+| **Suspicious contract checks** | Prevent token/approval scams | Contract reputation (public databases), detection of dangerous approvals, honeypots. |
+| **Multiple wallets in one tap** | Create/manage several accounts easily | Deriving extra HD indexes (`.../0/1`, `.../0/2`…) from the same seed. |
+| **Beginner / expert mode** | Simplicity for newcomers, control for pros | A toggle that hides/shows advanced gas, nonce, hex data, testnets. |
+| **Hidden wallet (2nd PIN)** ⭐ | Plausible deniability, like a Ledger passphrase | A "decoy" seed under the main PIN, a hidden seed under a 2nd PIN. Separate encryption. **Built as the duress code**: a 2nd code opens a decoy wallet (`app/duress.tsx`, `lib/decoyCurtain.ts`). |
+| **Price alerts** | Retention, engagement | User-defined thresholds; local notifications (or push through a service that only sees symbols, never a key). |
+| **Ultra-smooth Revolut-style UI** | The first impression | In-house design system + Reanimated. Cross-cutting. |
 
-### ⚠️ Catégorie B — possibles via prestataire tiers, restent non-custodial
-Tu ne prends jamais la clé de l'utilisateur, mais tu ajoutes une **dépendance externe et du risque smart-contract**. À faire proprement, tard.
+### ⚠️ Category B: possible through a third-party provider, still non-custodial
+You never take the user's key, but you add an **external dependency and smart-contract risk**. To be done properly, late.
 
-| Fonction | Réalité |
+| Feature | Reality |
 |----------|---------|
-| **Swap (même chaîne + cross-chain)** | Via agrégateurs : 0x / 1inch / LiFi / Socket (EVM), Jupiter (Solana). L'utilisateur signe lui-même. Risque : dépendance API + contrats des agrégateurs + slippage/MEV. |
-| **Staking intégré** | Via contrats de *liquid staking* (ex. Lido) ou staking natif. Non-custodial mais expose au **risque de smart contract** — à présenter avec des avertissements clairs. |
+| **Swap (same chain + cross-chain)** | Through aggregators: 0x / 1inch / LiFi / Socket (EVM), Jupiter (Solana). The user signs themselves. Risk: API dependency + aggregator contracts + slippage/MEV. |
+| **Built-in staking** | Through *liquid staking* contracts (e.g. Lido) or native staking. Non-custodial but exposed to **smart-contract risk**: to be presented with clear warnings. |
 
-### 🚨 Catégorie C — casse le modèle non-custodial / très régulé
-Faisable **uniquement via un partenaire régulé**, avec **KYC** et souvent une **licence**. Ce n'est plus « une app », c'est un produit financier régulé. À isoler tout à la fin, en optionnel, et à ne surtout pas mélanger avec le cœur non-custodial.
+### 🚨 Category C: breaks the non-custodial model / heavily regulated
+Doable **only through a regulated partner**, with **KYC** and often a **license**. This is no longer "an app", it's a regulated financial product. To be isolated at the very end, as an option, and never mixed with the non-custodial core.
 
-| Fonction | Pourquoi c'est un autre monde |
+| Feature | Why it's a different world |
 |----------|-------------------------------|
-| **Achat / vente fiat in-app** | Nécessite un on/off-ramp régulé (MoonPay, Ramp, Transak). KYC obligatoire, données perso, conformité AML. Le prestataire est custodial de son côté. |
-| **Cartes virtuelles** | Nécessite un émetteur régulé + licence + KYC + conformité. Chantier juridique majeur, pas juste technique. |
+| **In-app fiat buy / sell** | Requires a regulated on/off-ramp (MoonPay, Ramp, Transak). Mandatory KYC, personal data, AML compliance. The provider is custodial on its side. |
+| **Virtual cards** | Requires a regulated issuer + license + KYC + compliance. A major legal project, not just a technical one. |
 
-> **Règle :** les catégories B et C n'entrent **jamais** en contact avec la seed/clé. Elles vivent dans des modules isolés, activables/désactivables, et n'existent qu'une fois le cœur (A) solide et audité.
+> **Rule:** categories B and C **never** come into contact with the seed/key. They live in isolated modules that can be turned on or off, and only exist once the core (A) is solid and audited.
 
-## 7.2 Où ça s'insère dans la roadmap (mise à jour)
+## 7.2 Where this fits in the roadmap (updated)
 
-- **Phase 2** : patrimoine total temps réel (déjà prévu).
-- **Phase 2/3** : ⭐ détection d'arnaque avant signature + vérif de contrats — à prioriser, c'est le différenciateur n°1.
-- **Phase 5** : multi-wallets en un clic, mode débutant/expert, **wallet caché (2e PIN)**, alertes de prix.
-- **Phase 6 (nouvelle, « écosystème »)** : swap, staking (catégorie B).
-- **Phase 7 (nouvelle, « régulé », optionnelle)** : achat/vente fiat, cartes (catégorie C) — seulement avec partenaire régulé et cadrage juridique.
+- **Phase 2**: real-time total wealth (already planned).
+- **Phase 2/3**: ⭐ scam detection before signing + contract checks: to prioritize, it's differentiator no. 1.
+- **Phase 5**: multiple wallets in one tap, beginner/expert mode, **hidden wallet (2nd PIN)**, price alerts.
+- **Phase 6 (new, "ecosystem")**: swap, staking (category B).
+- **Phase 7 (new, "regulated", optional)**: fiat buy/sell, cards (category C), only with a regulated partner and a legal framework.
 
-## 7.3 Le vrai avantage concurrentiel
+## 7.3 The real competitive advantage
 
-Si je devais parier sur **une seule** chose qui fait quitter MetaMask, ce serait la **détection d'arnaque avant signature** : montrer en clair « cette transaction va vider ton wallet » *avant* le tap. C'est là que MetaMask est faible et que les utilisateurs se font vider. Combiné à l'**UX Revolut**, c'est un positionnement fort : *« le wallet qui te protège et que tu comprends »*.
+If I had to bet on **one single** thing that makes people leave MetaMask, it would be **scam detection before signing**: showing in plain words "this transaction will empty your wallet" *before* the tap. That's where MetaMask is weak and where users get drained. Combined with **Revolut-style UX**, it's a strong position: *"the wallet that protects you and that you understand"*.
 
-## 7.4 Note technologie : React Native vs Flutter
+## 7.4 Technology note: React Native vs Flutter
 
-- On **reste sur React Native/Expo** pour ce projet. Raison : l'écosystème crypto JS est **mûr et audité** (`@noble`/`@scure`, `ethers`, `@solana/web3.js`, `@scure/btc-signer`). En Dart/Flutter, l'outillage crypto multi-chain est plus pauvre → plus de code custom = plus de risque sur un wallet.
-- Flutter a un rendu superbe et de bonnes perfs, beaucoup de fintechs l'utilisent — **mais** leurs fintechs ne signent pas des transactions blockchain côté client.
-- **Conclusion :** on garde Flutter en « option à réévaluer » plus tard si le besoin UI devient un facteur limitant. Ce n'est pas une décision à prendre maintenant, et ça ne doit pas retarder le MVP.
+- We **stay on React Native/Expo** for this project. Reason: the JS crypto ecosystem is **mature and audited** (`@noble`/`@scure`, `ethers`, `@solana/web3.js`, `@scure/btc-signer`). In Dart/Flutter, multi-chain crypto tooling is poorer → more custom code = more risk for a wallet.
+- Flutter renders beautifully and performs well, many fintechs use it, **but** those fintechs don't sign blockchain transactions on the client.
+- **Conclusion:** we keep Flutter as an "option to reassess" later if UI needs become a limiting factor. It's not a decision to make now, and it must not delay the MVP.
