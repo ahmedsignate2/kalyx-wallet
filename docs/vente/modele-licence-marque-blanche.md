@@ -1,74 +1,74 @@
-# Kalyx Wallet — Modèle de licence en marque blanche
+# Kalyx Wallet — White-label license template
 
-9 octobre 2026 · KALYX (Ahamed Signate)
+October 9, 2026 · KALYX (Ahamed Signate)
 
-Modèle de travail, à faire relire par un avocat avant signature. Les crochets \[…\] sont à négocier.
+Working template, to be reviewed by a lawyer before signing. The brackets \[…\] are to be negotiated.
 
-## 1. Parties, objet et définitions
+## 1. Parties, purpose and definitions
 
-Entre KALYX (Ahamed Signate), \[adresse, numéro d'immatriculation\], ci-après le « Concédant », et \[société\], \[adresse, immatriculation\], ci-après le « Licencié ».
+Between KALYX (Ahamed Signate), \[address, registration number\], hereinafter the "Licensor", and \[company\], \[address, registration\], hereinafter the "Licensee".
 
-**Objet.** Le Concédant accorde au Licencié le droit d'utiliser le Logiciel pour publier, sous la marque du Licencié, un portefeuille crypto non-custodial destiné à ses propres utilisateurs.
+**Purpose.** The Licensor grants the Licensee the right to use the Software to publish, under the Licensee's brand, a non-custodial crypto wallet intended for its own users.
 
-**Définitions.**
+**Definitions.**
 
-- **Logiciel** : le code source et les assets originaux de Kalyx Wallet (app, tableau de bord web, mini-app Telegram), dans la version \[v1.0.0-8\] et les mises à jour livrées pendant la durée du contrat.
-- **Produit dérivé** : l'application publiée par le Licencié à partir du Logiciel, sous sa propre marque.
-- **Territoire** : \[monde entier / pays listés\].
-- **Exclusivité** : \[non exclusive / exclusive sur le territoire ou le secteur suivant : …\].
+- **Software**: the source code and original assets of Kalyx Wallet (app, web dashboard, Telegram mini app), in version \[v1.0.0-8\] and the updates delivered during the term of the contract.
+- **Derived Product**: the application published by the Licensee from the Software, under its own brand.
+- **Territory**: \[worldwide / listed countries\].
+- **Exclusivity**: \[non-exclusive / exclusive in the following territory or sector: …\].
 
-## 2. Droits concédés et restrictions
+## 2. Rights granted and restrictions
 
-**Le Licencié peut :**
+**The Licensee may:**
 
-1. modifier le Logiciel et l'adapter à sa marque (nom, logo, couleurs, textes) ;
-2. compiler et distribuer le Produit dérivé sous forme binaire (APK, stores, version web) à ses utilisateurs ;
-3. percevoir à son profit les frais de swap configurés dans le Produit dérivé.
+1. modify the Software and adapt it to its brand (name, logo, colors, texts);
+2. compile and distribute the Derived Product in binary form (APK, stores, web version) to its users;
+3. collect for its own benefit the swap fees configured in the Derived Product.
 
-**Le Licencié ne peut pas :**
+**The Licensee may not:**
 
-1. revendre, sous-licencier ou publier le code source, en tout ou en partie ;
-2. utiliser le nom « Kalyx », son logo ou son identité visuelle, sauf accord écrit ;
-3. présenter le Produit dérivé comme audité ou approuvé par le Concédant ;
-4. transférer la licence à un tiers sans l'accord écrit du Concédant.
+1. resell, sublicense or publish the source code, in whole or in part;
+2. use the name "Kalyx", its logo or its visual identity, except with written agreement;
+3. present the Derived Product as audited or approved by the Licensor;
+4. transfer the license to a third party without the Licensor's written agreement.
 
-**Propriété.** Le Concédant reste propriétaire du Logiciel. Les modifications faites par le Licencié lui appartiennent, sans droit sur le code d'origine qu'elles contiennent.
+**Ownership.** The Licensor remains the owner of the Software. Modifications made by the Licensee belong to it, without any right over the original code they contain.
 
-## 3. Prix, paiement, livraison et support
+## 3. Price, payment, delivery and support
 
-| Élément | Conditions |
+| Item | Terms |
 | --- | --- |
-| Droit d'entrée | \[… € HT\], payable à la signature |
-| Redevance | \[… € HT par mois\] ou \[… % des frais de swap perçus\], déclarés chaque mois |
-| Livraison | Accès au dépôt de code sous \[10\] jours après le paiement du droit d'entrée |
-| Mises à jour | Correctifs de sécurité pendant \[12\] mois ; nouvelles fonctions \[incluses / sur devis\] |
-| Support | \[…\] heures par mois, réponse sous \[2\] jours ouvrés, par e-mail ou Telegram |
-| Mise en place | Aide à la première publication (build, signature, clés d'API) : \[incluse / … €\] |
+| Entry fee | \[… € excl. VAT\], payable on signing |
+| Royalty | \[… € excl. VAT per month\] or \[… % of swap fees collected\], declared every month |
+| Delivery | Access to the code repository within \[10\] days of payment of the entry fee |
+| Updates | Security fixes for \[12\] months; new features \[included / on quote\] |
+| Support | \[…\] hours per month, response within \[2\] business days, by email or Telegram |
+| Setup | Help with the first release (build, signing, API keys): \[included / … €\] |
 
-Retard de paiement : pénalités au taux légal et suspension des mises à jour après \[30\] jours.
+Late payment: penalties at the statutory rate and suspension of updates after \[30\] days.
 
-## 4. Composants tiers, sécurité et responsabilité
+## 4. Third-party components, security and liability
 
-**Composants tiers.** Les bibliothèques open source restent sous leurs propres licences. Le Licencié signe directement sa licence WalletConnect avec Reown, affiche la mention « Portions © 2025 Reown, Inc. » et souscrit, le cas échéant, l'offre payante de Reown (Pro, 890 $/an) : l'offre gratuite couvre un wallet self-custodial jusqu'à 2,5 millions d'appels RPC par mois, au-delà desquels le service WalletConnect est coupé. Il crée ses propres clés d'API (Alchemy, Etherscan, Helius, LI.FI, CoinGecko).
+**Third-party components.** Open source libraries remain under their own licenses. The Licensee signs its WalletConnect license directly with Reown, displays the notice "Portions © 2025 Reown, Inc." and, where applicable, subscribes to Reown's paid plan (Pro, $890/year): the free plan covers a self-custodial wallet up to 2.5 million RPC calls per month, beyond which the WalletConnect service is cut off. It creates its own API keys (Alchemy, Etherscan, Helius, LI.FI, CoinGecko).
 
-**Sécurité.** Le Logiciel est non-custodial : ni le Concédant ni le Licencié ne détiennent les clés des utilisateurs. Le Logiciel n'a pas fait l'objet d'un audit externe ; le Licencié décide s'il en commande un avant de publier. Le Concédant signale au Licencié toute faille connue sous \[72\] heures.
+**Security.** The Software is non-custodial: neither the Licensor nor the Licensee holds users' keys. The Software has not undergone an external audit; the Licensee decides whether to commission one before publishing. The Licensor notifies the Licensee of any known flaw within \[72\] hours.
 
-**Responsabilité.** Le Logiciel est fourni « en l'état ». Le Concédant n'est pas responsable des pertes d'actifs numériques des utilisateurs du Produit dérivé. Sa responsabilité totale est plafonnée aux sommes reçues au titre du contrat pendant les \[12\] derniers mois.
+**Liability.** The Software is provided "as is". The Licensor is not liable for losses of digital assets by users of the Derived Product. Its total liability is capped at the sums received under the contract during the last \[12\] months.
 
-**Conformité.** Le Licencié est seul responsable de la conformité du Produit dérivé dans les pays où il le distribue (réglementation crypto, frais de swap, protection des consommateurs, données personnelles).
+**Compliance.** The Licensee is solely responsible for the compliance of the Derived Product in the countries where it distributes it (crypto regulation, swap fees, consumer protection, personal data).
 
-## 5. Durée, résiliation, droit applicable, signatures
+## 5. Term, termination, governing law, signatures
 
-**Durée.** \[24\] mois à compter de la signature, renouvelable par périodes de \[12\] mois sauf préavis de \[3\] mois.
+**Term.** \[24\] months from signing, renewable for periods of \[12\] months unless \[3\] months' notice is given.
 
-**Résiliation.** Chaque partie peut résilier en cas de manquement non corrigé sous \[30\] jours après mise en demeure. Après résiliation, le Licencié cesse de distribuer de nouvelles versions ; les utilisateurs gardent l'accès à leurs fonds, leurs clés étant sur leur appareil.
+**Termination.** Either party may terminate in the event of a breach not remedied within \[30\] days of formal notice. After termination, the Licensee stops distributing new versions; users keep access to their funds, since their keys are on their device.
 
-**Confidentialité.** Le code source et les conditions du contrat sont confidentiels pendant la durée du contrat et \[5\] ans après.
+**Confidentiality.** The source code and the terms of the contract are confidential for the term of the contract and \[5\] years after.
 
-**Droit applicable.** Droit \[français\] ; tribunaux de \[…\] compétents.
+**Governing law.** \[French\] law; the courts of \[…\] have jurisdiction.
 
-| Pour le Concédant | Pour le Licencié |
+| For the Licensor | For the Licensee |
 | --- | --- |
-| KALYX (Ahamed Signate) | \[Nom, fonction\] |
-| Date : | Date : |
-| Signature : | Signature : |
+| KALYX (Ahamed Signate) | \[Name, title\] |
+| Date: | Date: |
+| Signature: | Signature: |

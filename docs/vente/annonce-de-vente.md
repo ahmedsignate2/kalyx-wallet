@@ -1,64 +1,64 @@
-# Kalyx Wallet — Annonce de vente
+# Kalyx Wallet — Sale listing
 
-9 octobre 2026 · KALYX (Ahamed Signate)
+October 9, 2026 · KALYX (Ahamed Signate)
 
-Deux textes prêts à coller ; les crochets \[…\] sont à compléter avec tes chiffres.
+Two texts ready to paste; the brackets \[…\] are to be filled in with your figures.
 
-## Annonce complète (Acquire.com, Flippa)
+## Full listing (Acquire.com, Flippa)
 
-**Titre** : Kalyx Wallet — portefeuille crypto non-custodial multi-chaînes (64 réseaux), app Android + web + Telegram, code propriétaire complet
+**Title**: Kalyx Wallet — multi-chain non-custodial crypto wallet (64 networks), Android app + web + Telegram, complete proprietary code
 
-**En une phrase** : un portefeuille crypto prêt à lancer, où les clés restent sur le téléphone et chaque signature est expliquée avant d'être donnée.
+**In one sentence**: a launch-ready crypto wallet where keys stay on the phone and every signature is explained before it is given.
 
-**Ce que vous achetez**
+**What you are buying**
 
-- Le code source complet (TypeScript, Expo / React Native), sous licence propriétaire, avec tous les droits.
-- Une app Android en bêta publique, un tableau de bord web, une mini-app Telegram et un bot Telegram.
-- La marque Kalyx, le domaine kalyxwallet.com, le projet de build EAS, la clé de signature et la chaîne de publication automatique.
+- The complete source code (TypeScript, Expo / React Native), under a proprietary license, with all rights.
+- An Android app in public beta, a web dashboard, a Telegram mini app and a Telegram bot.
+- The Kalyx brand, the kalyxwallet.com domain, the EAS build project, the signing key and the automated release pipeline.
 
-**Produit**
+**Product**
 
-- 64 réseaux en un seul solde : Bitcoin, Ethereum et ses Layer 2, Solana, TON.
-- Swap et bridge (LI.FI, Relay, Jupiter, STON.fi), staking (Aave, Lido, Jito, Tonstakers…).
-- WalletConnect v2, TON Connect, navigateur de dApps, révocation groupée des autorisations.
-- 15 langues, copilote IA avec la clé de l'utilisateur.
+- 64 networks in a single balance: Bitcoin, Ethereum and its Layer 2s, Solana, TON.
+- Swap and bridge (LI.FI, Relay, Jupiter, STON.fi), staking (Aave, Lido, Jito, Tonstakers…).
+- WalletConnect v2, TON Connect, dApp browser, bulk approval revocation.
+- 15 languages, AI copilot using the user's own key.
 
-**Sécurité** : coffre AES-256-GCM, code de contrainte (portefeuille leurre), liste blanche avec délai de 24 h, Anti-Drainer, détection des adresses sosies. Aucun audit externe à ce jour.
+**Security**: AES-256-GCM vault, duress code (decoy wallet), allow list with a 24-hour delay, Anti-Drainer, look-alike address detection. No external audit to date.
 
-**Qualité** : environ 2 800 tests automatisés, typage strict, trois audits internes, releases signées avec empreinte SHA-256.
+**Quality**: about 2,800 automated tests, strict typing, three internal audits, signed releases with SHA-256 fingerprints.
 
-**Modèle** : frais de 0,5 % sur les swaps (0,6 % ETH/BTC, ≈ 2 % tout compris sur l'or). Utilisateurs : \[…\]. Revenus à ce jour : \[…\]. Coûts mensuels : \[…\].
+**Model**: 0.5 % fee on swaps (0.6 % ETH/BTC, ≈ 2 % all-in on gold). Users: \[…\]. Revenue to date: \[…\]. Monthly costs: \[…\].
 
-**Pourquoi je vends** : \[…\].
+**Why I'm selling**: \[…\].
 
-**Inclus** : passation technique de \[…\] semaines.
+**Included**: technical handover of \[…\] weeks.
 
-**Prix demandé** : \[…\] (ouvert aux offres, possibilité de licence en marque blanche à la place d'une vente).
+**Asking price**: \[…\] (open to offers; a white-label license is possible instead of a sale).
 
-## Version courte (message direct)
+## Short version (direct message)
 
-Objet : Rachat ou licence — Kalyx Wallet, wallet non-custodial 64 réseaux
+Subject: Acquisition or license — Kalyx Wallet, 64-network non-custodial wallet
 
-Bonjour \[prénom\],
+Hello \[first name\],
 
-J'ai construit Kalyx Wallet, un portefeuille crypto non-custodial pour Android, avec tableau de bord web et mini-app Telegram. Il gère 64 réseaux (EVM, Bitcoin, Solana, TON), le swap, le staking, WalletConnect et TON Connect, en 15 langues. Il intègre aussi des protections rares : code de contrainte, liste blanche à 24 h, simulation Anti-Drainer.
+I built Kalyx Wallet, a non-custodial crypto wallet for Android, with a web dashboard and a Telegram mini app. It supports 64 networks (EVM, Bitcoin, Solana, TON), swaps, staking, WalletConnect and TON Connect, in 15 languages. It also includes rare protections: a duress code, a 24-hour allow list, Anti-Drainer simulation.
 
-Le code est complet et propriétaire, couvert par environ 2 800 tests, avec une chaîne de release outillée (build local ou EAS, mises à jour OTA). Je cherche un repreneur, ou un partenaire pour une licence en marque blanche.
+The code is complete and proprietary, covered by about 2,800 tests, with a tooled release pipeline (local or EAS build, OTA updates). I'm looking for a buyer, or a partner for a white-label license.
 
-Seriez-vous ouvert à un appel de 20 minutes pour une démo ? Je peux envoyer le dossier technique sous accord de confidentialité.
+Would you be open to a 20-minute call for a demo? I can send the technical file under an NDA.
 
 \[Signature\] — kalyxwallet.com
 
-## Acheteurs directs à contacter
+## Direct buyers to contact
 
-Les acheteurs les plus probables sont ceux pour qui Kalyx évite un an de développement.
+The most likely buyers are those for whom Kalyx saves a year of development.
 
-| Profil | Ce qu'il y gagne | Argument à mettre en avant |
+| Profile | What they gain | Selling point |
 | --- | --- | --- |
-| Exchanges régionaux sans app de wallet | Un wallet à leur marque, vite | Marque blanche, 15 langues, TON et EVM |
-| Projets de l'écosystème TON | Un wallet TON + EVM complet | TON Connect, STON.fi, Tonstakers, mini-app Telegram |
-| Agrégateurs de swap ou de bridge | Du volume capté dans l'app | Frais de 0,5 %, swap intégré |
-| Fintech et néobanques qui ajoutent la crypto | Un module non-custodial prêt | Clés sur l'appareil, aucun serveur de clés |
-| Studios et agences Web3 | Une base pour leurs clients | Code propre, tests, chaîne de release |
+| Regional exchanges without a wallet app | A wallet under their brand, fast | White label, 15 languages, TON and EVM |
+| TON ecosystem projects | A complete TON + EVM wallet | TON Connect, STON.fi, Tonstakers, Telegram mini app |
+| Swap or bridge aggregators | Volume captured in the app | 0.5 % fee, built-in swap |
+| Fintechs and neobanks adding crypto | A ready non-custodial module | Keys on the device, no key server |
+| Web3 studios and agencies | A base for their clients | Clean code, tests, release pipeline |
 
-Ordre conseillé : publier sur Acquire.com, puis envoyer la version courte à 10 contacts par profil ; le dossier technique n'est remis que sous accord de confidentialité.
+Suggested order: publish on Acquire.com, then send the short version to 10 contacts per profile; the technical file is only handed over under an NDA.
