@@ -1,129 +1,129 @@
-# Carte d'audit — Kalyx
+# Audit map — Kalyx
 
-**But :** savoir ce qui a été vérifié et ce qui reste. Un audit est terminé quand
-toutes les lignes sont ✅. Chaque type de faille trouvé reçoit, si possible, une
-**garde automatique** (test ou contrôle CI) qui l'empêche de revenir.
+**Goal:** know what has been checked and what remains. An audit is finished when
+every row is ✅. Each type of flaw found gets, where possible, an
+**automatic guard** (test or CI check) that stops it from coming back.
 
-Statuts : ✅ vérifié · ⚠️ vérifié en partie / réserve connue · ⬜ à vérifier ·
-🛡️ protégé par une garde automatique.
+Statuses: ✅ checked · ⚠️ partly checked / known caveat · ⬜ to check ·
+🛡️ protected by an automatic guard.
 
-Priorité : **P0** perte de fonds ou de secret · **P1** fausse information avant
-signature, fuite de donnée · **P2** fonctionnement, confort.
+Priority: **P0** loss of funds or of a secret · **P1** false information before
+signing, data leak · **P2** functionality, comfort.
 
 ---
 
-## A. Entrées externes (tout ce qui arrive de l'extérieur)
+## A. External inputs (everything that comes from outside)
 
-| # | Surface | Fichiers | Prio | Statut | Notes |
+| # | Surface | Files | Prio | Status | Notes |
 |---|---|---|---|---|---|
-| A1 | Liens profonds `kalyx://`, `wc:`, `ethereum:`, `bitcoin:`, `solana:`, `ton://`, liens https | `ui/DeepLinks.tsx`, `app/+native-intent.tsx` | P0 | ✅ 🛡️ | Aucun lien n'ouvre un écran directement (e401228). Verrouillé : mis en attente. |
-| A2 | Scan de QR | `app/scan.tsx`, `src/domain/qr/parse.ts`, `lib/paymentIntent.ts` | P0 | ⬜ | Jeton résolu sur la chaîne (vu) ; cas limites du parseur à revoir. |
-| A3 | Navigateur dApps — fournisseur EVM | `app/(tabs)/browser.tsx`, `lib/dappProvider.ts` | P0 | ✅ 🛡️ | Jeton de page contre les iframes, https obligatoire, adresse EVM, Chain ID de la demande. |
-| A4 | Navigateur dApps — pont TON | `src/domain/tonconnect/jsBridge.ts` | P0 | ✅ 🛡️ | Jeton de page, manifeste = page. |
-| A5 | WalletConnect (sessions, requêtes) | `lib/walletconnect.ts`, `ui/WalletConnectHost.tsx` | P0 | ⚠️ | Adresses par espace de noms, `from` = compte actif, EIP-712 autre réseau signalé. SDK `web3wallet` à migrer (dépendance `elliptic` vulnérable, non utilisée pour nos clés). |
-| A6 | TON Connect (pont HTTP / SSE et navigateur) | `lib/tonconnect/store.ts`, `ui/TonConnectHost.tsx` | P0 | ✅ 🛡️ | Messages chiffrés et authentifiés, `from` / réseau / échéance vérifiés, compte revérifié à la signature. **Corrigé :** sans émulation, un transfert de jetons ou de NFT caché dans les données était signable ; maintenant décodé localement (`src/domain/tonconnect/payload.ts`) et bloqué. `restoreConnection` limité au portefeuille de la session. |
-| A7 | WalletConnect Pay | `lib/walletconnectPay.ts`, `app/pay.tsx` | P0 | ⚠️ | Méthodes et réseaux en liste fermée. **Réserve :** la signature n'est pas comparée au montant choisi. |
-| A8 | Solana Pay (transaction construite par un serveur) | `app/solana-request.tsx` | P0 | ✅ | Décodée avant signature, adresse Solana correcte (e401228). |
-| A9 | Assistant IA (actions proposées) | `lib/aiActions.ts`, `components/ai/*`, `ui/CopilotSheet.tsx` | P1 | ✅ 🛡️ | Liste blanche d'écrans et de paramètres. Outils du copilote (`lib/copilotTools.ts`) à revoir. |
-| A10 | Presse-papiers (coller une adresse) | `app/send.tsx` | P1 | ⬜ | Empoisonnement d'adresse, adresses sosies. |
-| A11 | Import de phrase / clé | `app/import*.tsx`, `src/domain/keys` | P0 | ⚠️ | Classification des phrases vérifiée ; saisie protégée contre la capture. |
-| A12 | Restauration de sauvegarde (Drive / fichier) | `src/domain/backup`, `app/restore-drive.tsx`, `lib/googleDrive.ts` | P0 | ✅ | Phrases TON acceptées, portefeuilles supplémentaires importés. OAuth Drive à revoir (⬜). |
+| A1 | Deep links `kalyx://`, `wc:`, `ethereum:`, `bitcoin:`, `solana:`, `ton://`, https links | `ui/DeepLinks.tsx`, `app/+native-intent.tsx` | P0 | ✅ 🛡️ | No link opens a screen directly (e401228). Locked: queued. |
+| A2 | QR scanning | `app/scan.tsx`, `src/domain/qr/parse.ts`, `lib/paymentIntent.ts` | P0 | ⬜ | Token resolved on-chain (seen); parser edge cases to review. |
+| A3 | dApp browser — EVM provider | `app/(tabs)/browser.tsx`, `lib/dappProvider.ts` | P0 | ✅ 🛡️ | Page token against iframes, https required, EVM address, Chain ID of the request. |
+| A4 | dApp browser — TON bridge | `src/domain/tonconnect/jsBridge.ts` | P0 | ✅ 🛡️ | Page token, manifest = page. |
+| A5 | WalletConnect (sessions, requests) | `lib/walletconnect.ts`, `ui/WalletConnectHost.tsx` | P0 | ⚠️ | Addresses per namespace, `from` = active account, EIP-712 on another network flagged. `web3wallet` SDK to migrate (vulnerable `elliptic` dependency, not used for our keys). |
+| A6 | TON Connect (HTTP / SSE bridge and browser) | `lib/tonconnect/store.ts`, `ui/TonConnectHost.tsx` | P0 | ✅ 🛡️ | Encrypted, authenticated messages; `from` / network / deadline checked; account re-checked at signing. **Fixed:** without emulation, a jetton or NFT transfer hidden in the payload could be signed; now decoded locally (`src/domain/tonconnect/payload.ts`) and blocked. `restoreConnection` limited to the session's wallet. |
+| A7 | WalletConnect Pay | `lib/walletconnectPay.ts`, `app/pay.tsx` | P0 | ⚠️ | Methods and networks in a closed list. **Caveat:** the signature is not compared with the chosen amount. |
+| A8 | Solana Pay (transaction built by a server) | `app/solana-request.tsx` | P0 | ✅ | Decoded before signing, correct Solana address (e401228). |
+| A9 | AI assistant (proposed actions) | `lib/aiActions.ts`, `components/ai/*`, `ui/CopilotSheet.tsx` | P1 | ✅ 🛡️ | Allow list of screens and parameters. Copilot tools (`lib/copilotTools.ts`) to review. |
+| A10 | Clipboard (pasting an address) | `app/send.tsx` | P1 | ⬜ | Address poisoning, look-alike addresses. |
+| A11 | Phrase / key import | `app/import*.tsx`, `src/domain/keys` | P0 | ⚠️ | Phrase classification checked; input protected against screen capture. |
+| A12 | Backup restore (Drive / file) | `src/domain/backup`, `app/restore-drive.tsx`, `lib/googleDrive.ts` | P0 | ✅ | TON phrases accepted, additional wallets imported. Drive OAuth to review (⬜). |
 
-## B. Données distantes (peuvent mentir)
+## B. Remote data (can lie)
 
-| # | Source | Prio | Statut | Notes |
+| # | Source | Prio | Status | Notes |
 |---|---|---|---|---|
-| B1 | Devis d'échange LI.FI / Jupiter → transaction à signer | P0 | ✅ 🛡️ | `src/domain/swap/guard.ts` : contrat et autorisation LI.FI officiels par réseau, réseau, jeton, montant, réception chez soi ; Solana : payé par nous. Revérifié au moment de signer. Testé sur devis réels. |
-| B2 | Earn / staking (transactions construites) | P0 | ✅ 🛡️ | Contrats directs codés en dur (Aave, Lido, Benqi) ; routes LI.FI passées au même contrôle que B1. |
-| B3 | Métadonnées de jetons (nom, symbole, décimales) | P1 | ⬜ | Usurpation de symbole, faux USDC, décimales. |
-| B4 | Historique (spam, empoisonnement d'adresse) | P1 | ⬜ | `lib/historySpam.ts`. |
-| B5 | NFT (métadonnées, images) | P2 | ⬜ | |
-| B6 | RPC et réseaux personnalisés | P1 | ⬜ | `lib/customChainsStore.ts` : un RPC peut mentir sur solde, gas, simulation. |
-| B7 | Jetons personnalisés | P1 | ⬜ | `lib/customTokensStore.ts`. |
-| B8 | GoPlus, simulation | P1 | ✅ | Raisons traduites ; une panne ne doit pas afficher « sûr » (à revérifier ⬜). |
-| B9 | Résolution ENS / DNS TON | P1 | ⬜ | Afficher l'adresse résolue avant envoi. |
+| B1 | LI.FI / Jupiter swap quotes → transaction to sign | P0 | ✅ 🛡️ | `src/domain/swap/guard.ts`: official LI.FI contract and approval per network, network, token, amount, received at your own address; Solana: paid by us. Re-checked at signing time. Tested on real quotes. |
+| B2 | Earn / staking (built transactions) | P0 | ✅ 🛡️ | Hard-coded direct contracts (Aave, Lido, Benqi); LI.FI routes go through the same check as B1. |
+| B3 | Token metadata (name, symbol, decimals) | P1 | ⬜ | Symbol spoofing, fake USDC, decimals. |
+| B4 | History (spam, address poisoning) | P1 | ⬜ | `lib/historySpam.ts`. |
+| B5 | NFTs (metadata, images) | P2 | ⬜ | |
+| B6 | RPCs and custom networks | P1 | ⬜ | `lib/customChainsStore.ts`: an RPC can lie about balance, gas, simulation. |
+| B7 | Custom tokens | P1 | ⬜ | `lib/customTokensStore.ts`. |
+| B8 | GoPlus, simulation | P1 | ✅ | Reasons translated; an outage must not show "safe" (to re-check ⬜). |
+| B9 | ENS / TON DNS resolution | P1 | ⬜ | Show the resolved address before sending. |
 
-## C. Signature et envoi (fonctions du coffre, `lib/walletStore.ts`)
+## C. Signing and sending (vault functions, `lib/walletStore.ts`)
 
-| # | Fonction | Prio | Statut | Notes |
+| # | Function | Prio | Status | Notes |
 |---|---|---|---|---|
-| C1 | `signAndSend` / `sendDraft` (envoi natif, toutes chaînes) | P0 | ✅ 🛡️ | Un seul chemin pour toutes les chaînes, mémo exigé vérifié, clé effacée. **Corrigé :** l'envoi est refusé si le réseau actif n'est pas celui affiché (sinon même adresse, autre réseau). |
-| C2 | `sendToken`, `sendSolToken`, `sendJetton` | P0 | ✅ 🛡️ | **Corrigé :** décimales relues sur le contrat (EVM `decimals()`, TON via TonAPI) et comparées avant signature ; Solana les vérifie déjà (`transferChecked`). |
-| C3 | Envoi de NFT (EVM, Solana, TON) | P0 | ⬜ | Message d'erreur corrigé (a9a8fc3). |
-| C4 | `executeSwap` | P0 | ✅ 🛡️ | Contrôle B1 avant dérivation de la clé. |
-| C5 | `signMessage`, `signTypedData` | P0 | ⚠️ | Décodage et alerte autre réseau ; Permit / Permit2 à vérifier. |
-| C6 | `sendRawTxOn` | P0 | ⚠️ | Chain ID de la demande, `from` EVM. Clé en hexadécimal non effacée. |
-| C7 | `signSolanaTransaction(s)`, `signSolanaMessage` | P0 | ✅ | Décodeur unique (1d974f1). Rafraîchissement du blockhash à revoir. |
-| C8 | `signBitcoinPsbt`, `signBitcoinMessage`, `bumpBitcoin` | P0 | ⚠️ | PSBT décodé (ed70cdc) ; RBF à revoir. |
-| C9 | Révocation d'approbations | P1 | ⬜ | `app/approvals.tsx`. |
+| C1 | `signAndSend` / `sendDraft` (native send, all chains) | P0 | ✅ 🛡️ | A single path for all chains, required memo checked, key wiped. **Fixed:** the send is refused if the active network is not the one displayed (otherwise same address, other network). |
+| C2 | `sendToken`, `sendSolToken`, `sendJetton` | P0 | ✅ 🛡️ | **Fixed:** decimals re-read from the contract (EVM `decimals()`, TON via TonAPI) and compared before signing; Solana already checks them (`transferChecked`). |
+| C3 | NFT send (EVM, Solana, TON) | P0 | ⬜ | Error message fixed (a9a8fc3). |
+| C4 | `executeSwap` | P0 | ✅ 🛡️ | B1 check before key derivation. |
+| C5 | `signMessage`, `signTypedData` | P0 | ⚠️ | Decoding and other-network alert; Permit / Permit2 to check. |
+| C6 | `sendRawTxOn` | P0 | ⚠️ | Chain ID of the request, EVM `from`. Hex key not wiped. |
+| C7 | `signSolanaTransaction(s)`, `signSolanaMessage` | P0 | ✅ | Single decoder (1d974f1). Blockhash refresh to review. |
+| C8 | `signBitcoinPsbt`, `signBitcoinMessage`, `bumpBitcoin` | P0 | ⚠️ | PSBT decoded (ed70cdc); RBF to review. |
+| C9 | Approval revocation | P1 | ⬜ | `app/approvals.tsx`. |
 
-## D. Secrets et verrouillage
+## D. Secrets and locking
 
-| # | Élément | Prio | Statut | Notes |
+| # | Item | Prio | Status | Notes |
 |---|---|---|---|---|
-| D1 | Stockage de la phrase (SecureStore, chiffrement, dérivation du PIN) | P0 | ✅ ⚠️ | scrypt (N=2¹⁴, sel aléatoire) + AES-GCM, SecureStore `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, sauvegarde Android désactivée. Blocage jusqu'à 1 h par essai. **Corrigé :** tentative écrite comme ratée avant la vérification (tuer l'app n'offre plus d'essai gratuit). **Réserve :** la copie biométrique de la phrase n'est pas liée à l'empreinte au niveau matériel (choix documenté : clé Keystore perdue à la réinstallation). |
-| D2 | Tentatives de PIN, blocage | P0 | ✅ 🛡️ | Comptées partout (`lib/walletPinLockout.test.ts`). |
-| D3 | Biométrie | P0 | ✅ | Pas de repli sur le code du téléphone (1d974f1). |
-| D4 | Verrouillage (rideau, fenêtres, hôtes) | P0 | ✅ | `app/_layout.tsx`, `SafeModal`, `useLocked`. Verrouillage auto en arrière-plan à revérifier (⬜). |
-| D5 | Affichage de la phrase / clé privée | P0 | ✅ | Clé du réseau affiché, presse-papiers effacé, anti-capture. |
-| D6 | Export chiffré des sauvegardes | P0 | ✅ | Biométrie exigée (C-01). Force du chiffrement à revoir (⬜). |
-| D7 | Effacement des clés en mémoire | P1 | ⚠️ | `withSigner` efface ; clé EVM (hexadécimal) non effaçable. |
-| D8 | Journaux, diagnostics, tickets de support | P1 | ⚠️ | `sanitizeLog`, détecteur de secrets ; contenu des tickets à revoir. |
-| D9 | Suppression / réinitialisation | P0 | ✅ 🛡️ | PIN exigé et compté. |
+| D1 | Phrase storage (SecureStore, encryption, PIN derivation) | P0 | ✅ ⚠️ | scrypt (N=2¹⁴, random salt) + AES-GCM, SecureStore `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, Android backup disabled. Lockout up to 1 h per attempt. **Fixed:** an attempt is recorded as failed before verification (killing the app no longer gives a free try). **Caveat:** the biometric copy of the phrase is not bound to the fingerprint at the hardware level (documented choice: the Keystore key is lost on reinstall). |
+| D2 | PIN attempts, lockout | P0 | ✅ 🛡️ | Counted everywhere (`lib/walletPinLockout.test.ts`). |
+| D3 | Biometrics | P0 | ✅ | No fallback to the phone's passcode (1d974f1). |
+| D4 | Locking (curtain, windows, hosts) | P0 | ✅ | `app/_layout.tsx`, `SafeModal`, `useLocked`. Auto-lock in the background to re-check (⬜). |
+| D5 | Showing the phrase / private key | P0 | ✅ | Key of the displayed network, clipboard cleared, anti-capture. |
+| D6 | Encrypted backup export | P0 | ✅ | Biometrics required (C-01). Encryption strength to review (⬜). |
+| D7 | Wiping keys from memory | P1 | ⚠️ | `withSigner` wipes; EVM key (hex) can't be wiped. |
+| D8 | Logs, diagnostics, support tickets | P1 | ⚠️ | `sanitizeLog`, secret detector; ticket content to review. |
+| D9 | Deletion / reset | P0 | ✅ 🛡️ | PIN required and counted. |
 
 ## E. Infrastructure
 
-| # | Élément | Prio | Statut | Notes |
+| # | Item | Prio | Status | Notes |
 |---|---|---|---|---|
-| E1 | Mises à jour OTA non signées | P0 | ⚠️ | OTA rétablie (canal `production`) : seul le JavaScript change, pour les APK de la même version ; publication réservée au compte EAS (2FA). Reste : signature de code des mises à jour (expo-updates code signing). |
-| E2 | Variables `EXPO_PUBLIC_` (aucun secret) | P0 | ✅ | Clé Helius retirée. **À faire par toi :** révoquer l'ancienne clé. |
-| E3 | Historique git (secrets, fichiers privés) | P0 | ✅ 🛡️ | Historique réécrit ; `scripts/check-repo-files.mjs` en CI. |
-| E4 | Dépendances (`npm audit`) | P1 | ⚠️ | 5 alertes, toutes via `@walletconnect/web3wallet` (voir A5). |
-| E5 | Proxy TON (Worker) | P1 | ✅ | Liste blanche stricte, aucun journal. À redéployer par toi. |
-| E6 | Bot Telegram | P2 | ✅ | Webhook signé. Déployé depuis kalyx-wallet. |
-| E7 | Tableau de bord web (`extension/web`, `web/`) | P1 | ⚠️ | Reconstruit sur l'interface de l'extension en mode compagnon : aucune clé, aucun mot de passe, création ou import de clé refusés (`PHONE_ONLY`), CSP stricte avec Trusted Types, déconnexion et effacement après 30 min d'inactivité, test de bout en bout sous la CSP publiée. Reste : revue externe (programme de divulgation). |
-| E8 | Runtime natif / OTA incompatible | P1 | ✅ | `runtimeVersion` = version de l'app : une mise à jour n'atteint que les APK de la même version. |
-| E9 | Chaîne de publication des APK | P0 | ✅ | Build local (`eas build --local`) ou sur EAS ; SHA-256 joint, certificat de signature vérifié identique à la release précédente. Sur EAS : `scripts/publish-release.mjs`, jeton GitHub limité au dépôt de releases, variable EAS secrète. |
-| E10 | « Maintenir pour envoyer » sur navigateur mobile | P2 | ✅ | Appui long : plus de sélection ni de menu « Copier » qui interrompait le maintien (Android Chrome, iOS Safari, Telegram). |
+| E1 | Unsigned OTA updates | P0 | ⚠️ | OTA restored (`production` channel): only JavaScript changes, for APKs of the same version; publishing restricted to the EAS account (2FA). Remaining: code signing of updates (expo-updates code signing). |
+| E2 | `EXPO_PUBLIC_` variables (no secrets) | P0 | ✅ | Helius key removed. **For the owner to do:** revoke the old key. |
+| E3 | Git history (secrets, private files) | P0 | ✅ 🛡️ | History rewritten; `scripts/check-repo-files.mjs` in CI. |
+| E4 | Dependencies (`npm audit`) | P1 | ⚠️ | 5 alerts, all via `@walletconnect/web3wallet` (see A5). |
+| E5 | TON proxy (Worker) | P1 | ✅ | Strict allow list, no logs. To be redeployed by the owner. |
+| E6 | Telegram bot | P2 | ✅ | Signed webhook. Deployed from kalyx-wallet. |
+| E7 | Web dashboard (`extension/web`, `web/`) | P1 | ⚠️ | Rebuilt on the extension's companion-mode interface: no key, no password, key creation or import refused (`PHONE_ONLY`), strict CSP with Trusted Types, logout and wipe after 30 min of inactivity, end-to-end test under the published CSP. Remaining: external review (disclosure program). |
+| E8 | Native runtime / incompatible OTA | P1 | ✅ | `runtimeVersion` = app version: an update only reaches APKs of the same version. |
+| E9 | APK release pipeline | P0 | ✅ | Local build (`eas build --local`) or on EAS; SHA-256 attached, signing certificate checked identical to the previous release. On EAS: `scripts/publish-release.mjs`, GitHub token limited to the releases repo, secret EAS variable. |
+| E10 | "Hold to send" in mobile browsers | P2 | ✅ | Long press: no more selection or "Copy" menu interrupting the hold (Android Chrome, iOS Safari, Telegram). |
 
 ---
 
-## Gardes automatiques
+## Automatic guards
 
-En place :
-- `scripts/check-repo-files.mjs` : aucun fichier interdit dans le dépôt.
-- CI « Anti-log de secret » : pas de `console.log` de phrase ou de clé dans `src/`.
-- Tests : blocage du PIN, jeton de page, actions de l'assistant, décodage PSBT / Solana, fenêtres de signature traduites.
+In place:
+- `scripts/check-repo-files.mjs`: no forbidden file in the repo.
+- "Secret anti-log" CI: no `console.log` of a phrase or key in `src/`.
+- Tests: PIN lockout, page token, assistant actions, PSBT / Solana decoding, translated signing windows.
 
-- `scripts/check-address-usage.mjs` (CI) : tout nouvel `account.address` (adresse du réseau affiché) doit être vérifié.
-- `lib/nativeIntent.test.ts` : aucun lien externe n'ouvre un écran directement.
-- `src/domain/tonconnect/payload.test.ts` + `lib/tonconnect/store.test.ts` : jamais de signature TON à l'aveugle.
-- `src/domain/swap/guard.test.ts` (+ `guardLive.test.ts`, `EARN_LIVE=1`) : devis d'échange / Earn contrôlés.
-- `src/domain/wc/explain.test.ts` : un simple envoi natif non simulé n'est pas signalé à tort ; un appel de contrat non simulé l'est toujours.
-- `lib/portfolio/testnetBalances.test.ts` : soldes de test jamais comptés, jamais ceux d'un autre compte.
+- `scripts/check-address-usage.mjs` (CI): any new `account.address` (address of the displayed network) must be reviewed.
+- `lib/nativeIntent.test.ts`: no external link opens a screen directly.
+- `src/domain/tonconnect/payload.test.ts` + `lib/tonconnect/store.test.ts`: never a blind TON signature.
+- `src/domain/swap/guard.test.ts` (+ `guardLive.test.ts`, `EARN_LIVE=1`): swap / Earn quotes checked.
+- `src/domain/wc/explain.test.ts`: a plain unsimulated native send is not wrongly flagged; an unsimulated contract call always is.
+- `lib/portfolio/testnetBalances.test.ts`: test balances never counted, never another account's.
 
-## Rapport Gemini du 28/09 — vérifié point par point
+## Gemini report of 09/28 — checked point by point
 
-| # | Constat Gemini | Verdict | Suite |
+| # | Gemini finding | Verdict | Follow-up |
 |---|---|---|---|
-| 1 | Graine non effacée dans `exportPrivateKey` | Réel (gravité surestimée : il faut lire la mémoire du téléphone) | Corrigé : graine et clé effacées. |
-| 2 | Graine et clé BTC non effacées (WalletConnect) | Réel, et plus grave : la phrase était relue HORS du coffre | Corrigé : passe par `deriveSigner`, effacé après usage. |
-| 3 | Clé AES / clair non effacés dans le coffre | Réel | Corrigé (chiffrement et déchiffrement). |
-| 4 | Graine inline dans `revealEvmSigningKey` | Réel | Corrigé. |
-| 5 | Entropie / graine TON non effacées | Réel | Corrigé. |
-| 6 | Décimales / symbole de l'écran d'envoi | Déjà couvert | Décimales relues sur le contrat (C2), liens externes filtrés (A1). |
-| 7 | Phrase laissée dans l'état après vérification abandonnée | Réel | Corrigé : effacée en quittant l'écran et au verrouillage. |
-| 8 | EIP-712 : `domain.chainId` non comparé | Partiel : alerte déjà en place | Renforcé : refus dans le coffre (navigateur, WalletConnect, Pay). |
-| 9 | Montant simulé en `Number` | Réel (affichage) | Corrigé : calcul entier. |
-| 10 | « tx: <clé> » passe le détecteur | Réel (introduit par l'audit précédent) | Corrigé : seuls les hashes CONNUS de l'app passent. |
-| 11 | Ticket dans l'URL Telegram | Fuite : non (HTTPS vers Telegram, fragment en web) ; longueur : réel | Ticket limité à 3 500 caractères ; repli web vers le support. |
-| 12 | Transaction envoyée à l'IA | Réel (automatique) | Analyse à la demande, avec mention de ce qui part ; « sûr » plus en vert. |
+| 1 | Seed not wiped in `exportPrivateKey` | Real (severity overstated: it requires reading the phone's memory) | Fixed: seed and key wiped. |
+| 2 | Seed and BTC key not wiped (WalletConnect) | Real, and worse: the phrase was re-read OUTSIDE the vault | Fixed: goes through `deriveSigner`, wiped after use. |
+| 3 | AES key / plaintext not wiped in the vault | Real | Fixed (encryption and decryption). |
+| 4 | Inline seed in `revealEvmSigningKey` | Real | Fixed. |
+| 5 | TON entropy / seed not wiped | Real | Fixed. |
+| 6 | Decimals / symbol on the send screen | Already covered | Decimals re-read from the contract (C2), external links filtered (A1). |
+| 7 | Phrase left in state after an abandoned verification | Real | Fixed: wiped when leaving the screen and on lock. |
+| 8 | EIP-712: `domain.chainId` not compared | Partial: alert already in place | Strengthened: refused in the vault (browser, WalletConnect, Pay). |
+| 9 | Simulated amount as a `Number` | Real (display) | Fixed: integer arithmetic. |
+| 10 | "tx: <key>" passes the detector | Real (introduced by the previous audit) | Fixed: only hashes KNOWN to the app pass. |
+| 11 | Ticket in the Telegram URL | Leak: no (HTTPS to Telegram, fragment on web); length: real | Ticket limited to 3,500 characters; web fallback to support. |
+| 12 | Transaction sent to the AI | Real (automatic) | On-demand analysis, stating what is sent; "safe" no longer in green. |
 
-## Journal
+## Log
 
-| Date | Commit | Lignes passées à ✅ |
+| Date | Commit | Rows moved to ✅ |
 |---|---|---|
 | 2026-09-28 | a9a8fc3 | A3, A4, E3 |
 | 2026-09-28 | e401228 | A1, A8, A9 |
-| 2026-09-28 | (ce commit) | B1, B2, C4 |
-| 2026-10-03 | 264abde · 9034d49 · b9bbf69 · d5edd8f | E7 (partiel), E9, E10 |
+| 2026-09-28 | (that commit) | B1, B2, C4 |
+| 2026-10-03 | 264abde · 9034d49 · b9bbf69 · d5edd8f | E7 (partial), E9, E10 |
