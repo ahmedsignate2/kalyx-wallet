@@ -1,286 +1,282 @@
-# Plan de refonte de l'interface Kalyx
+# Kalyx interface redesign plan
 
-Version du 30 novembre 2026. Aucun code n'a été modifié pour ce plan.
+Version of November 30, 2026. No code was changed for this plan.
 
-## 1. Comment ce plan a été fait
+## 1. How this plan was made
 
-1. Le vrai code de l'app (commit `1920ca3`, branche `main`) a été lancé dans un navigateur au format d'un Pixel 7. Un wallet de test vide a été créé.
-2. 60 captures ont été faites : 45 pages en thème sombre et 6 pages principales en thème clair, avec la liste de tous les éléments cliquables de chaque page (libellé, largeur, hauteur).
-3. 10 experts indépendants ont reçu les mêmes captures, la même consigne et un accès en lecture au code. Aucun ne voyait l'avis des autres.
+1. The app's real code (commit `1920ca3`, branch `main`) was run in a browser at Pixel 7 size. An empty test wallet was created.
+2. 60 captures were taken: 45 pages in dark theme and 6 main pages in light theme, with a list of every clickable element on each page (label, width, height).
+3. 10 independent experts received the same captures, the same brief and read access to the code. None saw the others' opinions.
 
-| # | Rôle | Modèle | Note |
+| # | Role | Model | Score |
 |---|---|---|---|
-| 1 | Directeur produit / UX | Opus | 6/10 |
-| 2 | Expert sécurité des wallets | Opus | 7/10 |
-| 3 | Ingénieur React Native senior | Opus | 6/10 |
-| 4 | Directeur artistique | Sonnet | 7/10 |
-| 5 | Expert accessibilité (WCAG 2.2) | Sonnet | 6,5/10 |
-| 6 | Analyste concurrentiel | Sonnet | 7/10 |
-| 7 | Utilisateur débutant | Haiku | 5/10 |
-| 8 | Trader expérimenté | Haiku | 6/10 |
-| 9 | Rédacteur UX français | Sonnet | 6,5/10 |
-| 10 | Croissance et conversion | Sonnet | 6/10 |
+| 1 | Product / UX director | Opus | 6/10 |
+| 2 | Wallet security expert | Opus | 7/10 |
+| 3 | Senior React Native engineer | Opus | 6/10 |
+| 4 | Art director | Sonnet | 7/10 |
+| 5 | Accessibility expert (WCAG 2.2) | Sonnet | 6.5/10 |
+| 6 | Competitive analyst | Sonnet | 7/10 |
+| 7 | Beginner user | Haiku | 5/10 |
+| 8 | Experienced trader | Haiku | 6/10 |
+| 9 | French UX writer | Sonnet | 6.5/10 |
+| 10 | Growth and conversion | Sonnet | 6/10 |
 
-**Moyenne : 6,3/10.**
+**Average: 6.3/10.**
 
-Ce ne sont pas 10 entreprises d'IA différentes : ce sont 10 agents Claude, sur 3 modèles, avec 10 rôles distincts. Les experts 9 et 10 devaient tourner sur un 4e modèle (Fable), qui n'avait plus de crédits.
+These are not 10 different AI companies: they are 10 Claude agents, on 3 models, with 10 distinct roles. Experts 9 and 10 were supposed to run on a 4th model (Fable), which had run out of credits.
 
-### Limites
-- Les captures viennent du rendu web du code, pas d'un téléphone. Trois constats sont **propres à l'aperçu** et ne sont pas comptés comme bugs du téléphone :
-  - le texte développeur de WalletConnect (`EXPO_PUBLIC_WALLETCONNECT_ID… expo start -c`) ne s'affiche que si la clé manque dans le build ;
-  - le Scanner (« s'activera après la prochaine reconstruction ») s'affiche parce qu'il n'y a pas de caméra dans le navigateur ;
-  - certaines icônes et dunes « effacées » viennent d'identifiants SVG en double, qui posent problème surtout sur le web.
-  Ces textes restent à réécrire : un jour de build mal configuré, l'utilisateur les verrait.
-- Le wallet de test était vide. Les écrans de devis, de signature et de simulation n'ont pas été jugés.
-- Les experts 6, 9 et 10 n'ont pas relu toutes les captures (ils le disent eux-mêmes).
+### Limits
+- The captures come from the web rendering of the code, not from a phone. Three findings are **specific to the preview** and are not counted as phone bugs:
+  - the WalletConnect developer text (`EXPO_PUBLIC_WALLETCONNECT_ID… expo start -c`) only shows if the key is missing from the build;
+  - the Scanner ("will be enabled after the next rebuild") shows because there is no camera in the browser;
+  - some "faded" icons and dunes come from duplicate SVG IDs, which are mostly a problem on the web.
+  These texts still need rewriting: the day a build is misconfigured, users would see them.
+- The test wallet was empty. Quote, signing and simulation screens were not assessed.
+- Experts 6, 9 and 10 did not review every capture (they say so themselves).
 
-## 2. Les notes page par page
+## 2. Scores page by page
 
-Moyenne des notes données par les experts qui ont noté la page.
+Average of the scores given by the experts who scored the page.
 
-| Page | Moyenne | Plus basse | Plus haute |
+| Page | Average | Lowest | Highest |
 |---|---|---|---|
-| Recevoir | **7,4** | 6 | 8 |
-| Bienvenue | **7,2** | 6 | 9 |
-| Sécurité (centre) | 6,7 | 6 | 8 |
-| Déverrouillage | 6,6 | 5 | 8 |
-| Liste blanche | 6,5 | 5 | 8 |
-| Activité | 6,4 | 5 | 7 |
-| FAQ | 6,2 | 5,5 | 7 |
-| Comptes | 6,1 | 4 | 7 |
-| Réseaux | 6,1 | 4 | 7 |
-| Envoyer | 6,0 | 4 | 8 |
-| Sauvegarde de la phrase | 6,0 | 4 | 7 |
-| Choix du PIN | 5,9 | 4 | 7 |
-| Portefeuilles | 5,9 | 5 | 7 |
-| Code de contrainte | 5,9 | 4 | 8 |
-| Accueil | 5,8 | 5 | 7 |
-| Approbations | 5,8 | 4 | 7 |
-| Explorer | 5,7 | 4 | 6 |
-| Swap | **5,6** | 3 | 7 |
-| Réglages (menu) | **5,4** | 4 | 6 |
-| Gagner / Rendement | **5,3** | 3 | 6 |
+| Receive | **7.4** | 6 | 8 |
+| Welcome | **7.2** | 6 | 9 |
+| Security (center) | 6.7 | 6 | 8 |
+| Unlock | 6.6 | 5 | 8 |
+| Allow list | 6.5 | 5 | 8 |
+| Activity | 6.4 | 5 | 7 |
+| FAQ | 6.2 | 5.5 | 7 |
+| Accounts | 6.1 | 4 | 7 |
+| Networks | 6.1 | 4 | 7 |
+| Send | 6.0 | 4 | 8 |
+| Phrase backup | 6.0 | 4 | 7 |
+| PIN setup | 5.9 | 4 | 7 |
+| Wallets | 5.9 | 5 | 7 |
+| Duress code | 5.9 | 4 | 8 |
+| Home | 5.8 | 5 | 7 |
+| Approvals | 5.8 | 4 | 7 |
+| Explore | 5.7 | 4 | 6 |
+| Swap | **5.6** | 3 | 7 |
+| Settings (menu) | **5.4** | 4 | 6 |
+| Earn / Yield | **5.3** | 3 | 6 |
 
-Les pages les plus faibles sont celles où l'utilisateur fait quelque chose d'important : Swap, Gagner, Réglages, Accueil.
+The weakest pages are those where the user does something important: Swap, Earn, Settings, Home.
 
-## 3. Ce que les 10 experts aiment
+## 3. What the 10 experts like
 
-- **L'identité.** Les dunes qui suivent l'heure, le soleil à 16 rayons, la paire nuit / crème et General Sans. Sur Bienvenue et Déverrouillage, c'est le meilleur de l'app (experts 1, 4, 6, 10).
-- **Le ton.** Le tutoiement direct et honnête : « Ces 12 mots sont ton wallet. Qui les a peut tout prendre » (1, 7, 9).
-- **Les protections que personne d'autre n'a.** Liste blanche avec délai de 24 h, code de contrainte, « maintenir pour envoyer », blocage des adresses sosies, phrase révélée par appui long (2, 6, 8).
-- **Recevoir.** Onglets par famille de réseau, adresse en clair, avertissement de réseau (6 experts le citent).
-- **Le centre de sécurité « 3/6 ».** Une liste avec une action par ligne. Aucun concurrent ne fait ça (1, 6, 10).
-- **Les états vides.** Presque tous ont un titre, une explication et un bouton (1, 3, 7, 9, 10).
-- **La base technique.** Tokens de couleurs complets, retour haptique, animations sur le fil d'interface, squelettes de chargement plutôt que roues (3).
-- **Le thème sombre.** Texte principal à 17,4:1 de contraste, texte secondaire à 7,3:1 (5).
+- **The identity.** Dunes that follow the time of day, the 16-ray sun, the night / cream pairing and General Sans. On Welcome and Unlock, it is the best of the app (experts 1, 4, 6, 10).
+- **The tone.** Direct, honest informal French: "These 12 words are your wallet. Whoever has them can take everything" (1, 7, 9).
+- **Protections nobody else has.** Allow list with a 24 h delay, duress code, "hold to send", blocking of look-alike addresses, phrase revealed by long press (2, 6, 8).
+- **Receive.** Tabs per network family, address in full, network warning (6 experts mention it).
+- **The "3/6" security center.** A list with one action per row. No competitor does this (1, 6, 10).
+- **Empty states.** Almost all have a title, an explanation and a button (1, 3, 7, 9, 10).
+- **The technical base.** Complete color tokens, haptic feedback, animations on the UI thread, loading skeletons rather than spinners (3).
+- **The dark theme.** Primary text at 17.4:1 contrast, secondary text at 7.3:1 (5).
 
-## 4. Ce qu'ils n'aiment pas
+## 4. What they don't like
 
-| Problème | Experts qui le citent |
+| Problem | Experts citing it |
 |---|---|
-| Accueil d'un wallet vide sans hiérarchie : tiret « — » au lieu du solde, graphique vide, « Acheter » en bleu en tête alors que l'achat est indisponible | 8 sur 10 |
-| Textes de développeur possibles (WalletConnect, Scanner) | 6 |
-| Indicateur du PIN qui ressemble à un chargement | 6 |
-| Swap : jeton « POOF » par défaut | 5 |
-| Swap : jargon et frais opaques (« Slippage », « Réserve frais réseau ≈ 0,0003793 ETH », 0,3 % invisible) | 5 |
-| Deux bandeaux d'alerte en haut de l'accueil | 4 |
-| Réglages : une quarantaine de lignes et des doublons (Portefeuilles, Comptes, Réseaux, WalletConnect deux fois) | 4 |
-| Bouton central qui fait doublon avec la rangée d'actions | 4 |
-| Boutons désactivés gris-beige qui ressemblent à des boutons cassés | 4 |
-| Plusieurs mots pour un même concept (portefeuille / wallet, Gagner / Rendement, Approbations / Autorisations…) | 3 et plus |
-| Dunes qui passent derrière le texte et le rendent illisible | 3 |
-| Cibles tactiles trop petites (« Max » 18 px de haut, « Code oublié ? » 17 px) | 3 |
-| Approbations : n'affiche qu'un réseau et rassure à tort | 3 |
+| Empty wallet home without hierarchy: a "—" dash instead of the balance, an empty chart, "Buy" in blue at the top even though buying is unavailable | 8 out of 10 |
+| Possible developer texts (WalletConnect, Scanner) | 6 |
+| PIN indicator that looks like a loading spinner | 6 |
+| Swap: "POOF" token by default | 5 |
+| Swap: jargon and opaque fees ("Slippage", "Network fee reserve ≈ 0.0003793 ETH", invisible 0.3 %) | 5 |
+| Two alert banners at the top of the home screen | 4 |
+| Settings: about forty rows and duplicates (Wallets, Accounts, Networks, WalletConnect twice) | 4 |
+| Central button duplicating the action row | 4 |
+| Grey-beige disabled buttons that look broken | 4 |
+| Several words for the same concept (portefeuille / wallet, Earn / Yield, Approvals / Authorizations…) | 3 or more |
+| Dunes passing behind text and making it unreadable | 3 |
+| Touch targets too small ("Max" 18 px tall, "Forgot code?" 17 px) | 3 |
+| Approvals: shows only one network and wrongly reassures | 3 |
 
-## 5. Les 12 chantiers transverses, par ordre de priorité
+## 5. The 12 cross-cutting workstreams, by priority
 
-Chaque chantier touche plusieurs pages. Effort : **P** = petit (moins d'une journée), **M** = moyen (1 à 3 jours), **G** = gros.
+Each workstream affects several pages. Effort: **S** = small (less than a day), **M** = medium (1 to 3 days), **L** = large.
 
-1. **Ne plus jamais montrer de texte de développeur (P).** Réécrire les messages de secours de WalletConnect et du Scanner (`lib/i18n.ts`, 15 langues), et masquer l'entrée WalletConnect si la clé manque. Proposition : « WalletConnect n'est pas disponible dans cette version. » et « La caméra n'est pas disponible. Colle l'adresse ou le contenu du QR. »
-2. **Ne plus rassurer à tort sur les autorisations (P pour les textes, G pour la couverture).** Retirer la coche verte et « Rien ne peut être prélevé sans ta signature » tant que l'écran ne vérifie que les ERC-20 du réseau actif. Ensuite, lister aussi `setApprovalForAll` (NFT) et Permit2, sur tous les réseaux.
-3. **Accueil d'un wallet vide (M).** Afficher « 0,00 € » au lieu de « — », masquer le graphique et les filtres 1J à Tout tant qu'il n'y a pas d'historique, et mettre une carte « Premiers pas » en 3 étapes (Recevoir, premier swap, sécuriser). « Recevoir » devient l'action principale. « Acheter » n'est plus en bleu dominant tant que l'achat n'est pas fiable.
-4. **Une seule carte de sécurité sur l'accueil (P).** Fusionner « phrase non vérifiée » et « Sauvegarde chiffrée » en une carte « Sécurise ton portefeuille · 3/6 » qui mène au centre de sécurité et disparaît à 6/6.
-5. **Indicateur du PIN lisible (P).** Six ronds à remplir, ou un état d'attente de l'anneau avec « 6 chiffres », et la biométrie dans la case vide du pavé. Fichiers : `ui/KalyxRing.tsx`, `ui/PinPad.tsx`, `app/set-pin.tsx`, `app/unlock.tsx`, `app/change-pin.tsx`.
-6. **Swap honnête et compréhensible (P à M).** USDC ou USDT par défaut, jamais un jeton inconnu (correctif déjà prêt en local, pas poussé). Avant le devis : frais réseau en euros, frais Kalyx de 0,3 %, montant minimum reçu. « Slippage » devient « Tolérance de prix », avec une phrase d'explication.
-7. **Un glossaire unique (M).** Un mot par concept dans les 15 langues : portefeuille, phrase de récupération, autorisations de dépense, Gagner (bouton et titre identiques), Prêt et Ponts au lieu de Lending et Bridges, Réglages.
-8. **Réglages en 6 sections, sans doublon (M).** Supprimer la rangée de raccourcis ou la liste, mais pas les deux. Sécurité en premier, Activité et Navigateur retirés (ils sont déjà en onglets), Alertes de prix sorties de Sécurité, Devise et Apparence menant à de vrais réglages.
-9. **Dunes derrière le texte (P).** Le paysage s'arrête net avec un fondu, ou disparaît des sous-pages (`ui/kit/Screen.tsx`, `scene="none"` par défaut). L'accueil et l'onboarding le gardent.
-10. **Boutons désactivés lisibles et expliqués (P).** Remplacer `opacity: 0.4` (`ui/kit/Button.tsx`) par un vrai style, et dire ce qui manque (« Entre un montant », « Révèle ta phrase d'abord »).
-11. **Accessibilité de base (P à M).** Cibles de 44 px (`hitSlop` automatique dans `ui/kit/Pressable.tsx`), nom accessible sur les 9 interrupteurs, bouton Afficher/Masquer en plus de l'appui long sur la phrase, couleurs d'état du thème clair assombries pour passer 4,5:1.
-12. **Un seul modèle d'en-tête et deux sélecteurs (M).** `ScreenHeader` partout (5 variantes aujourd'hui), `SegmentedControl` pour les choix exclusifs et `FilterChips` pour les filtres (5 composants aujourd'hui).
+1. **Never show developer text again (S).** Rewrite the WalletConnect and Scanner fallback messages (`lib/i18n.ts`, 15 languages), and hide the WalletConnect entry if the key is missing. Proposal: "WalletConnect isn't available in this version." and "The camera isn't available. Paste the address or the QR content."
+2. **Stop wrongly reassuring about approvals (S for the texts, L for coverage).** Remove the green check and "Nothing can be taken without your signature" as long as the screen only checks ERC-20s on the active network. Then also list `setApprovalForAll` (NFTs) and Permit2, on all networks.
+3. **Empty wallet home (M).** Show "€0.00" instead of "—", hide the chart and the 1D to All filters while there is no history, and add a 3-step "First steps" card (Receive, first swap, secure). "Receive" becomes the main action. "Buy" is no longer dominant blue while buying isn't reliable.
+4. **A single security card on home (S).** Merge "phrase not verified" and "Encrypted backup" into one "Secure your wallet · 3/6" card that leads to the security center and disappears at 6/6.
+5. **Readable PIN indicator (S).** Six dots to fill, or a waiting state of the ring with "6 digits", and biometrics in the empty keypad slot. Files: `ui/KalyxRing.tsx`, `ui/PinPad.tsx`, `app/set-pin.tsx`, `app/unlock.tsx`, `app/change-pin.tsx`.
+6. **An honest, understandable Swap (S to M).** USDC or USDT by default, never an unknown token (fix already ready locally, not pushed). Before the quote: network fees in euros, Kalyx fee of 0.3 %, minimum amount received. "Slippage" becomes "Price tolerance", with one sentence of explanation.
+7. **A single glossary (M).** One word per concept in the 15 languages: wallet, recovery phrase, spending approvals, Earn (same button and title), Lending and Bridges translated, Settings.
+8. **Settings in 6 sections, without duplicates (M).** Remove either the shortcut row or the list, but not both. Security first, Activity and Browser removed (they are already tabs), Price alerts moved out of Security, Currency and Appearance leading to real settings.
+9. **Dunes behind text (S).** The landscape stops cleanly with a fade, or disappears from sub-pages (`ui/kit/Screen.tsx`, `scene="none"` by default). Home and onboarding keep it.
+10. **Readable, explained disabled buttons (S).** Replace `opacity: 0.4` (`ui/kit/Button.tsx`) with a real style, and say what is missing ("Enter an amount", "Reveal your phrase first").
+11. **Basic accessibility (S to M).** 44 px targets (automatic `hitSlop` in `ui/kit/Pressable.tsx`), accessible names on the 9 switches, a Show/Hide button in addition to the long press on the phrase, light-theme status colors darkened to pass 4.5:1.
+12. **A single header model and two selectors (M).** `ScreenHeader` everywhere (5 variants today), `SegmentedControl` for exclusive choices and `FilterChips` for filters (5 components today).
 
-## 6. Plan page par page, bouton par bouton
+## 6. Page-by-page, button-by-button plan
 
-### Bienvenue (7,2)
-- **Carte des 3 bénéfices :** remplacer « Swap et dApps » et « Tokens et NFT », génériques, par le vrai bénéfice : « Kalyx t'explique ce que tu signes et te montre ce qui quitte ton portefeuille. » (10)
-- **Case « J'ai lu et j'accepte… » :** case et liens sur une seule ligne. Les liens CGU et Confidentialité font 18 px de haut : passer à 44 px (5).
-- **Bouton « Créer un portefeuille » :** garder.
-- **Bouton « J'ai déjà une phrase » :** renommer « J'ai déjà un portefeuille » (convention MetaMask et Phantom) (6).
-- **Lien « Restaurer depuis Google » :** garder, en lien secondaire.
+### Welcome (7.2)
+- **3-benefit card:** replace the generic "Swap and dApps" and "Tokens and NFTs" with the real benefit: "Kalyx explains what you sign and shows you what leaves your wallet." (10)
+- **"I have read and accept…" checkbox:** checkbox and links on a single line. The Terms and Privacy links are 18 px tall: make them 44 px (5).
+- **"Create a wallet" button:** keep.
+- **"I already have a phrase" button:** rename to "I already have a wallet" (MetaMask and Phantom convention) (6).
+- **"Restore from Google" link:** keep, as a secondary link.
 
-### Sauvegarde de la phrase (6,0)
-- **En-tête :** ajouter « Étape 1 sur 3 », gardé jusqu'au PIN (1, 10).
-- **Avertissement :** un seul paragraphe en 3 puces. Ajouter en tête, en orange : « Kalyx et son support ne te demanderont JAMAIS ces mots. Si quelqu'un le fait, c'est une arnaque. » (2)
-- **« C'est la SEULE façon de restaurer ton wallet » :** faux depuis la sauvegarde chiffrée. Réécrire (2).
-- **Grille de 12 mots (maintenir pour révéler) :** garder l'appui long et ajouter un bouton « Afficher / Masquer » de 48 px, sinon un utilisateur de TalkBack reste bloqué (5).
-- **Bouton « J'ai noté ma phrase » :** tant qu'il est désactivé, afficher « Révèle ta phrase pour continuer » (9).
-- **Bouton « Plus tard » :** en lien discret, avec une confirmation du risque et un vrai rappel le lendemain (1, 10).
+### Phrase backup (6.0)
+- **Header:** add "Step 1 of 3", kept until the PIN (1, 10).
+- **Warning:** a single paragraph in 3 bullets. Add at the top, in orange: "Kalyx and its support will NEVER ask you for these words. If someone does, it's a scam." (2)
+- **"It's the ONLY way to restore your wallet":** false since the encrypted backup. Rewrite (2).
+- **12-word grid (hold to reveal):** keep the long press and add a 48 px "Show / Hide" button, otherwise a TalkBack user is stuck (5).
+- **"I've written down my phrase" button:** while disabled, show "Reveal your phrase to continue" (9).
+- **"Later" button:** as a discreet link, with a confirmation of the risk and a real reminder the next day (1, 10).
 
-### Choix du PIN, Déverrouillage, Changer le PIN (5,9 / 6,6)
-- **Anneau-soleil vide :** six ronds ou rayons comptés, avec « 6 chiffres » (chantier 5).
-- **Pavé :** biométrie dans la case vide en bas à gauche.
-- **« Code oublié ? » :** 81×17 px aujourd'hui, à passer à 44 px (5).
-- **Annonces pour les lecteurs d'écran :** « 3 chiffres sur 6 », « Code incorrect » (5).
-- **Verbe :** un seul verbe partout (« Entre » ou « Saisis ») (9).
+### PIN setup, Unlock, Change PIN (5.9 / 6.6)
+- **Empty sun ring:** six dots or counted rays, with "6 digits" (workstream 5).
+- **Keypad:** biometrics in the empty bottom-left slot.
+- **"Forgot code?":** 81×17 px today, to make 44 px (5).
+- **Screen-reader announcements:** "3 digits of 6", "Wrong code" (5).
+- **Verb:** a single verb everywhere ("Enter" or "Type") (9).
 
-### Accueil (5,8)
-- **« Bonjour, Compte principal » :** « Bonjour » seul, ou le prénom du profil (9).
-- **Solde « — » :** « 0,00 € » ou un squelette de chargement. En cas d'erreur, un message avec « Réessayer » (3, 6, 9).
-- **Pastille réseau (Ethereum) :** préciser si le total est « Tous les réseaux » ou le réseau actif (8).
-- **Filtres 1J à Tout et graphique :** masqués sans historique (1, 3, 4).
-- **Rangée d'actions :** ordre Envoyer, Recevoir, Swap, Acheter, Gagner, avec des poids égaux. Acheter n'est plus en bleu dominant (6, 4). À 0 €, Recevoir est mis en avant (7).
-- **Bandeau « phrase non vérifiée » et carte « Sauvegarde chiffrée » :** fusionnés en une seule carte de progression (chantier 4).
-- **Onglets Tokens / NFT / Activité :** garder, avec des cibles de 44 px.
-- **Pastille compacte du solde au défilement :** elle coupait le bandeau. Un fondu dégradé est déjà prêt en local, pas poussé.
-- **Bouton central (Swap) :** voir les arbitrages, section 7.
+### Home (5.8)
+- **"Hello, Main account":** just "Hello", or the profile's first name (9).
+- **"—" balance:** "€0.00" or a loading skeleton. On error, a message with "Retry" (3, 6, 9).
+- **Network pill (Ethereum):** state whether the total is "All networks" or the active network (8).
+- **1D to All filters and chart:** hidden without history (1, 3, 4).
+- **Action row:** order Send, Receive, Swap, Buy, Earn, with equal weight. Buy is no longer dominant blue (6, 4). At €0, Receive is highlighted (7).
+- **"Phrase not verified" banner and "Encrypted backup" card:** merged into a single progress card (workstream 4).
+- **Tokens / NFT / Activity tabs:** keep, with 44 px targets.
+- **Compact balance pill on scroll:** it cut through the banner. A gradient fade is already ready locally, not pushed.
+- **Central button (Swap):** see the trade-offs, section 7.
 
-### Recevoir (7,4)
-- **Onglets Ethereum / Bitcoin / Solana / TON :** garder.
-- **Sous-titre « Ethereum & EVM · Base, Arbitrum… » :** coupé à l'écran. Passer sur deux lignes (4, 9).
-- **Adresse :** découpée en blocs de 4, début et fin en gras, 14 px minimum. Après la copie, un rappel « Vérifie la fin après collage » (2, 5).
-- **Avertissement orange :** « Envoie ici uniquement des actifs du réseau Ethereum ou compatibles (Base, Arbitrum…). Un actif d'un autre réseau serait perdu. » (9)
-- **Nouveau bloc « Pas encore de crypto ? » :** « Envoyer depuis un exchange » avec le bon réseau, une phrase prête à copier pour un ami, et « Préviens-moi à l'arrivée » (7, 10).
-- **Boutons Copier et Partager :** garder.
-- **Logo au centre du QR :** effacé en thème clair (4). À vérifier sur téléphone, probablement lié aux identifiants SVG.
+### Receive (7.4)
+- **Ethereum / Bitcoin / Solana / TON tabs:** keep.
+- **"Ethereum & EVM · Base, Arbitrum…" subtitle:** cut off on screen. Use two lines (4, 9).
+- **Address:** split into blocks of 4, start and end in bold, 14 px minimum. After copying, a reminder "Check the end after pasting" (2, 5).
+- **Orange warning:** "Only send assets from the Ethereum network or compatible ones (Base, Arbitrum…) here. An asset from another network would be lost." (9)
+- **New "No crypto yet?" block:** "Send from an exchange" with the right network, a ready-to-copy sentence for a friend, and "Notify me when it arrives" (7, 10).
+- **Copy and Share buttons:** keep.
+- **Logo in the center of the QR:** faded in light theme (4). To check on a phone, probably linked to SVG IDs.
 
-### Envoyer (6,0)
-- **État vide :** l'icône est invisible en thème clair (probable effet du rendu web, à vérifier sur téléphone). Masquer la recherche quand il n'y a rien à chercher (10).
-- **Ordre du parcours :** proposer d'abord le destinataire (Coller, Scanner, Contacts), comme MetaMask et Phantom (6).
-- **Rappel avant le premier envoi :** « Il te faut un peu d'ETH pour payer les frais », avec un lien vers Recevoir (7).
-- **Niveau de danger critique :** 10 secondes d'attente avant de pouvoir cocher « je confirme malgré le danger », avec « Si quelqu'un te guide en ce moment, arrête. » (2)
-- **« Maintenir pour envoyer » :** garder, il a déjà une action de secours pour les lecteurs d'écran (5, 6).
+### Send (6.0)
+- **Empty state:** the icon is invisible in light theme (probably a web rendering effect, to check on a phone). Hide search when there is nothing to search (10).
+- **Flow order:** offer the recipient first (Paste, Scan, Contacts), like MetaMask and Phantom (6).
+- **Reminder before the first send:** "You need a little ETH to pay the fees", with a link to Receive (7).
+- **Critical danger level:** a 10-second wait before "I confirm despite the danger" can be ticked, with "If someone is guiding you right now, stop." (2)
+- **"Hold to send":** keep, it already has a fallback action for screen readers (5, 6).
 
-### Swap (5,6)
-- **Jeton reçu par défaut :** USDC ou USDT (correctif prêt en local). Si aucun n'existe sur le réseau, aucune présélection (2).
-- **« Slippage 0,5 % » :** « Tolérance de prix 0,5 % », avec une explication (9).
-- **« Réserve frais réseau ≈ 0,0003793 ETH » :** « On garde ≈ 0,0004 ETH (≈ X €) pour les frais » (8, 9).
-- **Avant le devis :** frais réseau en €, frais Kalyx de 0,3 %, route, impact sur le prix, montant minimum reçu (8).
-- **« Max » :** 115×18 px, à passer à 44 px de haut (5).
-- **Bouton « Obtenir un devis » :** « Voir le prix ». Désactivé : « Entre un montant » (9).
-- **Wallet vide :** « Dépose d'abord des fonds », avec un lien vers Recevoir (10).
-- **Clavier numérique :** le même que celui du PIN (4).
+### Swap (5.6)
+- **Default received token:** USDC or USDT (fix ready locally). If neither exists on the network, no preselection (2).
+- **"Slippage 0.5 %":** "Price tolerance 0.5 %", with an explanation (9).
+- **"Network fee reserve ≈ 0.0003793 ETH":** "We keep ≈ 0.0004 ETH (≈ €X) for fees" (8, 9).
+- **Before the quote:** network fees in €, Kalyx fee of 0.3 %, route, price impact, minimum amount received (8).
+- **"Max":** 115×18 px, to make 44 px tall (5).
+- **"Get a quote" button:** "See the price". Disabled: "Enter an amount" (9).
+- **Empty wallet:** "Deposit funds first", with a link to Receive (10).
+- **Numeric keypad:** the same as the PIN one (4).
 
-### Gagner / Rendement (5,3)
-- **Titre :** le bouton dit « Gagner » et l'écran dit « Rendement ». Choisir un mot (1, 8, 9).
-- **Carte du total :** illisible sur les dunes (correctif prêt en local).
-- **« Protocoles vérifiés » :** « sélectionnés », car Kalyx ne les contrôle pas (2).
-- **Avant le premier « Déposer » :** un écran sur les risques (7).
-- **Chaque opportunité :** durée de blocage, frais et lien vers le contrat (8).
-- **Onglets estompés :** les rendre lisibles (8).
+### Earn / Yield (5.3)
+- **Title:** the button says "Earn" and the screen says "Yield". Pick one word (1, 8, 9).
+- **Total card:** unreadable over the dunes (fix ready locally).
+- **"Verified protocols":** "selected", since Kalyx doesn't audit them (2).
+- **Before the first "Deposit":** a screen about the risks (7).
+- **Each opportunity:** lock-up period, fees and a link to the contract (8).
+- **Faded tabs:** make them readable (8).
 
-### Explorer (5,7)
-- **Onglets « Lending », « Bridges » :** « Prêt », « Ponts », sans troncature, avec un fondu en fin de défilement (4, 9).
-- **« dApps vérifiées » :** « sélectionnées » (2).
-- **Nouvelle section :** sites récents et favoris (6).
-- **Barre d'adresse :** cachée par le bouton central (1).
+### Explore (5.7)
+- **"Lending", "Bridges" tabs:** translated, not truncated, with a fade at the end of the scroll (4, 9).
+- **"Verified dApps":** "selected" (2).
+- **New section:** recent sites and favorites (6).
+- **Address bar:** hidden by the central button (1).
 
-### Activité (6,4)
-- **État vide :** masquer recherche et filtres (10).
-- **Ajouts :** filtre par réseau, lien vers l'explorateur de blocs sur chaque transaction, bouton d'export avec un libellé (8).
+### Activity (6.4)
+- **Empty state:** hide search and filters (10).
+- **Additions:** filter by network, link to the block explorer on each transaction, export button with a label (8).
 
-### Réglages / menu (5,4)
-Nouvelle organisation en 6 sections (1, 6, 8, 9) :
-1. **Profil et parrainage :** Ton profil, Inviter des amis (remonté).
-2. **Sécurité :** une seule entrée vers le centre de sécurité, qui regroupe PIN, phrase, clé privée, sauvegarde, biométrie, verrouillage, liste blanche, contrainte et autorisations.
-3. **Portefeuilles et comptes :** Mes portefeuilles (avec Créer et Importer à l'intérieur), Comptes, Réseaux.
-4. **Connexions :** WalletConnect (libellé entier, plus de « WalletConn… »), Sites connectés.
-5. **Préférences :** Langue, Devise, Apparence (vrais réglages), Notifications, Alertes de prix, mode Simple / Avancé.
-6. **Aide et à propos :** FAQ, Tickets, Suggérer, Soutiens Kalyx, Mentions.
-- **Rangée de raccourcis ronds :** supprimée (doublon).
-- **« Mode débutant / Mode expert » :** il ne change aujourd'hui que deux lignes. Soit il masque vraiment le jargon, soit il change de nom (voir les arbitrages).
-- **« Soutenez-nous » :** « Soutiens Kalyx » (tutoiement) (9).
-- **« Réinitialiser le wallet » :** garder en bas, en rouge, avec une confirmation par saisie.
+### Settings / menu (5.4)
+New organization in 6 sections (1, 6, 8, 9):
+1. **Profile and referrals:** Your profile, Invite friends (moved up).
+2. **Security:** a single entry to the security center, which groups PIN, phrase, private key, backup, biometrics, lock, allow list, duress and approvals.
+3. **Wallets and accounts:** My wallets (with Create and Import inside), Accounts, Networks.
+4. **Connections:** WalletConnect (full label, no more "WalletConn…"), Connected sites.
+5. **Preferences:** Language, Currency, Appearance (real settings), Notifications, Price alerts, Simple / Advanced mode.
+6. **Help and about:** FAQ, Tickets, Suggest, Support Kalyx, Legal.
+- **Row of round shortcuts:** removed (duplicate).
+- **"Beginner mode / Expert mode":** today it only changes two rows. Either it really hides jargon, or it gets renamed (see the trade-offs).
+- **"Support us" (formal):** "Support Kalyx" (informal) (9).
+- **"Reset the wallet":** keep at the bottom, in red, with a typed confirmation.
 
-### Centre de sécurité (6,7)
-- **Score 3/6 :** expliquer le « /6 », et ajouter la liste blanche et le code de contrainte au score (6).
-- **« Contrats autorisés · Ethereum » :** sélecteur de réseau ou « Tous les réseaux », sans coche verte rassurante (chantier 2).
-- **Boutons « Vérifier », « Créer la sauvegarde », « Activer » :** 34 px de haut, à passer à 44 px (5).
-- **Nom du bouton et de l'écran :** « Vérifier » ouvre « Afficher la phrase ». Aligner les deux (1).
+### Security center (6.7)
+- **3/6 score:** explain the "/6", and add the allow list and duress code to the score (6).
+- **"Approved contracts · Ethereum":** network selector or "All networks", without a reassuring green check (workstream 2).
+- **"Verify", "Create backup", "Enable" buttons:** 34 px tall, to make 44 px (5).
+- **Button and screen names:** "Verify" opens "Show phrase". Align the two (1).
 
-### Autorisations de dépense, ex-Approbations (5,8)
-- **Nom :** « Autorisations de dépense » partout (9).
-- **Liste :** tous les réseaux avec un badge de chaîne, tri par risque (illimitées en rouge d'abord), « Tout révoquer » par réseau (6, 8).
-- **Couverture :** ajouter `setApprovalForAll` et Permit2 (2).
-- **Pastille dégradée rose-violet de l'en-tête :** teinte de la palette (4).
+### Spending approvals, formerly Approvals (5.8)
+- **Name:** "Spending approvals" everywhere (9).
+- **List:** all networks with a chain badge, sorted by risk (unlimited in red first), "Revoke all" per network (6, 8).
+- **Coverage:** add `setApprovalForAll` and Permit2 (2).
+- **Pink-purple gradient pill in the header:** a palette color (4).
 
-### Afficher la phrase, Afficher la clé privée
-- **Avant de révéler :** 3 cases (« Personne ne m'a demandé ces mots », « Je ne partage pas mon écran »…) et un maintien de 2 secondes (2).
-- **Avertissement anti-arnaque en tête** (2).
+### Show phrase, Show private key
+- **Before revealing:** 3 checkboxes ("Nobody asked me for these words", "I'm not sharing my screen"…) and a 2-second hold (2).
+- **Anti-scam warning at the top** (2).
 
-### Liste blanche (6,5)
-- **Introduction :** la conséquence principale en premier, « Une adresse ajoutée n'est utilisable qu'après 24 h » (7, 9).
-- **Ajout en lot :** coller plusieurs adresses (8).
-- **Compte à rebours de 24 h par adresse** (8).
-- **Bouton « Ajouter une adresse » désactivé :** dire ce qui manque (9).
+### Allow list (6.5)
+- **Introduction:** the main consequence first, "An added address can only be used after 24 h" (7, 9).
+- **Bulk add:** paste several addresses (8).
+- **24 h countdown per address** (8).
+- **Disabled "Add an address" button:** say what is missing (9).
 
-### Code de contrainte (5,9)
-- **Introduction :** une idée par phrase, la biométrie désactivée annoncée en premier (9).
-- **Bouton « Activer » désactivé :** dire ce qui manque.
+### Duress code (5.9)
+- **Introduction:** one idea per sentence, with disabled biometrics announced first (9).
+- **Disabled "Enable" button:** say what is missing.
 
-### Portefeuilles (5,9)
-- **Bouton « Supprimer » (34×34 px, collé à « Renommer ») :** séparer les deux, 44 px, et demander de taper le nom pour supprimer (2, 8).
-- **« Nom (optionnel) » :** « Renommer le portefeuille » (5).
+### Wallets (5.9)
+- **"Delete" button (34×34 px, right next to "Rename"):** separate them, 44 px, and require typing the name to delete (2, 8).
+- **"Name (optional)":** "Rename the wallet" (5).
 
-### Comptes (6,1)
-- **Une phrase pour distinguer compte et portefeuille** (9).
-- **« Retrouver mes comptes » :** garder, c'est apprécié (8).
+### Accounts (6.1)
+- **One sentence to tell an account from a wallet** (9).
+- **"Find my accounts":** keep, it's appreciated (8).
 
-### Réseaux (6,1)
-- **« Chain 1 » :** déplacé dans un détail avancé (9).
-- **Bouton « + » (réseau personnalisé) :** avertissement avant l'ajout d'un RPC (2).
-- **Icône étincelles par réseau :** regroupée en une action par ligne, soit 130 arrêts de moins pour un lecteur d'écran (5).
+### Networks (6.1)
+- **"Chain 1":** moved into an advanced detail (9).
+- **"+" button (custom network):** a warning before adding an RPC (2).
+- **Sparkle icon per network:** merged into one action per row, i.e. 130 fewer stops for a screen reader (5).
 
-### Acheter
-- **« Achat indisponible » :** proposer « Recevoir depuis un exchange » et « Copier mon adresse » au lieu d'un cul-de-sac (10).
+### Buy
+- **"Buying unavailable":** offer "Receive from an exchange" and "Copy my address" instead of a dead end (10).
 
 ### WalletConnect, Scanner
-- Voir le chantier 1.
+- See workstream 1.
 
-### FAQ (6,2)
-- **Nouvelle catégorie « Premiers pas » :** déposer, premier swap, frais (10).
+### FAQ (6.2)
+- **New "First steps" category:** depositing, first swap, fees (10).
 
-## 7. Les arbitrages à faire (ta décision)
+## 7. Trade-offs to decide (the owner's call)
 
-Les experts ne sont pas d'accord sur ces points. Ma recommandation vient en premier.
+The experts disagree on these points. The recommendation comes first.
 
-1. **Le bouton central de la barre d'onglets.**
-   - Recommandation : le garder, avec un libellé, et en faire l'action « Envoyer / Recevoir », la plus fréquente. Le bouton Swap reste dans la rangée d'actions.
-   - Autres options : le retirer, ou en faire un vrai onglet Swap comme chez Phantom.
-2. **La couleur d'accent.**
-   - Recommandation : le pêche pour les actions, l'or réservé au logo et aux moments de réussite (expert 4).
-3. **Le mode débutant / expert.**
-   - Recommandation : le transformer en « Simple / Avancé ». Simple masque vraiment le jargon (NFT, réseaux personnalisés, clé privée, Prêt et Ponts, tolérance de prix).
-   - Autre option : le déplacer en bas des préférences.
-4. **Les dunes sur les sous-pages.**
-   - Recommandation : les retirer des sous-pages et les garder sur l'accueil, la bienvenue et le déverrouillage. Le filigrane à 3-5 % proposé par l'expert 4 peut venir plus tard.
+1. **The central tab-bar button.**
+   - Recommendation: keep it, with a label, and make it the "Send / Receive" action, the most frequent one. The Swap button stays in the action row.
+   - Other options: remove it, or make it a real Swap tab like Phantom.
+2. **The accent color.**
+   - Recommendation: peach for actions, gold reserved for the logo and success moments (expert 4).
+3. **Beginner / expert mode.**
+   - Recommendation: turn it into "Simple / Advanced". Simple really hides jargon (NFTs, custom networks, private key, Lending and Bridges, price tolerance).
+   - Other option: move it to the bottom of preferences.
+4. **Dunes on sub-pages.**
+   - Recommendation: remove them from sub-pages and keep them on home, welcome and unlock. The 3-5 % watermark proposed by expert 4 can come later.
 
-## 8. Ordre d'exécution proposé
+## 8. Proposed order of execution
 
-**Lot 1 : confiance et correctifs (environ 3 jours, petits efforts)**
-Chantiers 1, 2 (textes), 4, 5 et 10, les 3 correctifs déjà prêts en local (pastille du solde, USDC par défaut, carte Rendement), l'avertissement anti-arnaque sur la phrase, le bouton Supprimer de Portefeuilles et les cibles tactiles les plus petites.
+**Batch 1: trust and fixes (about 3 days, small efforts)**
+Workstreams 1, 2 (texts), 4, 5 and 10, the 3 fixes already ready locally (balance pill, USDC by default, Yield card), the anti-scam warning on the phrase, the Wallets Delete button and the smallest touch targets.
 
-**Lot 2 : premier usage (environ 1 semaine)**
-Chantiers 3 et 6, les blocs « Pas encore de crypto ? » sur Recevoir et Acheter, l'étape et le rappel de sauvegarde, et les couleurs du thème clair.
+**Batch 2: first use (about 1 week)**
+Workstreams 3 and 6, the "No crypto yet?" blocks on Receive and Buy, the backup step and reminder, and the light-theme colors.
 
-**Lot 3 : structure (2 à 3 semaines)**
-Chantiers 7, 8, 9, 11 et 12, la couverture complète des autorisations, le mode Simple / Avancé et les notifications de transaction.
+**Batch 3: structure (2 to 3 weeks)**
+Workstreams 7, 8, 9, 11 and 12, full approval coverage, Simple / Advanced mode and transaction notifications.
 
-Chaque lot : vérification du code (types et tests), captures avant/après, puis ton feu vert avant tout push. Pas de modification de l'OTA ni des dépendances.
+Each batch: code checks (types and tests), before/after captures, then the owner's go-ahead before any push. No changes to OTA or dependencies.
 
-## 9. Fichiers
+## 9. Files
 
-Tout est dans `/tmp/claude-0/-home-user-Nova-mise-a-jour/222476a7-8984-5bbb-acfb-067191e02277/scratchpad/audit/` :
-- `avis-01-produit-ux.md` à `avis-10-growth.md` : les 10 avis complets (environ 43 000 mots, avec les réécritures de textes « avant → après » et les fichiers concernés) ;
-- `dark-*.png`, `light-*.png` : les 60 captures ;
-- `inventory-dark.json`, `inventory-light.json` : tous les boutons avec leur taille ;
-- `BRIEF.md` : la consigne donnée aux experts.
+The working files (the 10 full reviews of about 43,000 words with "before → after" text rewrites and the files involved, the 60 `dark-*.png` / `light-*.png` captures, `inventory-dark.json` / `inventory-light.json` listing every button with its size, and `BRIEF.md`, the brief given to the experts) were kept outside the repository.
