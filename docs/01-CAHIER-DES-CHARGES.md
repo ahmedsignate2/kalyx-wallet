@@ -1,83 +1,83 @@
-# 1. Cahier des charges
+# 1. Product specification
 
-> 📌 **Document de cadrage d'origine**, conservé pour l'historique des décisions.
-> État réel du projet : [README](../README.md) et le tableau d'avancement de [02-ROADMAP.md](02-ROADMAP.md).
+> 📌 **Original scoping document**, kept as a record of the decisions made.
+> The project's actual state: [README](../README.md) and the progress table in [02-ROADMAP.md](02-ROADMAP.md).
 
-## 1.1 Vision produit
+## 1.1 Product vision
 
-Un wallet crypto mobile **plus simple que MetaMask**, **beau, rapide, multi-chain**. La cible : un utilisateur qui trouve MetaMask intimidant et veut une expérience type application bancaire moderne (Revolut), tout en gardant le contrôle total de ses fonds (non-custodial).
+A mobile crypto wallet that is **simpler than MetaMask**, **beautiful, fast and multi-chain**. The target: a user who finds MetaMask intimidating and wants an experience like a modern banking app (Revolut), while keeping full control of their funds (non-custodial).
 
-**Promesse :** « Tes cryptos, aussi simples qu'un compte Revolut, mais c'est toi qui as les clés. »
+**Promise:** "Your crypto, as simple as a Revolut account, but you hold the keys."
 
-**Slogan directeur :** *« Le wallet qui te protège et que tu comprends. »*
+**Guiding slogan:** *"The wallet that protects you and that you understand."*
 
-## 1.0 Les 3 piliers (la boussole du projet)
+## 1.0 The 3 pillars (the project's compass)
 
-On ne cherche **pas** à battre MetaMask sur le nombre de blockchains — c'est un combat déjà perdu et sans valeur (des wallets en supportent des centaines). On le bat sur trois choses, et **chaque arbitrage produit doit se demander : est-ce que ça sert un de ces piliers ?**
+We are **not** trying to beat MetaMask on the number of blockchains: that fight is already lost and worthless (some wallets support hundreds). We beat it on three things, and **every product trade-off must ask: does this serve one of these pillars?**
 
-1. **Design** — une interface qui donne *envie* d'ouvrir l'app. Les gens ne partent pas parce qu'il manque un bouton, ils partent par manque de confiance et d'envie.
-2. **Sécurité** — prévenir les erreurs *avant* qu'elles n'arrivent (détection d'arnaque avant signature = arme n°1).
-3. **Simplicité** — un débutant doit pouvoir envoyer de la crypto sans avoir l'impression de piloter une centrale nucléaire.
+1. **Design**: an interface that makes people *want* to open the app. People don't leave because a button is missing; they leave out of a lack of trust and desire.
+2. **Security**: prevent mistakes *before* they happen (scam detection before signing is weapon no. 1).
+3. **Simplicity**: a beginner must be able to send crypto without feeling like they're running a nuclear power plant.
 
-Les blockchains supplémentaires s'ajoutent *ensuite*, facilement (le pattern `ChainAdapter` est fait pour ça). Elles ne sont jamais l'argument de vente.
+Additional blockchains are added *afterwards*, easily (the `ChainAdapter` pattern is made for that). They are never the selling point.
 
-## 1.2 Périmètre fonctionnel (version cible complète)
+## 1.2 Functional scope (full target version)
 
-### Onboarding & sécurité
-- Création d'un nouveau wallet → génération d'une seed **BIP-39** (12/24 mots).
-- Sauvegarde guidée de la seed (affichage, puis vérification par re-saisie).
-- Import d'un wallet existant via seed phrase BIP-39.
-- Verrouillage par **code PIN** + **biométrie** (Face ID / Touch ID / empreinte Android).
-- Auto-lock après inactivité.
+### Onboarding & security
+- Creating a new wallet → generating a **BIP-39** seed (12/24 words).
+- Guided seed backup (display, then verification by re-entry).
+- Importing an existing wallet with a BIP-39 seed phrase.
+- Locking with a **PIN code** + **biometrics** (Face ID / Touch ID / Android fingerprint).
+- Auto-lock after inactivity.
 
-### Comptes & chaînes
-- **Multi-chain** : Ethereum, BNB Chain, Polygon (EVM), + Bitcoin, + Solana.
-- Un même mnémonique dérive tous les comptes (chemins BIP-44 par chaîne).
-- Vue portefeuille agrégée : solde total en devise fiat (€/$).
-- Liste des tokens par chaîne (natif + ERC-20 / SPL principaux).
+### Accounts & chains
+- **Multi-chain**: Ethereum, BNB Chain, Polygon (EVM), + Bitcoin, + Solana.
+- A single mnemonic derives every account (BIP-44 paths per chain).
+- Aggregated portfolio view: total balance in fiat currency (€/$).
+- Token list per chain (native + main ERC-20 / SPL).
 
 ### Transactions
-- **Recevoir** : adresse + QR code + copie.
-- **Envoyer** : saisie/scan d'adresse, montant, estimation des frais (gas), confirmation.
-- Historique des transactions par compte.
-- Statut en temps réel (en attente / confirmée / échouée).
+- **Receive**: address + QR code + copy.
+- **Send**: enter/scan an address, amount, fee estimate (gas), confirmation.
+- Transaction history per account.
+- Real-time status (pending / confirmed / failed).
 
-### Confort
-- Prix en temps réel + variation 24h.
-- Dark mode (par défaut) et light mode.
-- Multi-langue (FR/EN au minimum).
+### Comfort
+- Real-time prices + 24h change.
+- Dark mode (default) and light mode.
+- Multiple languages (FR/EN at least).
 
-## 1.3 Contraintes techniques imposées
+## 1.3 Technical constraints
 
-| Contrainte | Détail |
+| Constraint | Details |
 |------------|--------|
-| Non-custodial | Aucune clé côté serveur. L'app fonctionne sans backend propriétaire pour les fonds. |
-| Clés locales | Clé privée / seed jamais transmises, jamais loggées, jamais en clair sur disque. |
-| BIP-39 | Standard obligatoire pour la seed. Compatible import/export vers d'autres wallets. |
-| Chiffrement local | Seed chiffrée au repos, déverrouillée uniquement via biométrie/PIN. |
-| Stockage sécurisé | Keychain (iOS) / Keystore (Android), pas d'AsyncStorage pour les secrets. |
-| RN / Expo | React Native avec Expo (dev builds / EAS, pas Expo Go car crypto native requise). |
+| Non-custodial | No server-side keys. The app works without a proprietary backend for funds. |
+| Local keys | Private key / seed never transmitted, never logged, never in clear text on disk. |
+| BIP-39 | Mandatory standard for the seed. Import/export compatible with other wallets. |
+| Local encryption | Seed encrypted at rest, unlocked only through biometrics/PIN. |
+| Secure storage | Keychain (iOS) / Keystore (Android), no AsyncStorage for secrets. |
+| RN / Expo | React Native with Expo (dev builds / EAS, not Expo Go, since native crypto is required). |
 
-## 1.4 Ce qui est HORS périmètre (au moins au début)
+## 1.4 What is OUT of scope (at least at first)
 
-- Pas de swap / DEX intégré (phase avancée).
-- Pas de bridge cross-chain.
-- Pas de connexion WalletConnect / dApps (phase avancée).
-- Pas de NFT (phase avancée).
-- Pas de backend de custody, pas de KYC, pas de compte utilisateur serveur.
-- Pas de staking, pas de DeFi complexe.
+- No built-in swap / DEX (advanced phase).
+- No cross-chain bridge.
+- No WalletConnect / dApp connection (advanced phase).
+- No NFTs (advanced phase).
+- No custody backend, no KYC, no server-side user account.
+- No staking, no complex DeFi.
 
-## 1.5 Exigences non-fonctionnelles
+## 1.5 Non-functional requirements
 
-- **Sécurité** : priorité n°1, avant les fonctionnalités.
-- **Performance** : démarrage < 2 s, navigation fluide 60 fps.
-- **Fiabilité** : une transaction ne doit jamais partir sans confirmation explicite de l'utilisateur.
-- **UX** : compréhensible par un non-technicien. Vocabulaire simple, pas de jargon inutile.
-- **Offline-first** : l'app s'ouvre et affiche les clés/adresses sans réseau (seuls les soldes/prix nécessitent le réseau).
+- **Security**: priority no. 1, ahead of features.
+- **Performance**: startup < 2 s, smooth 60 fps navigation.
+- **Reliability**: a transaction must never go out without the user's explicit confirmation.
+- **UX**: understandable by a non-technical person. Simple vocabulary, no needless jargon.
+- **Offline-first**: the app opens and shows keys/addresses without a network (only balances/prices need the network).
 
-## 1.6 Critères d'acceptation du produit
+## 1.6 Product acceptance criteria
 
-- Je peux créer un wallet, noter ma seed, la vérifier, et retrouver mes fonds après réinstallation via cette seed.
-- La seed importée dans MetaMask (ou l'inverse) donne **les mêmes adresses EVM** → preuve de conformité BIP-39/44.
-- Aucune requête réseau ne contient de clé/seed (vérifiable au proxy réseau).
-- L'app se verrouille et exige biométrie/PIN à la réouverture.
+- I can create a wallet, write down my seed, verify it, and recover my funds after reinstalling with that seed.
+- The seed imported into MetaMask (or the other way round) gives **the same EVM addresses**: proof of BIP-39/44 compliance.
+- No network request contains a key or seed (verifiable with a network proxy).
+- The app locks and requires biometrics/PIN when reopened.

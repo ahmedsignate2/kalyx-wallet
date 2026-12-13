@@ -1,87 +1,87 @@
-# 6. Le MVP exact à coder en premier
+# 6. The exact MVP to build first
 
-> 📌 **Document de cadrage d'origine**, conservé pour l'historique des décisions.
-> État réel du projet : [README](../README.md) et le tableau d'avancement de [02-ROADMAP.md](02-ROADMAP.md).
+> 📌 **Original scoping document**, kept as a record of the decisions made.
+> The project's actual state: [README](../README.md) and the progress table in [02-ROADMAP.md](02-ROADMAP.md).
 
-**Définition du MVP = Phase 1.** Un wallet **EVM mono-compte**, sécurisé et beau, sur **un seul réseau** au départ (idéalement **testnet Sepolia** pour tester sans risque, puis Ethereum mainnet).
+**MVP definition = Phase 1.** A **single-account EVM** wallet, secure and beautiful, on **a single network** to start with (ideally the **Sepolia testnet** to test without risk, then Ethereum mainnet).
 
-> Pourquoi EVM d'abord : la clé EVM est aussi valable pour BNB Chain et Polygon (mêmes adresses). On construit donc la base de 3 chaînes d'un coup, sans complexité UTXO (Bitcoin) ni Ed25519 (Solana).
+> Why EVM first: the EVM key also works on BNB Chain and Polygon (same addresses). So we build the base for 3 chains at once, without the complexity of UTXOs (Bitcoin) or Ed25519 (Solana).
 
-## 6.1 Périmètre précis du MVP
+## 6.1 Exact MVP scope
 
-### ✅ Dans le MVP
-1. **Setup & socle**
-   - Projet Expo (dev build) + TypeScript strict.
-   - `polyfills.ts` (aléatoire sûr) importé en premier.
-   - Design system minimal : thème dark, `Card`, `Button`, typographie.
+### ✅ In the MVP
+1. **Setup & foundation**
+   - Expo project (dev build) + strict TypeScript.
+   - `polyfills.ts` (secure randomness) imported first.
+   - Minimal design system: dark theme, `Card`, `Button`, typography.
 2. **Onboarding**
-   - Écran d'accueil (créer / importer).
-   - **Créer** : génération d'une seed BIP-39 (12 mots).
-   - **Backup** : affichage de la seed (écran protégé capture) + bouton « j'ai noté ».
-   - **Verify** : re-sélection de quelques mots pour confirmer.
-   - **Import** : coller une seed BIP-39 existante (validée).
-3. **Sécurité locale**
-   - Définition d'un **PIN**.
-   - Activation **biométrie**.
-   - Seed **chiffrée** stockée dans SecureStore.
-   - Écran de **déverrouillage** au lancement + auto-lock.
-4. **Compte EVM**
-   - Dérivation `m/44'/60'/0'/0/0` → 1 adresse `0x...`.
-5. **Accueil (Home)**
-   - Affichage de l'adresse (tronquée) et du **solde ETH** (via RPC).
-6. **Recevoir**
-   - Adresse complète + **QR code** + copier.
-7. **Envoyer**
-   - Saisie/scan adresse + montant.
-   - Estimation du **gas**.
-   - **Écran de confirmation** (destinataire, montant, frais).
-   - Signature locale + broadcast + retour du hash.
+   - Welcome screen (create / import).
+   - **Create**: generating a BIP-39 seed (12 words).
+   - **Backup**: showing the seed (screenshot-protected screen) + "I've written it down" button.
+   - **Verify**: re-selecting a few words to confirm.
+   - **Import**: pasting an existing BIP-39 seed (validated).
+3. **Local security**
+   - Setting a **PIN**.
+   - Enabling **biometrics**.
+   - **Encrypted** seed stored in SecureStore.
+   - **Unlock** screen at launch + auto-lock.
+4. **EVM account**
+   - Derivation `m/44'/60'/0'/0/0` → 1 `0x...` address.
+5. **Home**
+   - Showing the address (shortened) and the **ETH balance** (via RPC).
+6. **Receive**
+   - Full address + **QR code** + copy.
+7. **Send**
+   - Enter/scan an address + amount.
+   - **Gas** estimate.
+   - **Confirmation screen** (recipient, amount, fees).
+   - Local signing + broadcast + hash returned.
 
-### ❌ Hors MVP (phases suivantes)
-- Autres réseaux (BNB, Polygon) → phase 2.
-- Tokens ERC-20 → phase 2.
-- Historique des transactions → phase 2.
-- Prix fiat / portefeuille agrégé → phase 2.
+### ❌ Not in the MVP (later phases)
+- Other networks (BNB, Polygon) → phase 2.
+- ERC-20 tokens → phase 2.
+- Transaction history → phase 2.
+- Fiat prices / aggregated portfolio → phase 2.
 - Bitcoin → phase 3. Solana → phase 4.
-- Multi-comptes, WalletConnect, swap → phases avancées.
+- Multiple accounts, WalletConnect, swap → advanced phases.
 
-## 6.2 Ordre de construction recommandé (dans le MVP)
+## 6.2 Recommended build order (within the MVP)
 
-Construire dans cet ordre garantit qu'on teste la sécurité avant de toucher au réseau :
+Building in this order guarantees that security is tested before touching the network:
 
-1. Socle projet + polyfills + design system.
-2. Module `crypto/` : mnemonic (BIP-39) + dérivation HD (BIP-32/44) → **testé unitairement**.
-3. Module `security/` : SecureStorage (chiffrement) + PIN + biométrie.
-4. `WalletService` : create / import / unlock, branché sur les 2 modules ci-dessus.
-5. Flux onboarding UI (welcome → create → backup → verify → set-pin).
-6. Écran unlock + auto-lock.
-7. `EvmAdapter` : `getBalance` (lecture seule d'abord).
-8. Home (affiche solde) + Receive (QR).
-9. Send (build tx → confirm → sign → broadcast) **sur testnet uniquement au début**.
+1. Project foundation + polyfills + design system.
+2. `crypto/` module: mnemonic (BIP-39) + HD derivation (BIP-32/44) → **unit tested**.
+3. `security/` module: SecureStorage (encryption) + PIN + biometrics.
+4. `WalletService`: create / import / unlock, wired to the 2 modules above.
+5. Onboarding UI flow (welcome → create → backup → verify → set-pin).
+6. Unlock screen + auto-lock.
+7. `EvmAdapter`: `getBalance` (read-only first).
+8. Home (shows balance) + Receive (QR).
+9. Send (build tx → confirm → sign → broadcast) **on testnet only at first**.
 
-## 6.3 Définition de « MVP terminé » (Definition of Done)
+## 6.3 Definition of Done for the MVP
 
-Le MVP est fini quand **tout ceci est vrai** :
+The MVP is done when **all of this is true**:
 
-- [ ] Je crée un wallet, je vois ma seed (écran protégé capture), je la vérifie.
-- [ ] Je ferme et rouvre l'app → elle me demande PIN/biométrie.
-- [ ] Après réinstallation, j'importe ma seed et je **retrouve la même adresse**.
-- [ ] Ma seed importée dans MetaMask donne **la même adresse EVM** (preuve BIP-39/44).
-- [ ] Je vois mon solde ETH (testnet).
-- [ ] Je reçois des ETH de test (adresse/QR) et le solde se met à jour.
-- [ ] J'envoie des ETH de test avec confirmation, et je récupère le hash de transaction.
-- [ ] **Aucune requête réseau ne contient de seed/clé** (vérifié au proxy).
-- [ ] Aucun `console.log` de secret.
+- [ ] I create a wallet, I see my seed (screenshot-protected screen), I verify it.
+- [ ] I close and reopen the app → it asks for my PIN/biometrics.
+- [ ] After reinstalling, I import my seed and **get the same address back**.
+- [ ] My seed imported into MetaMask gives **the same EVM address** (BIP-39/44 proof).
+- [ ] I see my ETH balance (testnet).
+- [ ] I receive test ETH (address/QR) and the balance updates.
+- [ ] I send test ETH with confirmation, and I get the transaction hash.
+- [ ] **No network request contains a seed or key** (checked with a proxy).
+- [ ] No `console.log` of a secret.
 
-## 6.4 Pré-requis avant de commencer à coder
+## 6.4 Prerequisites before starting to code
 
-Quand tu me diras « go, on code », il me faudra savoir :
-1. **iOS, Android, ou les deux** en priorité pour le premier build ?
-2. Tu as un **compte EAS / Expo** pour les dev builds ? (nécessaire, Expo Go ne suffit pas).
-3. On démarre sur **testnet Sepolia** (recommandé, zéro risque) — OK ?
-4. Un **provider RPC** (Alchemy/Infura, offre gratuite) — je te guide pour la clé.
+When you tell me "go, let's code", I'll need to know:
+1. **iOS, Android, or both** as the priority for the first build?
+2. Do you have an **EAS / Expo account** for dev builds? (required, Expo Go isn't enough).
+3. Do we start on the **Sepolia testnet** (recommended, zero risk)? OK?
+4. An **RPC provider** (Alchemy/Infura, free plan): I'll guide you through the key.
 
 ---
 
-### Prochaine étape
-Le plan est prêt. Dès que tu valides (et réponds aux 4 questions ci-dessus), je scaffolde le projet et j'attaque le MVP dans l'ordre du §6.2.
+### Next step
+The plan is ready. As soon as you approve it (and answer the 4 questions above), I scaffold the project and start the MVP in the order of §6.2.
