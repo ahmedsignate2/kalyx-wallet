@@ -1,75 +1,75 @@
-# 3. Architecture technique
+# 3. Technical architecture
 
-> **Écarts avec le plan d'origine** (état réel, octobre 2026) :
-> - Pas de TanStack Query ni de SQLite/MMKV : l'état et les caches sont dans des stores
->   **Zustand** persistés (AsyncStorage pour le non-secret, SecureStore pour le secret ;
->   IndexedDB chiffré côté web).
-> - Dérivation Ed25519 maison en **SLIP-0010** (`src/crypto/slip10.ts`), partagée par
->   Solana et TON — pas de `ed25519-hd-key`.
-> - **TON** a rejoint EVM, Bitcoin et Solana (voir [10-TON.md](10-TON.md)).
-> - Une **extension navigateur** (`extension/`, Manifest V3) réutilise le moteur : coffre
->   chiffré sur l'ordinateur, ou mode compagnon sans clé (signatures validées sur le
->   téléphone par WalletConnect).
-> - Le **tableau de bord web** (`extension/web/`, aussi mini-app Telegram) est l'interface
->   de l'extension en mode compagnon, construite comme un site : aucune clé, aucun mot
->   de passe, chaque action validée sur le téléphone.
-> - Mises à jour à distance (OTA, EAS Update) : correctifs JavaScript sur le canal de la variante (`production` ou `test`), seulement pour les APK de la même version. Tout changement natif passe par un nouvel APK.
+> **Differences from the original plan** (actual state, October 2026):
+> - No TanStack Query and no SQLite/MMKV: state and caches live in persisted **Zustand**
+>   stores (AsyncStorage for non-secret data, SecureStore for secrets; encrypted
+>   IndexedDB on the web).
+> - In-house Ed25519 derivation with **SLIP-0010** (`src/crypto/slip10.ts`), shared by
+>   Solana and TON — no `ed25519-hd-key`.
+> - **TON** joined EVM, Bitcoin and Solana (see [10-TON.md](10-TON.md)).
+> - A **browser extension** (`extension/`, Manifest V3) reuses the engine: an encrypted
+>   vault on the computer, or a keyless companion mode (signatures approved on the
+>   phone through WalletConnect).
+> - The **web dashboard** (`extension/web/`, also a Telegram mini app) is the extension's
+>   companion-mode interface, built as a website: no key, no password, every action
+>   approved on the phone.
+> - Over-the-air updates (OTA, EAS Update): JavaScript fixes on the variant's channel (`production` or `test`), only for APKs of the same version. Any native change requires a new APK.
 
 ## 3.1 Stack
 
-| Couche | Choix | Pourquoi |
+| Layer | Choice | Why |
 |--------|-------|----------|
-| Framework | **React Native + Expo** (dev build / EAS) | Demandé. Dev build obligatoire car on a besoin de modules natifs (SecureStore, crypto). **Pas Expo Go.** |
-| Langage | **TypeScript** (strict) | Sûreté de types, indispensable pour du code qui manipule des clés. |
-| Navigation | **Expo Router** (file-based) | Simple, moderne, deep-linking natif. |
-| État global | **Zustand** | Léger, sans boilerplate, parfait pour l'état wallet/session. |
-| Data réseau | **TanStack Query** (React Query) | Cache, refetch, statut des requêtes soldes/prix/historique. |
-| Stockage secret | **expo-secure-store** (Keychain/Keystore) | Stockage matériel chiffré des secrets. |
-| Stockage non-secret | **expo-sqlite** ou MMKV | Cache d'historique, préférences (jamais de secret ici). |
-| UI / style | Design system maison + **Reanimated** + **expo-linear-gradient** | Look Revolut = composants sur mesure. Éviter les kits génériques. |
-| Biométrie | **expo-local-authentication** | Face ID / Touch ID / empreinte. |
+| Framework | **React Native + Expo** (dev build / EAS) | Required. A dev build is mandatory because we need native modules (SecureStore, crypto). **Not Expo Go.** |
+| Language | **TypeScript** (strict) | Type safety, essential for code that handles keys. |
+| Navigation | **Expo Router** (file-based) | Simple, modern, native deep linking. |
+| Global state | **Zustand** | Lightweight, no boilerplate, ideal for wallet/session state. |
+| Network data | **TanStack Query** (React Query) | Caching, refetching, request status for balances/prices/history. |
+| Secret storage | **expo-secure-store** (Keychain/Keystore) | Hardware-backed encrypted storage for secrets. |
+| Non-secret storage | **expo-sqlite** or MMKV | History cache, preferences (never a secret here). |
+| UI / style | In-house design system + **Reanimated** + **expo-linear-gradient** | A premium look needs custom components. Avoid generic kits. |
+| Biometrics | **expo-local-authentication** | Face ID / Touch ID / fingerprint. |
 
-## 3.2 Librairies cryptographiques (choix critique)
+## 3.2 Cryptographic libraries (critical choice)
 
-On utilise l'écosystème **audité et minimaliste de Paul Miller (`@noble` / `@scure`)**, référence de facto en JS pour la crypto de wallets. On évite les vieilles libs monolithiques non maintenues.
+We use Paul Miller's **audited, minimal ecosystem (`@noble` / `@scure`)**, the de facto JS reference for wallet cryptography. We avoid old, unmaintained monolithic libraries.
 
-| Besoin | Lib |
+| Need | Library |
 |--------|-----|
-| Aléatoire sûr (CSPRNG) | `react-native-get-random-values` (polyfill de `crypto.getRandomValues`) — **à importer en tout premier**. |
-| Mnémonique BIP-39 | `@scure/bip39` |
-| Dérivation HD BIP-32 | `@scure/bip32` |
-| Courbes / hash | `@noble/curves`, `@noble/hashes` |
-| Signature EVM + RPC | `ethers` v6 (ou `viem`) |
+| Secure randomness (CSPRNG) | `react-native-get-random-values` (polyfill for `crypto.getRandomValues`) — **must be imported first**. |
+| BIP-39 mnemonic | `@scure/bip39` |
+| BIP-32 HD derivation | `@scure/bip32` |
+| Curves / hashing | `@noble/curves`, `@noble/hashes` |
+| EVM signing + RPC | `ethers` v6 (or `viem`) |
 | Bitcoin (phase 3) | `@scure/btc-signer` |
-| Solana (phase 4) | `@solana/web3.js` + dérivation Ed25519 (`ed25519-hd-key`) |
-| Chiffrement symétrique | AES-GCM via `@noble/ciphers` (couche applicative en plus de SecureStore) |
+| Solana (phase 4) | `@solana/web3.js` + Ed25519 derivation (`ed25519-hd-key`) |
+| Symmetric encryption | AES-GCM via `@noble/ciphers` (application layer on top of SecureStore) |
 
-> **Règle d'or :** on ne réécrit jamais de crypto soi-même. On utilise des libs auditées, on les tient à jour, on vérifie leur intégrité (voir [05-SECURITE.md](05-SECURITE.md)).
+> **Golden rule:** we never write our own crypto. We use audited libraries, keep them up to date and check their integrity (see [05-SECURITE.md](05-SECURITE.md)).
 
-## 3.3 Dérivation des clés (BIP-44)
+## 3.3 Key derivation (BIP-44)
 
-Une **seule seed BIP-39** → un master seed → dérivation par chaîne :
+A **single BIP-39 seed** → a master seed → per-chain derivation:
 
-| Chaîne | Chemin | Type d'adresse |
+| Chain | Path | Address type |
 |--------|--------|----------------|
-| Tous les réseaux EVM (62) | `m/44'/60'/0'/0/i` | Adresse EVM `0x...` (identique partout) |
-| Bitcoin (SegWit natif) | `m/84'/0'/0'/0/i` | `bc1...` |
-| Solana | `m/44'/501'/i'/0'` | base58, courbe Ed25519 (SLIP-0010) |
-| TON | `m/44'/607'/0'` (ou phrase TON native) | adresse de wallet v4/v5, Ed25519 (SLIP-0010) |
+| All EVM networks (61) | `m/44'/60'/0'/0/i` | EVM address `0x...` (identical everywhere) |
+| Bitcoin (native SegWit) | `m/84'/0'/0'/0/i` | `bc1...` |
+| Solana | `m/44'/501'/i'/0'` | base58, Ed25519 curve (SLIP-0010) |
+| TON | `m/44'/607'/0'` (or native TON phrase) | v4/v5 wallet address, Ed25519 (SLIP-0010) |
 
-**Point clé :** ETH, BNB Chain et Polygon = **même clé, même adresse**. Seul le **RPC** (le réseau interrogé) change. C'est ce qui rend le MVP EVM si rentable : 3 chaînes pour le prix d'une.
+**Key point:** ETH, BNB Chain and Polygon = **same key, same address**. Only the **RPC** (the network queried) changes. That is what made the EVM MVP so cost-effective: 3 chains for the price of one.
 
-## 3.4 Couches applicatives
+## 3.4 Application layers
 
 ```
 ┌─────────────────────────────────────────────┐
-│  UI (écrans + design system)                 │  ← ne touche jamais aux clés brutes
+│  UI (screens + design system)                │  ← never touches raw keys    
 ├─────────────────────────────────────────────┤
 │  State (Zustand) + Data (React Query)        │
 ├─────────────────────────────────────────────┤
 │  Domain / Services                           │
 │   - WalletService (create/import/lock)       │
-│   - KeyManager (dérivation, signature)       │  ← seul endroit qui manipule les clés
+│   - KeyManager (derivation, signing)         │  ← the only place that handles keys
 │   - ChainAdapters (EVM / BTC / SOL)          │
 │   - PriceService, HistoryService             │
 ├─────────────────────────────────────────────┤
@@ -81,11 +81,11 @@ Une **seule seed BIP-39** → un master seed → dérivation par chaîne :
 └─────────────────────────────────────────────┘
 ```
 
-**Principe d'isolation :** la clé privée en clair n'existe que **le temps de signer une transaction**, dans le `KeyManager`, puis elle est effacée de la mémoire. L'UI ne reçoit jamais qu'une clé publique / adresse / signature.
+**Isolation principle:** the clear-text private key exists only **while a transaction is being signed**, inside `KeyManager`, then it is wiped from memory. The UI only ever receives a public key / address / signature.
 
-## 3.5 Pattern ChainAdapter (extensibilité)
+## 3.5 ChainAdapter pattern (extensibility)
 
-Chaque chaîne implémente une interface commune, ce qui permet d'ajouter BTC/SOL sans toucher au reste :
+Each chain implements a common interface, so BTC/SOL can be added without touching the rest:
 
 ```ts
 interface ChainAdapter {
@@ -98,24 +98,24 @@ interface ChainAdapter {
 }
 ```
 
-- Phase 1-2 : `EvmAdapter` (paramétré par RPC + chainId).
-- Phase 3 : `BitcoinAdapter` (modèle UTXO).
+- Phase 1-2 : `EvmAdapter` (configured by RPC + chainId).
+- Phase 3 : `BitcoinAdapter` (UTXO model).
 - Phase 4 : `SolanaAdapter` (Ed25519 + SPL).
-- Ajout : `TonChainAdapter` / `TonAdapterV2` (jettons, staking Tonstakers, TON Connect).
+- Added: `TonChainAdapter` / `TonAdapterV2` (jettons, staking Tonstakers, TON Connect).
 
-Implémentation réelle : `src/domain/chains/` (`EvmChainAdapter`, `BitcoinChainAdapter`,
-`SolanaChainAdapter`, `TonChainAdapter`, et la génération `v2/`).
+Actual implementation: `src/domain/chains/` (`EvmChainAdapter`, `BitcoinChainAdapter`,
+`SolanaChainAdapter`, `TonChainAdapter`, and the `v2/` generation).
 
-## 3.6 Backend ?
+## 3.6 Backend?
 
-**Aucun backend propriétaire pour les fonds.** L'app parle directement :
-- aux **RPC** des chaînes (Alchemy/Infura pour EVM, mempool.space pour BTC, RPC Solana),
-- à des **API de données** en lecture seule (CoinGecko pour les prix, indexeurs pour l'historique).
+**No proprietary backend for funds.** The app talks directly to:
+- chain **RPCs** (Alchemy/Infura for EVM, mempool.space for BTC, Solana RPC),
+- read-only **data APIs** (CoinGecko for prices, indexers for history).
 
-Ces services ne voient **jamais** de clé — seulement des **adresses publiques**.
+These services **never** see a key — only **public addresses**.
 
-Services Kalyx existants (Cloudflare), tous **sans aucune clé** :
-- **`web/`** — site kalyxwallet.com et relais de paiement ;
-- **`ton-proxy/`** — proxy TonAPI (la clé TonAPI reste côté serveur, routes en liste blanche) ;
-- **`bot/`** — bot Telegram : ne garde que l'identifiant Telegram, la langue et les alertes de prix ;
-- **app.kalyxwallet.com** — tableau de bord web statique (`extension/web/`), signatures relayées au téléphone.
+Existing Kalyx services (Cloudflare), all **without any key**:
+- **`web/`** — kalyxwallet.com website and payment relay;
+- **`ton-proxy/`** — TonAPI proxy (the TonAPI key stays server-side, allow-listed routes);
+- **`bot/`** — Telegram bot: stores only the Telegram ID, language and price alerts;
+- **app.kalyxwallet.com** — static web dashboard (`extension/web/`), signatures relayed to the phone.
