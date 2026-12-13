@@ -1,585 +1,569 @@
-# TON (The Open Network) — ce qu'il faut savoir avant d'écrire une ligne
+# TON (The Open Network) — what to know before writing a line
 
-Document préparatoire. Aucun code TON n'est fonctionnel à ce jour : il n'existe
-qu'un squelette (`src/domain/chains/v2/TonAdapterV2.ts`) qui refuse toutes les
-opérations, et qui n'est enregistré nulle part.
+Preparatory document. No TON code is functional yet: there is only a skeleton
+(`src/domain/chains/v2/TonAdapterV2.ts`) that refuses every operation and is
+not registered anywhere.
 
-Ce document existe parce que TON ne ressemble à aucune des trois chaînes déjà
-gérées, et que trois de ses particularités font PERDRE DES FONDS si on les
-découvre en cours de route. Mieux vaut les trancher avant.
-
----
-
-## 1. La décision structurante : quelle dérivation ?
-
-TON utilise ed25519, comme Solana. Mais il existe **deux façons incompatibles**
-de passer d'une phrase de récupération à une clé, et elles donnent des adresses
-DIFFÉRENTES pour la même phrase.
-
-**a. La dérivation native TON.** La phrase (24 mots) passe par un PBKDF2-SHA512
-avec le sel `TON default seed`, et les 32 premiers octets du résultat forment la
-graine ed25519. Il n'y a pas de chemin de dérivation : une phrase donne UNE clé.
-C'est ce que font Tonkeeper, TonHub et le portefeuille officiel. Les phrases TON
-ont aussi leur propre règle de validité, distincte de BIP-39.
-
-**b. SLIP-0010 sur `m/44'/607'/…`.** Le type de pièce 607 est TON. C'est ce
-qu'utilise Ledger, et c'est la voie qui s'intègre sans friction à ce que Kalyx
-fait déjà pour Solana.
-
-**Conséquence à assumer, quel que soit le choix :** avec (b), l'adresse TON
-qu'affichera Kalyx pour une phrase donnée NE SERA PAS celle que Tonkeeper
-affiche pour la même phrase. Un utilisateur qui importe sa phrase Tonkeeper dans
-Kalyx verra un compte vide et en conclura, légitimement, que le portefeuille est
-cassé.
-
-**Recommandation : (a), la dérivation native.** Un portefeuille qui n'affiche pas
-les fonds d'une phrase importée est inutilisable, quelle que soit l'élégance de
-son architecture. Le coût est une branche de dérivation qui ne ressemble à aucune
-autre dans `signerFromSeed` — et le fait que notre seed BIP-39 déjà calculée ne
-serve à rien ici : il faut la PHRASE, pas la graine. C'est la seule chaîne dans
-ce cas, et cela remonte jusqu'à `deriveSigner` dans `walletStore`.
-
-> **TRANCHÉ, PUIS CORRIGÉ (26/09) : la règle de Tonkeeper, et non (a) seule.**
->
-> La recommandation ci-dessus oubliait un fait : **toutes les phrases que Kalyx
-> crée sont BIP-39.** Relu dans le code de Tonkeeper
-> (`tonkeeper-web/packages/core/src/service/mnemonicService.ts`), le choix ne se
-> fait pas par portefeuille mais par PHRASE :
->
-> 1. phrase TON valide (`mnemonicValidate` de `@ton/crypto`) → dérivation native ;
-> 2. sinon phrase BIP-39 valide → SLIP-0010 sur **`m/44'/607'/0'`**, sans passphrase ;
-> 3. sinon, invalide.
->
-> Appliquer la native à tout aurait donné, pour chaque phrase Kalyx, une adresse
-> TON différente de celle de Tonkeeper : le portefeuille vide que ce paragraphe
-> voulait éviter, dans l'autre sens. L'ORDRE compte aussi : le contrôle TON ne
-> regarde pas la longueur, donc une phrase BIP-39 de 12 mots peut le passer (une
-> fois sur 256 environ) — Tonkeeper la dérive alors en native, nous aussi.
->
-> Implémenté dans `tonKeys.ts` (`resolveTonKey`). Validé contre les cinq vecteurs
-> officiels de `@ton/crypto`, et contre la fonction de chemin de Tonkeeper
-> recopiée à l'identique pour produire les vecteurs BIP-39. Deux écarts de notre
-> version précédente avec `@ton/crypto` ont été corrigés au passage : elle exigeait
-> 24 mots (faux), et ne vérifiait pas que les mots sont dans la liste.
->
-> **Conséquence pour l'import :** les phrases Tonkeeper ne passent PAS le contrôle
-> BIP-39 (aucun des cinq vecteurs officiels ne le passe). L'import actuel, qui
-> n'accepte que BIP-39, les refuserait toutes.
+This document exists because TON resembles none of the three chains already
+supported, and three of its quirks LOSE FUNDS if they are discovered along the
+way. Better to settle them first.
 
 ---
 
-## 2. L'adresse n'est pas dérivée de la clé
+## 1. The structuring decision: which derivation?
 
-Sur EVM, Bitcoin et Solana, l'adresse se calcule depuis la clé publique. **Sur
-TON, non.** Une adresse TON est le hachage de l'état initial d'un contrat :
-`hash(code, data)`. Le `code` est celui du contrat de portefeuille choisi, le
-`data` contient la clé publique et un identifiant de sous-portefeuille.
+TON uses ed25519, like Solana. But there are **two incompatible ways** to go
+from a recovery phrase to a key, and they give DIFFERENT addresses for the same
+phrase.
 
-Conséquence directe : **la même clé donne des adresses différentes selon la
-version de contrat.** Les versions en circulation sont v3R2, v4R2 et W5 (v5).
+**a. Native TON derivation.** The phrase (24 words) goes through PBKDF2-SHA512
+with the salt `TON default seed`, and the first 32 bytes of the result form the
+ed25519 seed. There is no derivation path: one phrase gives ONE key.
+This is what Tonkeeper, TonHub and the official wallet do. TON phrases
+also have their own validity rule, distinct from BIP-39.
 
-> **TRANCHÉ : on crée en W5 (`v5r1`), on relit v4R2 et v3R2 à l'import.**
-> W5 est le `defaultWalletVersion` de Tonkeeper dans toutes ses applications
-> (mobile, web, extension, bureau, mini-app Telegram) : une phrase Kalyx importée
-> dans Tonkeeper y retrouve la même adresse. Tonkeeper calcule aussi les adresses
-> v3R1, v3R2, v4R2 et W5 bêta à l'import ; on couvre v4R2 et v3R2, où dorment les
-> fonds des portefeuilles d'avant la W5. v3R1 et W5 bêta restent à ajouter si un
-> cas réel se présente.
+**b. SLIP-0010 on `m/44'/607'/…`.** Coin type 607 is TON. This is what
+Ledger uses, and it fits seamlessly with what Kalyx already does for Solana.
+
+**A consequence to accept, whatever the choice:** with (b), the TON address
+Kalyx shows for a given phrase WILL NOT be the one Tonkeeper shows for the same
+phrase. A user who imports their Tonkeeper phrase into Kalyx will see an empty
+account and will rightly conclude that the wallet is broken.
+
+**Recommendation: (a), native derivation.** A wallet that doesn't show the funds
+of an imported phrase is unusable, however elegant its architecture. The cost is
+a derivation branch unlike any other in `signerFromSeed` — and the fact that our
+already-computed BIP-39 seed is useless here: we need the PHRASE, not the seed.
+It's the only chain in this situation, and it reaches all the way up to
+`deriveSigner` in `walletStore`.
+
+> **DECIDED, THEN CORRECTED (09/26): Tonkeeper's rule, not (a) alone.**
 >
-> Sur W5, le réseau entre dans le `wallet_id` (`−239` principal, `−3` test) : le
-> réseau de test donne une AUTRE adresse, pas seulement une autre écriture.
-
-**Implémenté** dans `tonWallet.ts`. Pour l'adresse, le code du contrat n'entre
-que par son hachage et sa profondeur (la cellule `StateInit` le référence sans le
-contenir) : deux constantes par version, relevées dans `@ton/core`. Vérifié sur
-neuf clés × trois versions contre les adresses que calcule `@ton/ton`.
-
-Cela casse une hypothèse implicite du reste du code : `deriveAccount(seed, index)`
-rend une adresse. Sur TON, il faudra aussi la version de contrat — et `index`
-n'a pas le même sens, la notion voisine étant le `subwallet_id`.
-
----
-
-## 3. Adresses rebondissantes : le piège qui coûte des fonds
-
-Une adresse TON s'écrit en base64url sur 36 octets : un octet de marqueur, un de
-workchain, les 32 octets de hachage, et deux octets de CRC. **Le marqueur porte
-un drapeau `bounceable`.**
-
-- **Rebondissante** (`EQ…`) : si le contrat destinataire n'existe pas ou refuse
-  le message, les fonds REVIENNENT à l'expéditeur, moins les frais.
-- **Non rebondissante** (`UQ…`) : les fonds restent sur l'adresse même si le
-  compte n'est pas encore déployé.
-
-La règle pratique : on envoie en **non rebondissante** vers un portefeuille non
-déployé, en **rebondissante** vers un contrat. Se tromper dans un sens fait
-rebondir un paiement ; dans l'autre, cela peut l'envoyer dans un contrat
-incapable de le traiter.
-
-La même adresse s'écrit donc de deux façons, et **les deux sont valides**. Un
-validateur d'adresse qui se contenterait de vérifier le CRC laisserait passer
-les deux sans rien dire. `prepareSend` devra remonter un avertissement
-`DESTINATION_NOT_WALLET` ou équivalent quand la forme ne correspond pas à l'état
-réel du compte destinataire — ce qui suppose de LIRE cet état avant d'envoyer.
-
-Il existe aussi un drapeau testnet dans ce même octet. Comme pour Bitcoin, une
-adresse testnet doit être refusée sur le réseau principal.
+> The recommendation above missed one fact: **every phrase Kalyx creates is
+> BIP-39.** Re-read in Tonkeeper's code
+> (`tonkeeper-web/packages/core/src/service/mnemonicService.ts`), the choice isn't
+> made per wallet but per PHRASE:
+>
+> 1. valid TON phrase (`mnemonicValidate` from `@ton/crypto`) → native derivation;
+> 2. otherwise a valid BIP-39 phrase → SLIP-0010 on **`m/44'/607'/0'`**, no passphrase;
+> 3. otherwise, invalid.
+>
+> Applying native derivation to everything would have given, for every Kalyx phrase,
+> a TON address different from Tonkeeper's: the empty wallet this paragraph wanted
+> to avoid, the other way round. ORDER matters too: the TON check doesn't look at
+> length, so a 12-word BIP-39 phrase can pass it (about once in 256) — Tonkeeper
+> then derives it natively, and so do we.
+>
+> Implemented in `tonKeys.ts` (`resolveTonKey`). Validated against the five official
+> `@ton/crypto` vectors, and against Tonkeeper's path function copied verbatim to
+> produce the BIP-39 vectors. Two differences between our previous version and
+> `@ton/crypto` were fixed along the way: it required 24 words (wrong), and didn't
+> check that the words are in the list.
+>
+> **Consequence for import:** Tonkeeper phrases do NOT pass the BIP-39 check
+> (none of the five official vectors does). The current import, which only accepts
+> BIP-39, would reject them all.
 
 ---
 
-## 4. Le compte doit être déployé
+## 2. The address is not derived from the key
 
-Un portefeuille TON n'existe on-chain qu'après le déploiement de son contrat. Le
-premier message sortant doit embarquer l'`StateInit`, ce qui coûte quelques
-fractions de TON.
+On EVM, Bitcoin and Solana, the address is computed from the public key. **On
+TON, it isn't.** A TON address is the hash of a contract's initial state:
+`hash(code, data)`. The `code` is that of the chosen wallet contract, the
+`data` contains the public key and a subwallet ID.
 
-Conséquence : **on ne peut pas envoyer depuis un compte qui n'a jamais reçu.**
-Et l'avertissement `ACTIVATES_DESTINATION`, déjà prévu dans l'interface v2, sert
-ici deux fois — au déploiement de son propre portefeuille, et à celui du
-portefeuille de jeton du destinataire.
+Direct consequence: **the same key gives different addresses depending on the
+contract version.** The versions in circulation are v3R2, v4R2 and W5 (v5).
+
+> **DECIDED: we create in W5 (`v5r1`), and read v4R2 and v3R2 on import.**
+> W5 is Tonkeeper's `defaultWalletVersion` in all its apps (mobile, web,
+> extension, desktop, Telegram mini app): a Kalyx phrase imported into Tonkeeper
+> finds the same address there. Tonkeeper also computes v3R1, v3R2, v4R2 and W5 beta
+> addresses on import; we cover v4R2 and v3R2, where funds from pre-W5 wallets
+> sit. v3R1 and W5 beta remain to be added if a real case comes up.
+>
+> On W5, the network goes into the `wallet_id` (`−239` mainnet, `−3` testnet): the
+> testnet gives ANOTHER address, not just another spelling.
+
+**Implemented** in `tonWallet.ts`. For the address, the contract code only enters
+through its hash and depth (the `StateInit` cell references it without
+containing it): two constants per version, taken from `@ton/core`. Checked on
+nine keys × three versions against the addresses `@ton/ton` computes.
+
+This breaks an implicit assumption in the rest of the code: `deriveAccount(seed, index)`
+returns an address. On TON, the contract version will also be needed — and `index`
+doesn't mean the same thing, the closest concept being the `subwallet_id`.
 
 ---
 
-## 5. `seqno` et `valid_until`
+## 3. Bounceable addresses: the trap that costs funds
 
-TON n'a pas de nonce global. Chaque contrat de portefeuille tient un `seqno`,
-lu par une méthode `get`. Un message porte un `valid_until` : passé cet instant,
-il est refusé.
+A TON address is written in base64url over 36 bytes: a flag byte, a workchain
+byte, the 32 hash bytes, and two CRC bytes. **The flag carries a `bounceable`
+flag.**
 
-Cela correspond exactement aux champs déjà présents dans l'interface v2 :
+- **Bounceable** (`EQ…`): if the recipient contract doesn't exist or rejects
+  the message, the funds COME BACK to the sender, minus fees.
+- **Non-bounceable** (`UQ…`): the funds stay at the address even if the
+  account isn't deployed yet.
 
-| Notion TON | Champ v2 |
+The practical rule: send as **non-bounceable** to an undeployed wallet, as
+**bounceable** to a contract. Getting it wrong one way bounces a payment;
+the other way, it can send it into a contract that can't handle it.
+
+So the same address is written two ways, and **both are valid**. An address
+validator that only checked the CRC would let both through silently.
+`prepareSend` will need to raise a `DESTINATION_NOT_WALLET` warning or
+equivalent when the form doesn't match the recipient account's real state —
+which means READING that state before sending.
+
+There is also a testnet flag in that same byte. As with Bitcoin, a testnet
+address must be rejected on mainnet.
+
+---
+
+## 4. The account must be deployed
+
+A TON wallet only exists on-chain once its contract is deployed. The
+first outgoing message must carry the `StateInit`, which costs a few
+fractions of a TON.
+
+Consequence: **you can't send from an account that has never received.**
+And the `ACTIVATES_DESTINATION` warning, already planned in the v2 interface,
+serves twice here — when deploying your own wallet, and when deploying the
+recipient's jetton wallet.
+
+---
+
+## 5. `seqno` and `valid_until`
+
+TON has no global nonce. Each wallet contract keeps a `seqno`, read through a
+`get` method. A message carries a `valid_until`: past that moment, it is rejected.
+
+This maps exactly to fields already present in the v2 interface:
+
+| TON concept | v2 field |
 |---|---|
 | `valid_until` | `SendDraft.expiresAt` |
-| `seqno` au moment de la préparation | `BroadcastOutcome.opaque` |
-| commentaire du transfert | `SendRequest.memo` |
+| `seqno` at preparation time | `BroadcastOutcome.opaque` |
+| transfer comment | `SendRequest.memo` |
 
-Ces trois champs ont été ajoutés en migrant Solana et Bitcoin. Ils n'ont pas été
-inventés pour TON, mais ils l'attendaient.
-
----
-
-## 6. Le mémo n'est pas optionnel
-
-Un transfert TON peut porter un **commentaire** : un corps de message dont les
-32 premiers bits valent zéro, suivis du texte en UTF-8.
-
-**Les plateformes d'échange l'exigent.** Un dépôt TON sans le mémo demandé
-arrive sur l'adresse commune de la plateforme sans être attribué à un compte, et
-le récupérer suppose un ticket au support — quand c'est possible.
-
-C'est pour cette raison que `memo` a été mis dans `SendRequest` dès la
-conception de la v2, et que `ChainCapabilities.memo` existe. L'écran d'envoi
-devra afficher le champ quand la capacité est déclarée, et avertir quand il est
-vide sur une destination qui ressemble à une plateforme.
+These three fields were added while migrating Solana and Bitcoin. They weren't
+invented for TON, but they were waiting for it.
 
 ---
 
-## 7. Pas de paliers de frais
+## 6. The memo is not optional
 
-Les frais TON ne se négocient pas : le réseau les calcule et les prélève sur le
-montant attaché au message. Il n'existe pas d'équivalent au prix du gaz ni au
-sat/vB.
+A TON transfer can carry a **comment**: a message body whose first 32 bits are
+zero, followed by the UTF-8 text.
 
-Donc `capabilities.feeTiers = false`, et l'écran d'envoi n'affichera pas de
-sélecteur de vitesse — ce qui fonctionne déjà, puisque les paliers sont
-gouvernés par la capacité depuis la migration v2.
+**Exchanges require it.** A TON deposit without the requested memo arrives at
+the exchange's shared address without being attributed to an account, and
+recovering it means a support ticket — when possible at all.
 
-Pour la même raison, **ni accélération ni annulation** : un message qui n'est
-pas inclus avant son `valid_until` expire, et rien n'est débité. C'est la même
-situation que Solana, et elle se traduit par `TxState.expired`.
-
----
-
-## 8. Jetons
-
-Les jetons TON ne vivent pas dans un registre central. Chaque détenteur a son
-propre **contrat de portefeuille de jeton**, dont l'adresse se calcule par une
-méthode `get` (`get_wallet_address`) sur le contrat maître du jeton.
-
-Un transfert consiste à envoyer un message à SON portefeuille de jeton, qui
-transmet à celui du destinataire. Trois conséquences :
-
-1. **Envoyer un jeton coûte du TON.** Il faut attacher de quoi payer le message
-   et son rebond (`forward_ton_amount`). Un solde de jeton sans TON est
-   intransférable — le dire avant est indispensable.
-2. **Le portefeuille de jeton du destinataire peut ne pas exister** et sera
-   déployé au passage, à nos frais. D'où `ACTIVATES_DESTINATION`.
-3. L'adresse du portefeuille de jeton doit être RÉSOLUE on-chain avant
-   d'envoyer, exactement comme le programme d'un mint Token-2022 sur Solana.
+That's why `memo` was put in `SendRequest` from the start of the v2 design, and
+why `ChainCapabilities.memo` exists. The send screen will need to show the field
+when the capability is declared, and warn when it is empty for a destination that
+looks like an exchange.
 
 ---
 
-## 9. Confirmation : pas d'identifiant avant l'envoi
+## 7. No fee tiers
 
-Les trois chaînes actuelles rendent un identifiant de transaction dès la
-signature. **TON, non.** Un message externe n'a pas de « hash de transaction »
-au sens habituel ; on dispose du hachage du BOC envoyé, et la transaction qui en
-résulte porte son propre identifiant, connu seulement après inclusion.
+TON fees aren't negotiated: the network computes them and takes them from the
+amount attached to the message. There is no equivalent of gas price or sat/vB.
 
-Les deux approches praticables :
+So `capabilities.feeTiers = false`, and the send screen won't show a speed
+selector — which already works, since tiers have been governed by the
+capability since the v2 migration.
 
-- **Suivre le `seqno`** : s'il a augmenté, le message est passé. Simple, mais ne
-  dit pas laquelle des transactions est la nôtre si plusieurs partent.
-- **Chercher la transaction par le hachage du message** dans les transactions
-  récentes du compte. Plus précis, plus bavard côté RPC.
-
-`BroadcastOutcome.txid` devra porter le hachage du message, et `waitForTx` faire
-la correspondance. Ce n'est pas un détail d'implémentation : c'est le seul moyen
-de ne pas retomber dans « diffusé donc réussi », l'hypothèse qui faisait afficher
-« envoyé » sur Solana pour une transaction abandonnée.
+For the same reason, **no speed-up or cancel**: a message not included before
+its `valid_until` expires, and nothing is debited. It's the same situation as
+Solana, and it maps to `TxState.expired`.
 
 ---
 
-## 10. Dépendances et outillage
+## 8. Jettons
 
-> **TRANCHÉ (26/09) : `@ton/core` 0.63.1 seul, épinglé ; `@ton/crypto` remplacé.**
+TON tokens don't live in a central registry. Each holder has their own
+**jetton wallet contract**, whose address is computed through a `get` method
+(`get_wallet_address`) on the token's master contract.
+
+A transfer means sending a message to YOUR jetton wallet, which forwards it to
+the recipient's. Three consequences:
+
+1. **Sending a jetton costs TON.** You must attach enough to pay for the message
+   and its forwarding (`forward_ton_amount`). A jetton balance without TON can't
+   be transferred — saying so beforehand is essential.
+2. **The recipient's jetton wallet may not exist** and will be deployed along the
+   way, at our expense. Hence `ACTIVATES_DESTINATION`.
+3. The jetton wallet address must be RESOLVED on-chain before sending, exactly
+   like the program of a Token-2022 mint on Solana.
+
+---
+
+## 9. Confirmation: no identifier before sending
+
+The three current chains return a transaction identifier as soon as it is signed.
+**TON doesn't.** An external message has no "transaction hash" in the usual
+sense; we have the hash of the BOC sent, and the resulting transaction carries
+its own identifier, known only after inclusion.
+
+The two workable approaches:
+
+- **Track the `seqno`**: if it increased, the message went through. Simple, but
+  doesn't tell which transaction is ours if several go out.
+- **Look up the transaction by message hash** among the account's recent
+  transactions. More precise, chattier on the RPC side.
+
+`BroadcastOutcome.txid` will need to carry the message hash, and `waitForTx` do
+the matching. This isn't an implementation detail: it's the only way not to
+fall back into "broadcast therefore successful", the assumption that showed
+"sent" on Solana for a dropped transaction.
+
+---
+
+## 10. Dependencies and tooling
+
+> **DECIDED (09/26): `@ton/core` 0.63.1 alone, pinned; `@ton/crypto` replaced.**
 >
-> Sur React Native, `@ton/crypto` charge sa variante mobile, qui exige le module
-> NATIF `react-native-fast-pbkdf2` dès l'import : le build aurait échoué. Plutôt
-> qu'un module natif de plus (sans garantie de compatibilité avec RN 0.86) pour un
-> PBKDF2 inutile — la dérivation passe par `@noble` —, `@ton/crypto` est remplacé
-> par `src/crypto/tonCoreCrypto.ts`, dans `metro.config.js` ET `jest.config.js`.
-> `@ton/core` ne lui emprunte que trois fonctions (`sha256_sync`, `sign`,
-> `signVerify`) ; un test lit le code installé de `@ton/core` et échoue si une
-> version future en appelle une autre. `.npmrc` (`legacy-peer-deps`) empêche npm
-> d'installer `@ton/crypto` d'office.
+> On React Native, `@ton/crypto` loads its mobile variant, which requires the
+> NATIVE module `react-native-fast-pbkdf2` at import: the build would have failed.
+> Rather than one more native module (with no compatibility guarantee for RN 0.86)
+> for a useless PBKDF2 — derivation goes through `@noble` —, `@ton/crypto` is replaced
+> by `src/crypto/tonCoreCrypto.ts`, in `metro.config.js` AND `jest.config.js`.
+> `@ton/core` only borrows three functions from it (`sha256_sync`, `sign`,
+> `signVerify`); a test reads the installed `@ton/core` code and fails if a future
+> version calls another one. `.npmrc` (`legacy-peer-deps`) stops npm from
+> installing `@ton/crypto` automatically.
 >
-> Vérifié par un vrai bundle Android et web (import temporaire, retiré ensuite) :
-> notre module est pris, et ni `@ton/crypto`, ni `react-native-fast-pbkdf2`, ni
-> tweetnacl, ni jssha n'y figurent. Coût : 106 Ko bruts pour `@ton/core`, 11 Ko
-> pour notre code TON, code des contrats compris. Jest charge `@ton/core` en
-> CommonJS sans transformation.
+> Checked with a real Android and web bundle (temporary import, removed afterwards):
+> our module is used, and neither `@ton/crypto`, `react-native-fast-pbkdf2`,
+> tweetnacl nor jssha are in it. Cost: 106 KB raw for `@ton/core`, 11 KB
+> for our TON code, contract code included. Jest loads `@ton/core` as
+> CommonJS without transformation.
 >
-> Les dépendances changent : tout part dans le même build.
+> Dependencies change: everything ships in the same build.
 
 
-L'écosystème officiel est `@ton/core`, `@ton/crypto` et `@ton/ton`. Deux points
-à vérifier AVANT de les ajouter :
+The official ecosystem is `@ton/core`, `@ton/crypto` and `@ton/ton`. Two points
+to check BEFORE adding them:
 
-1. **Le format des modules.** `@scure/btc-signer` est en ESM pur, ce qui a
-   obligé à ajouter une transformation dans `jest.config.js`. Si les paquets TON
-   le sont aussi, il faudra les ajouter au même motif — qui est ANCRÉ, et dont
-   l'ancrage est précisément ce qui manquait la première fois.
-2. **Le build.** Une dépendance native n'existe qu'après reconstruction de
-   l'APK : à livrer avec un build.
+1. **Module format.** `@scure/btc-signer` is pure ESM, which required adding a
+   transformation in `jest.config.js`. If the TON packages are too, they'll need
+   to be added to the same pattern — which is ANCHORED, and the anchoring is
+   precisely what was missing the first time.
+2. **The build.** A native dependency only exists after rebuilding the APK: ship
+   it with a build.
 
 ---
 
-## Ce que la v2 fournit déjà, et ce qu'il faudra ajouter
+## What v2 already provides, and what needs adding
 
-**Prêt :** `memo`, `expiresAt`, `BroadcastOutcome.opaque`, `activatesDestination`,
-`TxState.expired`, capacités déclarées, signataire ed25519, effacement par
+**Ready:** `memo`, `expiresAt`, `BroadcastOutcome.opaque`, `activatesDestination`,
+`TxState.expired`, declared capabilities, ed25519 signer, wiping via
 `withSigner`.
 
-**À ajouter :**
+**To add:**
 
-| Besoin | Où |
+| Need | Where |
 |---|---|
-| Famille `ton` | `ChainFamily` — fait |
-| Dérivation native TON depuis la PHRASE | `signerFromSeed` ne suffit pas : il reçoit une graine, pas la phrase |
-| Version de contrat de portefeuille dans la config | `ChainConfig` |
-| Forme d'adresse (rebondissante ou non) dans le brouillon | Probablement un `DraftWarning` de plus |
+| `ton` family | `ChainFamily` — done |
+| Native TON derivation from the PHRASE | `signerFromSeed` isn't enough: it receives a seed, not the phrase |
+| Wallet contract version in the config | `ChainConfig` |
+| Address form (bounceable or not) in the draft | Probably one more `DraftWarning` |
 
-Le point le plus coûteux est la dérivation : c'est la seule chaîne où la graine
-BIP-39 déjà calculée ne sert à rien, et cela remonte jusqu'à `walletStore`.
+The most costly point is derivation: it's the only chain where the
+already-computed BIP-39 seed is useless, and it reaches up to `walletStore`.
 
 
 ---
 
-## 12. État d'avancement
+## 12. Progress
 
-**Fait, pur, et validé contre l'écosystème (26/09).**
+**Done, pure, and validated against the ecosystem (09/26).**
 
-- `tonKeys.ts` — phrase → clé, avec la règle et l'ordre de Tonkeeper (§1).
-- `tonMnemonic.ts` — dérivation native et contrôle de validité, alignés sur
-  `@ton/crypto` : les cinq vecteurs officiels passent.
-- `tonWallet.ts` — adresse d'une clé pour W5, v4R2 et v3R2, réseau principal et
-  de test (§2).
-- `tonAddress.ts` — analyse et écriture des adresses. **Corrigé :** l'écriture
-  ajoutait `==` à la fin (50 caractères au lieu de 48), qu'aucun portefeuille
-  n'accepte ; les tests ne comparaient jamais à une adresse réelle.
-- `crypto/slip10.ts` — SLIP-0010 ed25519, désormais partagé par Solana et TON.
-- `tonTransfer.ts` — construction et signature d'un transfert (message externe,
-  BOC) pour W5, v4R2 et v3R2 : déploiement au premier envoi, commentaire (y
-  compris long), plusieurs destinataires, réseau de test, envoi du solde entier.
-  **Identique octet pour octet** à `@ton/ton` sur sept cas de référence produits
-  avec le VRAI `@ton/crypto`. Refuse ce qui viserait un autre compte ou un autre
-  réseau : état initial qui ne redonne pas l'adresse, clé qui n'est pas celle du
-  compte, adresse de test sur le réseau principal, échéance en millisecondes.
-- `tonWalletCode.ts` — code des trois contrats, vérifié contre le hachage utilisé
-  pour les adresses.
-- **Import et signature (magasin)** — une phrase Tonkeeper est RECONNUE
-  (`classifyRecoveryPhrase`) et ouvre un portefeuille de type `tonPhrase`, limité
-  à TON : aucune adresse EVM, Bitcoin ou Solana n'est dérivée d'elle, ni à
-  l'import, ni au déverrouillage, ni à l'ajout de compte (refusé), ni à l'export de
-  clé (refusé). Tant qu'aucun réseau TON n'est configuré, l'import le DIT
-  (`import.TON_NOT_YET`, 15 langues) au lieu de « phrase invalide » ; il s'ouvrira
-  de lui-même dès qu'une configuration TON existera. Les portefeuilles BIP-39
-  reçoivent leur clé publique TON sur le compte 0 (rattrapée au déverrouillage
-  pour les anciens). `deriveSigner` dérive TON depuis la PHRASE (`resolveTonKey`)
-  et refuse de signer si la clé dérivée n'est pas celle dont l'adresse est
-  affichée. Couvert par un scénario complet sur le vrai magasin
-  (`lib/walletStoreTon.test.ts`, 13 étapes, chiffrement et dérivations réels).
+- `tonKeys.ts` — phrase → key, with Tonkeeper's rule and order (§1).
+- `tonMnemonic.ts` — native derivation and validity check, aligned with
+  `@ton/crypto`: the five official vectors pass.
+- `tonWallet.ts` — a key's address for W5, v4R2 and v3R2, mainnet and
+  testnet (§2).
+- `tonAddress.ts` — parsing and writing addresses. **Fixed:** writing
+  added `==` at the end (50 characters instead of 48), which no wallet
+  accepts; the tests never compared against a real address.
+- `crypto/slip10.ts` — SLIP-0010 ed25519, now shared by Solana and TON.
+- `tonTransfer.ts` — building and signing a transfer (external message,
+  BOC) for W5, v4R2 and v3R2: deployment on first send, comment (including
+  long ones), multiple recipients, testnet, sending the whole balance.
+  **Identical byte for byte** to `@ton/ton` on seven reference cases produced
+  with the REAL `@ton/crypto`. Refuses anything that would target another
+  account or network: an initial state that doesn't give back the address, a key
+  that isn't the account's, a testnet address on mainnet, a deadline in milliseconds.
+- `tonWalletCode.ts` — code of the three contracts, checked against the hash used
+  for addresses.
+- **Import and signing (store)** — a Tonkeeper phrase is RECOGNIZED
+  (`classifyRecoveryPhrase`) and opens a `tonPhrase` wallet, limited to TON:
+  no EVM, Bitcoin or Solana address is derived from it, not at import, not at
+  unlock, not when adding an account (refused), not on key export (refused).
+  As long as no TON network is configured, import SAYS SO
+  (`import.TON_NOT_YET`, 15 languages) instead of "invalid phrase"; it will open
+  by itself once a TON configuration exists. BIP-39 wallets get their TON public
+  key on account 0 (backfilled on unlock for older ones). `deriveSigner` derives
+  TON from the PHRASE (`resolveTonKey`) and refuses to sign if the derived key
+  isn't the one whose address is displayed. Covered by a full scenario on the
+  real store (`lib/walletStoreTon.test.ts`, 13 steps, real encryption and derivations).
 
-Tous les vecteurs sont dans `tonkeeper-vectors.json`, avec leur provenance dans
-`tonKeys.test.ts`. Aucun n'est calculé par le code testé.
+All vectors are in `tonkeeper-vectors.json`, with their provenance in
+`tonKeys.test.ts`. None is computed by the code under test.
 
-**Envoi RÉEL sur le réseau de test (26/09) — de bout en bout, avec l'adaptateur.**
-Portefeuille jetable (phrase BIP-39 générée et gardée hors du dépôt), alimenté
-par @testgiver_ton_bot, adresse `0QAHnB2FOTQY4Y7W7Yp33rvQz6fIEzZ8398pbTweyDrrEu_5` :
+**REAL send on testnet (09/26) — end to end, with the adapter.**
+Throwaway wallet (BIP-39 phrase generated and kept outside the repo), funded
+by @testgiver_ton_bot, address `0QAHnB2FOTQY4Y7W7Yp33rvQz6fIEzZ8398pbTweyDrrEu_5`:
 
-| Étape | Résultat |
+| Step | Result |
 |---|---|
-| Envoi 1 — compte non déployé | déploiement + transfert **confirmés en 3 s** ; le compte devient `wallet v5 r1`, seqno 1 |
-| Envoi 2 — compte actif | **confirmé en 6 s**, seqno 2, frais estimés par le nœud |
-| Historique | les deux envois avec leurs commentaires, et les reçus |
+| Send 1 — undeployed account | deployment + transfer **confirmed in 3 s**; the account becomes `wallet v5 r1`, seqno 1 |
+| Send 2 — active account | **confirmed in 6 s**, seqno 2, fees estimated by the node |
+| History | both sends with their comments, and the receipts |
 
-Le suivi a retrouvé chaque transaction par son hachage normalisé, et en a lu les
-phases. Tout le chemin — dérivation BIP-39 → clé TON → adresse W5 → préparation
-→ signature → BOC → diffusion → suivi → historique — fonctionne sur la chaîne.
+Tracking found each transaction by its normalized hash, and read its phases.
+The whole path — BIP-39 derivation → TON key → W5 address → preparation
+→ signing → BOC → broadcast → tracking → history — works on-chain.
 
-**Vérifié dans le vrai Tonkeeper (26/09).** La phrase de test publique BIP-39 de
-24 mots (`abandon` × 23 puis `art`), importée dans Tonkeeper, y affiche en W5
-`UQC020bHeiUqqyw8BB4EttblmRidKkT_hnINJ-8rZCP0L1Dw` — exactement l'adresse du
-fichier de vecteurs. C'est la confirmation que ce document exigeait avant d'aller
-plus loin. (Phrase connue de tous : ne jamais y envoyer de fonds.)
+**Checked in the real Tonkeeper (09/26).** The public 24-word BIP-39 test phrase
+(`abandon` × 23 then `art`), imported into Tonkeeper, shows in W5
+`UQC020bHeiUqqyw8BB4EttblmRidKkT_hnINJ-8rZCP0L1Dw` — exactly the address in the
+vectors file. That's the confirmation this document required before going
+further. (A phrase everyone knows: never send funds to it.)
 
-**Reste à faire, dans l'ordre.**
+**Still to do, in order.**
 
-1. ~~**Lecture de la chaîne** (adaptateur)~~ — fait, sur TON Center (26/09) :
-   `TonAdapterV2` lit l'état du compte (actif / non déployé / contrat), le solde,
-   le seqno et la version du contrat ; prépare (rebond selon la règle de
-   Tonkeeper, relue dans son code : `UQ…` ne rebondit jamais, sinon rebond ssi le
-   destinataire est actif), signe (version retrouvée en comparant l'adresse
-   d'envoi aux adresses de la clé : un signataire qui ne la possède pas ne signe
-   rien ; échéance fixée À LA SIGNATURE), diffuse, et suit la transaction par son
-   hachage NORMALISÉ (TEP-467) — calcul vérifié contre le `hash_norm` que TON
-   Center indexe pour une transaction réelle. Le suivi lit les phases : avec
-   `IGNORE_ERRORS`, un envoi sans fonds est SAUTÉ en silence et la phase se dit
-   réussie ; `skipped_actions` le trahit. Toujours NON enregistré.
-   Formes de réponse relevées en direct, pas supposées (`tonCenter.ts`).
-   **Frais :** `estimateFee` du nœud + 0,001 TON de marge PRUDENTE par
-   destinataire ; premier envoi : 0,01 TON fixe (l'estimation exigerait la clé
-   publique, que la préparation n'a pas). Mesuré sur nos envois réels (réseau de
-   test) : l'estimation du nœud tombait juste à 0,1 % près (526 870 nanotons
-   réels) ; le déploiement a coûté 0,001 TON. La marge couvre ce qu'on ne peut pas
-   mesurer sans envoyer sur le réseau principal, où l'acheminement coûte environ
-   huit fois plus. Une première version de ce texte affirmait que le nœud
-   « omet l'acheminement » : ce n'était pas établi. **Attention, vérifié :** `estimateFee` accepte aussi un
-   corps au seqno FAUX — une estimation réussie ne prouve PAS qu'un message est
-   correct. La justesse du message repose sur l'identité octet pour octet avec
-   `@ton/ton` (l'adaptateur reproduit le transfert de référence de bout en bout),
-   et sur un envoi réel sur le réseau de test.
-   Au passage, `isValidTonAddress` refusait sur le réseau de test les écritures
-   `UQ…`/`EQ…` et les adresses brutes : sur TON, les octets d'une adresse sont
-   les mêmes sur les deux réseaux, seul le refus « adresse de test sur le réseau
-   principal » protège quelque chose. C'est le seul qui reste.
-   > **TRANCHÉ (26/09) :** TON Center SANS clé pour développer et tester (chaque
-   > appareil a sa propre limite). En production, un proxy Cloudflare Worker —
-   > la clé reste côté serveur, jamais dans un `EXPO_PUBLIC_` partagé par tous
-   > les utilisateurs — devant **TonAPI** (tonapi.io), qui simplifie l'historique
-   > et les jettons.
-2. ~~Import des phrases TON~~ et ~~signataire depuis la phrase~~ — faits (ci-dessus).
-3. **Question ouverte — comptes d'index > 0 sur TON.** Aujourd'hui, seul le
-   compte 0 d'une phrase BIP-39 a TON : c'est la seule clé que Tonkeeper dérive
-   pour elle, donc la seule qu'on garantit identique. Pour les comptes suivants,
-   deux voies : les sous-portefeuilles W5 de la MÊME clé (numéro = index du
-   compte), que Tonkeeper sait afficher ; ou `m/44'/607'/i'`, qu'aucun autre
-   portefeuille ne montrerait. La première est la plus prometteuse, à vérifier
-   dans Tonkeeper avant de choisir.
-   > **Vérifié dans le code (26/09) :** une réponse externe affirmait que Tonkeeper
-   > incrémente `m/44'/607'/i'` pour les comptes secondaires d'une phrase BIP-39.
-   > C'est faux : dans tout `tonkeeper-web`, le SEUL chemin TON est la constante
-   > `TON_DERIVATION_PATH = "m/44'/607'/0'"`, sans index. Les comptes multiples de
-   > Tonkeeper passent par un autre mécanisme (« MAM », `TonKeychainRoot`).
-   > Suivre cette réponse aurait donné aux comptes 2 et 3 des adresses que
-   > Tonkeeper n'affiche jamais. Décision inchangée : TON sur le compte 0 seul.
-4. ~~Enregistrer l'adaptateur et sa configuration~~ — **fait sur le réseau de
-   test (26/09).** `TON_TESTNET` (`ton-testnet`, TON Center sans clé, explorateur
-   Tonscan) est dans `ALL_CHAINS` ; TON est enregistré dans les deux registres —
-   en v1 par `TonChainAdapter`, LECTURE SEULE (solde, historique : le portefeuille
-   et l'historique lisent encore par `getAdapter`), l'envoi passant par la v2.
-   Réseau principal : **activé le 27/09** (`TON`, explorateur Tonscan, cours CoinGecko
-   `the-open-network`), une fois TonAPI en place et le chemin validé sur téléphone.
+1. ~~**Reading the chain** (adapter)~~ — done, on TON Center (09/26):
+   `TonAdapterV2` reads the account state (active / undeployed / contract), the balance,
+   the seqno and the contract version; prepares (bounce according to Tonkeeper's
+   rule, re-read in its code: `UQ…` never bounces, otherwise bounce iff the
+   recipient is active), signs (version found by comparing the sending address
+   with the key's addresses: a signer that doesn't own it signs nothing; deadline
+   set AT SIGNING), broadcasts, and tracks the transaction by its
+   NORMALIZED hash (TEP-467) — computation checked against the `hash_norm` that TON
+   Center indexes for a real transaction. Tracking reads the phases: with
+   `IGNORE_ERRORS`, a send without funds is SKIPPED silently and the phase claims
+   success; `skipped_actions` gives it away. Still NOT registered.
+   Response shapes observed live, not assumed (`tonCenter.ts`).
+   **Fees:** the node's `estimateFee` + a CAUTIOUS 0.001 TON margin per
+   recipient; first send: a fixed 0.01 TON (estimation would require the public
+   key, which preparation doesn't have). Measured on our real sends (testnet):
+   the node's estimate was accurate to within 0.1 % (526,870 nanotons actual);
+   deployment cost 0.001 TON. The margin covers what can't be measured without
+   sending on mainnet, where forwarding costs about eight times more. A first
+   version of this text claimed the node "omits forwarding": that wasn't
+   established. **Warning, checked:** `estimateFee` also accepts a body with a
+   WRONG seqno — a successful estimate does NOT prove a message is correct.
+   Message correctness rests on byte-for-byte identity with `@ton/ton`
+   (the adapter reproduces the reference transfer end to end), and on a real
+   send on testnet.
+   Along the way, `isValidTonAddress` rejected `UQ…`/`EQ…` spellings and raw
+   addresses on testnet: on TON, an address's bytes are the same on both
+   networks; only the "testnet address on mainnet" rejection protects anything.
+   It's the only one left.
+   > **DECIDED (09/26):** keyless TON Center for development and testing (each
+   > device has its own limit). In production, a Cloudflare Worker proxy —
+   > the key stays server-side, never in an `EXPO_PUBLIC_` shared by all
+   > users — in front of **TonAPI** (tonapi.io), which simplifies history
+   > and jettons.
+2. ~~Importing TON phrases~~ and ~~signer from the phrase~~ — done (above).
+3. **Open question — accounts with index > 0 on TON.** Today, only account 0
+   of a BIP-39 phrase has TON: it's the only key Tonkeeper derives for it, so the
+   only one we guarantee identical. For the following accounts, two paths: W5
+   subwallets of the SAME key (number = account index), which Tonkeeper can
+   display; or `m/44'/607'/i'`, which no other wallet would show. The first is
+   the most promising, to check in Tonkeeper before choosing.
+   > **Checked in the code (09/26):** an outside answer claimed Tonkeeper
+   > increments `m/44'/607'/i'` for a BIP-39 phrase's secondary accounts.
+   > That's false: in all of `tonkeeper-web`, the ONLY TON path is the constant
+   > `TON_DERIVATION_PATH = "m/44'/607'/0'"`, with no index. Tonkeeper's
+   > multiple accounts go through another mechanism ("MAM", `TonKeychainRoot`).
+   > Following that answer would have given accounts 2 and 3 addresses that
+   > Tonkeeper never shows. Decision unchanged: TON on account 0 only.
+4. ~~Registering the adapter and its configuration~~ — **done on testnet
+   (09/26).** `TON_TESTNET` (`ton-testnet`, keyless TON Center, Tonscan
+   explorer) is in `ALL_CHAINS`; TON is registered in both registries —
+   in v1 through `TonChainAdapter`, READ ONLY (balance, history: the portfolio
+   and history still read through `getAdapter`), sending going through v2.
+   Mainnet: **enabled on 09/27** (`TON`, Tonscan explorer, CoinGecko price
+   `the-open-network`), once TonAPI was in place and the path validated on a phone.
 
-   Ce qu'il a fallu corriger pour que TON ne retombe nulle part sur l'EVM :
-   - **Une seule fonction d'adresse, `lib/accountAddress.ts`.** Le ternaire
-     `solana ? … : bitcoin ? … : evm` était recopié dans une douzaine d'écrans ;
-     avec TON, chacun prenait l'adresse EVM sans rien dire — l'envoi serait parti
-     de l'adresse EVM, le portefeuille aurait interrogé TON Center avec elle,
-     Recevoir l'aurait affichée comme adresse TON. `switch` exhaustif, sans cas
-     par défaut : une famille oubliée ne compile pas.
-   - **Des types qui cachaient TON.** L'écran d'envoi FORÇAIT la famille
-     (`as RecipientFamily`, figé à trois) : ses aiguillages retombaient sur
-     Bitcoin sans erreur — la validation d'une adresse TON suivait la règle
-     Bitcoin. `AddressFamily` ignorait TON : toute adresse TON du carnet de
-     contacts était « invalide ». Élargis, et c'est le compilateur qui a trouvé
-     les suivants.
-   - La simulation d'envoi divisait tout ce qui n'est ni EVM ni Solana par 10^8
-     (Bitcoin) : un montant TON serait apparu dix fois trop grand.
-   - La réserve de frais valait 0 pour TON : « Max » aurait voulu envoyer tout le
-     solde sans rien laisser aux frais.
-   - Champ **commentaire** à l'envoi, dès que la chaîne déclare `memo` (TON, et
-     Solana qui le gérait déjà) ; suivi après envoi par l'adaptateur v2.
-   - Recevoir : textes TON (et plus ceux de Bitcoin, qui tombaient par défaut).
-   - Réseaux : l'ancien panneau « TON pas encore disponible » était devenu faux ;
-     remplacé par « TON — réseau de test », avec un bouton pour afficher les
-     réseaux de test.
+   What had to be fixed so that TON never falls back to EVM anywhere:
+   - **A single address function, `lib/accountAddress.ts`.** The
+     `solana ? … : bitcoin ? … : evm` ternary was copied into a dozen screens;
+     with TON, each one silently took the EVM address — the send would have
+     gone from the EVM address, the portfolio would have queried TON Center with
+     it, Receive would have shown it as a TON address. Exhaustive `switch`, no
+     default case: a forgotten family doesn't compile.
+   - **Types that hid TON.** The send screen FORCED the family
+     (`as RecipientFamily`, frozen at three): its branches fell back to
+     Bitcoin without error — validating a TON address followed the Bitcoin
+     rule. `AddressFamily` ignored TON: every TON address in the contact book
+     was "invalid". Widened, and the compiler found the rest.
+   - The send simulation divided everything that is neither EVM nor Solana by 10^8
+     (Bitcoin): a TON amount would have looked ten times too large.
+   - The fee reserve was 0 for TON: "Max" would have tried to send the whole
+     balance, leaving nothing for fees.
+   - A **comment** field when sending, as soon as the chain declares `memo` (TON, and
+     Solana, which already handled it); post-send tracking through the v2 adapter.
+   - Receive: TON texts (no longer Bitcoin's, which were the default).
+   - Networks: the old "TON not available yet" panel had become wrong;
+     replaced by "TON — testnet", with a button to show testnets.
 
-   Vérifié : bundles Android et web construits avec TON actif (le module de
-   substitution de `@ton/crypto` enfin sollicité par Metro), aucune erreur au
-   démarrage de l'export web — le registre y instancie l'adaptateur TON.
-   **PIÈGE :** le registre v1 (`chains/registry.ts`) instancie un adaptateur pour
-   CHAQUE configuration de `ALL_CHAINS` au chargement du module, et lève sur une
-   famille inconnue. Ajouter une configuration TON sans traiter `'ton'` dans
-   `createAdapter` fait planter l'app AU DÉMARRAGE. (`toAccount` et
-   `setActiveWallet` lisent déjà la configuration sans adaptateur.)
+   Checked: Android and web bundles built with TON active (the `@ton/crypto`
+   substitute module finally used by Metro), no error when starting the web
+   export — the registry instantiates the TON adapter there.
+   **TRAP:** the v1 registry (`chains/registry.ts`) instantiates an adapter for
+   EVERY configuration in `ALL_CHAINS` when the module loads, and throws on an
+   unknown family. Adding a TON configuration without handling `'ton'` in
+   `createAdapter` crashes the app AT STARTUP. (`toAccount` and
+   `setActiveWallet` already read the configuration without an adapter.)
 
 ---
 
-## 13. TonAPI, par le proxy Kalyx (27/09)
+## 13. TonAPI, through the Kalyx proxy (09/27)
 
-`ton-proxy/` (Worker Cloudflare, déployé) garde la clé TonAPI et n'ouvre que dix
-routes. L'app l'utilise en fournisseur PRINCIPAL (`tonApi.ts`, `tonProxy.ts`),
-et chaque lecture retombe sur TON Center si TonAPI échoue.
+`ton-proxy/` (Cloudflare Worker, deployed) keeps the TonAPI key and only opens ten
+routes. The app uses it as its PRIMARY provider (`tonApi.ts`, `tonProxy.ts`),
+and each read falls back to TON Center if TonAPI fails.
 
-Ce qu'il apporte, vérifié en direct à travers le Worker :
-- **Frais exacts** par émulation (`event.extra`, signature à zéro acceptée) :
-  0,000372 TON relevés sur un vrai portefeuille, au lieu de l'estimation
-  prudente. Le premier envoi d'un compte non déployé reste estimé (l'émulation
-  exigerait l'état initial, donc la clé publique).
-- **`memo_required`** : l'avertissement `MEMO_REQUIRED` (bloquant) quand une
-  plateforme exige un commentaire et qu'il est vide.
-- **Historique en actions.** Deux pièges relevés sur un vrai compte : un dépôt
-  rebondissant reçu avant le déploiement est RENVOYÉ automatiquement — ce n'est
-  pas un envoi, il est affiché en reçu net marqué `BOUNCE` ; et `ext_msg_hash`
-  est exactement le hachage normalisé qu'un envoi rend, donc le suivi retrouve
-  la transaction directement.
-- **Solde** : un NOMBRE JSON chez TonAPI — lu dans le texte brut, sinon arrondi
-  au-delà de 2^53 nanotons.
+What it brings, checked live through the Worker:
+- **Exact fees** through emulation (`event.extra`, zero signature accepted):
+  0.000372 TON measured on a real wallet, instead of the cautious estimate.
+  The first send from an undeployed account stays estimated (emulation would
+  require the initial state, hence the public key).
+- **`memo_required`**: the `MEMO_REQUIRED` warning (blocking) when an exchange
+  requires a comment and it is empty.
+- **History as actions.** Two traps found on a real account: a bounceable deposit
+  received before deployment is SENT BACK automatically — it's not a send, it's
+  shown as a net receipt marked `BOUNCE`; and `ext_msg_hash` is exactly the
+  normalized hash a send returns, so tracking finds the transaction directly.
+- **Balance**: a JSON NUMBER at TonAPI — read from the raw text, otherwise rounded
+  beyond 2^53 nanotons.
 
-Réseau principal activé le 27/09.
+Mainnet enabled on 09/27.
 
-## 14. Jettons (27/09)
+## 14. Jettons (09/27)
 
-Lecture, envoi et historique des jettons TEP-74 (`tonJettons.ts`, `TonAdapterV2`).
+Reading, sending and history of TEP-74 jettons (`tonJettons.ts`, `TonAdapterV2`).
 
-- **Lecture** : `/v2/accounts/{a}/jettons?currencies=…` donne, pour chaque
-  jeton, NOTRE portefeuille de jeton (plus besoin de `get_wallet_address`), le
-  prix dans la devise de l'utilisateur et un statut de vérification.
-- **Le symbole ne prouve rien.** Relevé sur le compte du maître USD₮ : un faux
-  « USD₮ » en liste noire à côté du vrai, et un « Tethe USD / USDT-GARN » non
-  vérifié reçu sans rien demander. Règle : `blacklist` écarté partout ; `none`
-  masqué, sans valeur, jamais montré en réception dans l'historique ; seul
-  `whitelist` compte dans le total.
-- **Transfert** : `transfer#0f8a7ea5` envoyé à notre portefeuille de jeton, avec
-  0,05 TON pour le gaz (valeur de Tonkeeper, l'excédent revient par
-  `response_destination`) et `forward_ton_amount = 1` nanoton pour que le
-  destinataire reçoive la notification — et le commentaire, indispensable aux
-  dépôts sur plateforme. Le corps est comparé AU BIT PRÈS à 9 transferts USD₮
-  réels (`ton-jetton-transfer-vectors.json`).
-- **Preuve sur le réseau principal** : émulation par TonAPI d'un transfert de
-  1 unité d'USD₮ préparé par l'adaptateur depuis un vrai portefeuille W5 —
-  `JettonTransfer ok`, 0,0022 TON de frais nets.
-- **Commentaire exigé** : `MEMO_REQUIRED` était calculé mais jamais montré.
-  `sendDraft` bloque désormais l'envoi (erreur traduite `errMemoRequired`),
-  pour TON comme pour les jettons.
-- **Images** : TonAPI sert du WebP signé ; converties en PNG par `wsrv.nl`.
-- Webapp : pas d'envoi de jetton (la signature par téléphone ne couvre pas TON).
+- **Reading**: `/v2/accounts/{a}/jettons?currencies=…` gives, for each token,
+  OUR jetton wallet (no more need for `get_wallet_address`), the price in the
+  user's currency and a verification status.
+- **The symbol proves nothing.** Seen on the USD₮ master account: a fake
+  blacklisted "USD₮" next to the real one, and an unverified "Tethe USD / USDT-GARN"
+  received unrequested. Rule: `blacklist` excluded everywhere; `none` hidden,
+  valueless, never shown as received in history; only `whitelist` counts in the total.
+- **Transfer**: `transfer#0f8a7ea5` sent to our jetton wallet, with 0.05 TON for
+  gas (Tonkeeper's value; the excess comes back via `response_destination`) and
+  `forward_ton_amount = 1` nanoton so the recipient receives the notification — and
+  the comment, essential for exchange deposits. The body is compared BIT FOR BIT
+  with 9 real USD₮ transfers (`ton-jetton-transfer-vectors.json`).
+- **Proof on mainnet**: TonAPI emulation of a transfer of 1 unit of USD₮
+  prepared by the adapter from a real W5 wallet — `JettonTransfer ok`, 0.0022 TON
+  net fees.
+- **Required comment**: `MEMO_REQUIRED` was computed but never shown.
+  `sendDraft` now blocks the send (translated error `errMemoRequired`),
+  for TON as for jettons.
+- **Images**: TonAPI serves signed WebP; converted to PNG via `wsrv.nl`.
+- Web app: no jetton sending (signing by phone doesn't cover TON).
 
-Frais du jetton : l'écran affiche le coût émulé (envoi à soi-même) et exige à
-part les 0,05 TON joints.
+Jetton fees: the screen shows the emulated cost (send to self) and separately
+requires the 0.05 TON attached.
 
-## 15. NFT et noms `.ton` (27/09)
+## 15. NFTs and `.ton` names (09/27)
 
-- **NFT** : `/v2/accounts/{a}/nfts` (route ajoutée au proxy, cache 60 s). Sur le
-  compte relevé, la MOITIÉ des NFT sont des arnaques (« 1,000,000 NOT Voucher »,
-  « 6,515 USDT Bonus »…) : écartés par `trust: blacklist` ou par l'absence de
-  collection. Un domaine `.ton` est toujours gardé (collection TON DNS). Lien
-  explorateur : `tonscan.org/nft/{adresse}`.
-- **Noms** : `/v2/dns/{nom}/resolve` (route ajoutée, cache 60 s, noms en
-  minuscules seulement). Envoyer accepte « kalyx.ton » comme ENS sur EVM ;
-  l'adresse est rendue conviviale NON rebondissante.
-- **Le proxy doit être redéployé** pour ces deux routes (`npx wrangler deploy`
-  dans `ton-proxy/`) : sans elles, les NFT TON restent vides et un nom `.ton`
-  est « introuvable », sans rien casser d'autre.
+- **NFTs**: `/v2/accounts/{a}/nfts` (route added to the proxy, 60 s cache). On the
+  account checked, HALF the NFTs are scams ("1,000,000 NOT Voucher",
+  "6,515 USDT Bonus"…): excluded by `trust: blacklist` or by having no
+  collection. A `.ton` domain is always kept (TON DNS collection). Explorer
+  link: `tonscan.org/nft/{address}`.
+- **Names**: `/v2/dns/{name}/resolve` (route added, 60 s cache, lowercase names
+  only). Send accepts "kalyx.ton" like ENS on EVM; the address is returned in
+  friendly NON-bounceable form.
+- **The proxy must be redeployed** for these two routes (`npx wrangler deploy`
+  in `ton-proxy/`): without them, TON NFTs stay empty and a `.ton` name is
+  "not found", without breaking anything else.
 
-## 16. TON Connect v2 (27/09)
+## 16. TON Connect v2 (09/27)
 
-Connexion aux dApps TON (STON.fi, DeDust, mini-apps Telegram), en trois couches.
+Connecting to TON dApps (STON.fi, DeDust, Telegram mini apps), in three layers.
 
-- **Protocole** (`src/domain/tonconnect/`), chaque pièce vérifiée contre sa
-  référence :
-  - `sessionCrypto` : crypto_box reconstruit avec @noble — identique octet
-    pour octet à tweetnacl (`nacl-box-vectors.json`) ;
-  - `connectLink` : liens universels, `tc://`, Telegram (réencodage du SDK
-    inversé) ; le pont de réponse est celui du wallet dont la dApp a affiché
-    le QR (liste officielle, `wallets-bridges.json`) ; manifeste refusé s'il
-    n'est pas hébergé sur le domaine qu'il déclare ;
-  - `tonProof` : mêmes octets signés que Tonkeeper ; `walletStateInit` qui
-    redonne l'adresse ;
-  - `requests` : `sendTransaction` contrôlé (échéance, réseau, expéditeur,
-    adresses conviviales, ≤ 4 messages, contenu lisible) ;
-  - `sse` : lecteur de flux, calé sur le vrai pont de TonAPI.
-- **App** (`lib/tonconnect/`) : pont SSE par XMLHttpRequest (pas
-  d'EventSource en React Native), une connexion par pont ; sessions dans le
-  stockage chiffré ; file de demandes. Test de bout en bout contre une fausse
-  dApp (`store.test.ts`).
-- **Écrans** (`ui/TonConnectHost.tsx`) : la transaction est montrée par ce
-  qu'elle FAIT — émulation TonAPI : TON, jettons, NFT qui sortent, vidage du
-  solde, échec prévisible (bouton désactivé). Code exigé pour tout.
-- **Entrées** : scanner le QR TON Connect d'une dApp, ou coller le lien dans
-  l'écran WalletConnect, qui liste aussi les apps TON connectées.
+- **Protocol** (`src/domain/tonconnect/`), each piece checked against its
+  reference:
+  - `sessionCrypto`: crypto_box rebuilt with @noble — identical byte
+    for byte to tweetnacl (`nacl-box-vectors.json`);
+  - `connectLink`: universal links, `tc://`, Telegram (the SDK's re-encoding
+    reversed); the response bridge is that of the wallet whose QR the dApp showed
+    (official list, `wallets-bridges.json`); a manifest is refused if it isn't
+    hosted on the domain it declares;
+  - `tonProof`: the same signed bytes as Tonkeeper; a `walletStateInit` that
+    gives back the address;
+  - `requests`: `sendTransaction` checked (deadline, network, sender,
+    friendly addresses, ≤ 4 messages, readable content);
+  - `sse`: stream reader, matched to TonAPI's real bridge.
+- **App** (`lib/tonconnect/`): SSE bridge over XMLHttpRequest (no EventSource
+  in React Native), one connection per bridge; sessions in encrypted storage;
+  a request queue. End-to-end test against a fake dApp (`store.test.ts`).
+- **Screens** (`ui/TonConnectHost.tsx`): the transaction is shown by what it
+  DOES — TonAPI emulation: TON, jettons and NFTs going out, balance being emptied,
+  predictable failure (button disabled). The PIN is required for everything.
+- **Entry points**: scan a dApp's TON Connect QR, or paste the link into the
+  WalletConnect screen, which also lists connected TON apps.
 
-Pas encore : `signData`, les éléments structurés (`items`), le lien profond
-`tc://` ouvert depuis une autre app (schéma natif : nouvel APK), et
-l'inscription de Kalyx dans la liste officielle des wallets (pour apparaître
-dans le sélecteur des dApps).
+Not yet: `signData`, structured items (`items`), the `tc://` deep link opened
+from another app (native scheme: new APK), and listing Kalyx in the official
+wallet list (to appear in dApps' wallet picker).
 
-Reste : staking, commentaires chiffrés, changement de version de
-portefeuille, envoi de NFT.
+Remaining: staking, encrypted comments, changing the wallet version, NFT sending.
 
-## 17. Envoi de NFT et staking Tonstakers (27/09)
+## 17. NFT sending and Tonstakers staking (09/27)
 
-- **NFT** : `transfer#5fcc3d14` (TEP-62) à l'élément NFT, 0,05 TON de gaz ;
-  corps identique au bit près à 13 transferts réels. Destinataire : adresse
-  ou nom .ton. Émulé sur le réseau principal (vrai domaine, succès).
-- **Staking liquide Tonstakers** (SDK officiel `tonstakers-sdk`) :
-  - dépôt au pool `EQCkWxfy…-vqR` : `stake#47d54391 query_id partner`, montant
-    + 1 TON de réserve (rendue) ; code partenaire 0 ;
-  - retrait : `burn#595f07bc` à notre portefeuille tsTON, 1,05 TON joints ;
-    modes standard / instantané (fill_or_kill) / meilleur taux
-    (wait_till_round_end) ;
-  - 12 dépôts et 9 retraits réels reproduits au bit près
-    (`tonstakers-vectors.json`) ; dépôt de 1 TON et retrait de tsTON émulés
-    sur le réseau principal avec succès (0,0136 et 0,0018 TON de frais nets) ;
-  - APY, minimum et contrat tsTON : `/v2/staking/pool/{pool}` ; valeur du
-    tsTON : `/v2/rates?tokens=<maître>&currencies=ton` (1 tsTON ≈ 1,16 TON le
-    27/09). **Deux routes ajoutées au proxy : à redéployer**, sinon la carte
-    Staking reste masquée.
+- **NFTs**: `transfer#5fcc3d14` (TEP-62) to the NFT item, 0.05 TON of gas;
+  body identical bit for bit to 13 real transfers. Recipient: address
+  or .ton name. Emulated on mainnet (real domain, success).
+- **Tonstakers liquid staking** (official `tonstakers-sdk`):
+  - deposit to the pool `EQCkWxfy…-vqR`: `stake#47d54391 query_id partner`, amount
+    + 1 TON reserve (returned); partner code 0;
+  - withdrawal: `burn#595f07bc` to our tsTON wallet, 1.05 TON attached;
+    standard / instant (fill_or_kill) / best rate (wait_till_round_end) modes;
+  - 12 real deposits and 9 real withdrawals reproduced bit for bit
+    (`tonstakers-vectors.json`); a 1 TON deposit and a tsTON withdrawal emulated
+    successfully on mainnet (0.0136 and 0.0018 TON net fees);
+  - APY, minimum and tsTON contract: `/v2/staking/pool/{pool}`; tsTON value:
+    `/v2/rates?tokens=<master>&currencies=ton` (1 tsTON ≈ 1.16 TON on
+    09/27). **Two routes added to the proxy: redeploy it**, otherwise the
+    Staking card stays hidden.
 
 
-## 18. Pont JS TON Connect dans le navigateur intégré (28/09)
+## 18. TON Connect JS bridge in the built-in browser (09/28)
 
-Comme Tonkeeper ou MyTonWallet, le navigateur de Kalyx injecte dans chaque page
-`window.kalyx.tonconnect` (spécification « JS bridge » de TON Connect). Le SDK du
-site le découvre en parcourant `window` (il exige `walletInfo` complet : `name`,
-`app_name`, `image`, `about_url`, `platforms`) et, voyant `isWalletBrowser`,
-demande la connexion directement au wallet : ni QR, ni choix de wallet.
+Like Tonkeeper or MyTonWallet, Kalyx's browser injects `window.kalyx.tonconnect`
+into every page (TON Connect "JS bridge" specification). The site's SDK
+discovers it by scanning `window` (it requires a complete `walletInfo`: `name`,
+`app_name`, `image`, `about_url`, `platforms`) and, seeing `isWalletBrowser`,
+asks the wallet to connect directly: no QR, no wallet picker.
 
-- `src/domain/tonconnect/jsBridge.ts` : script injecté, lecture des messages,
-  validation, règle page ↔ manifeste ;
-- `lib/tonconnect/store.ts` : transport `js` à côté du pont HTTP. Mêmes fenêtres
-  d'approbation, même `ton_proof`, même simulation ; sessions `js:<hôte>`
-  persistées, donc `restoreConnection` reconnecte la page sans rien redemander ;
-- `app/(tabs)/browser.tsx` : injection et routage des messages ; une réponse
-  n'est exécutée que si la page ouverte est toujours celle qui a demandé.
+- `src/domain/tonconnect/jsBridge.ts`: injected script, message reading,
+  validation, page ↔ manifest rule;
+- `lib/tonconnect/store.ts`: a `js` transport next to the HTTP bridge. Same
+  approval windows, same `ton_proof`, same simulation; `js:<host>` sessions
+  persisted, so `restoreConnection` reconnects the page without asking again;
+- `app/(tabs)/browser.tsx`: injection and message routing; a response is only
+  executed if the open page is still the one that asked.
 
-Règle ajoutée par rapport au pont HTTP : la page doit appartenir au domaine que
-le manifeste déclare (même hôte ou sous-domaine). Le pont HTTP ne voit que le
-manifeste ; ici on voit la vraie page, et sans cette règle un site piégé
-obtiendrait une preuve `ton_proof` valable chez STON.fi.
+A rule added compared with the HTTP bridge: the page must belong to the domain
+the manifest declares (same host or a subdomain). The HTTP bridge only sees the
+manifest; here we see the real page, and without this rule a booby-trapped site
+would obtain a `ton_proof` valid at STON.fi.
 
-Test : `lib/tonconnect/jsBridge.test.ts` (découverte par le SDK, connexion avec
-preuve vérifiée, reprise, transaction, refus d'une page usurpatrice, déconnexion).
+Test: `lib/tonconnect/jsBridge.test.ts` (discovery by the SDK, connection with
+verified proof, resumption, transaction, rejection of an impersonating page,
+disconnection).
