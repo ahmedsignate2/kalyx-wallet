@@ -1,186 +1,186 @@
-# kalyx-ton-proxy — relais Kalyx
+# kalyx-ton-proxy — Kalyx relay
 
-Cloudflare Worker qui sert de relais à l'app, à l'extension et au site. Les clés d'API
-restent ici, côté serveur — jamais dans l'app, où elles seraient partagées par tous les
-utilisateurs. Il couvre :
+A Cloudflare Worker that acts as a relay for the app, the extension and the website. API keys
+stay here, on the server — never in the app, where every user would share them.
+It covers:
 
-- **TonAPI** (ci-dessous), **RPC** Alchemy / Helius, **API REST** à clé (CoinGecko, LI.FI,
-  Relay.link, Etherscan, Helius) ;
-- l'**achat** par carte (Stripe, MoonPay) ;
-- le **parrainage**, l'**accord partenaire** et le NFT Kalyx (base D1 `REF_DB`) ;
-- les **notifications** de réception (Expo Push, webhooks Alchemy, tâche planifiée chaque minute).
+- **TonAPI** (below), Alchemy / Helius **RPC**, keyed **REST APIs** (CoinGecko, LI.FI,
+  Relay.link, Etherscan, Helius);
+- card **purchases** (Stripe, MoonPay);
+- **referrals**, the **partner agreement** and the Kalyx NFT (D1 database `REF_DB`);
+- incoming-payment **notifications** (Expo Push, Alchemy webhooks, a scheduled task every minute).
 
 ```
-GET/POST https://<worker>/<mainnet|testnet>/v2/…   → TonAPI (liste blanche)
+GET/POST https://<worker>/<mainnet|testnet>/v2/…   → TonAPI (allow list)
 GET      https://<worker>/health                    → { ok: true }
 ```
 
-## Sécurité
-- **Liste blanche** (`src/routes.ts`) : 10 routes, celles dont l'app a besoin, relevées
-  sur TonAPI. Tout le reste → 404. Paramètres inconnus ou hors bornes → 400. Ce
-  n'est pas un proxy ouvert : la clé ne peut pas servir à autre chose.
-- **POST** : `{ boc }` seul, re-sérialisé, 64 Ko maximum.
-- **Débit** par IP (limiteurs Cloudflare) : lectures 30 / 10 s, envois 10 / 60 s.
-- **Cache** à la périphérie : cours 60 s, métadonnées de jeton 300 s, état /
-  jetons / historique d'une adresse 10 s. **Jamais** le seqno (un seqno périmé
-  fait refuser l'envoi suivant), ni le suivi d'une transaction, ni les envois.
-- **Quota TonAPI** : il est global à la clé (1 requête/s en gratuit). Une lecture
-  en 429 est retentée une fois ; une **diffusion** en 429 ou en panne part par
-  TON Center — même BOC, aucun échec visible. Pour un vrai trafic : plan Lite.
-- **Origines web** autorisées dans `wrangler.toml` ; l'app native n'envoie pas d'Origin.
-- **Aucun journal** : ni adresse, ni message, ni IP. Aucun en-tête TonAPI relayé.
+## Security
+- **Allow list** (`src/routes.ts`): 10 routes, the ones the app needs, taken
+  from TonAPI. Everything else → 404. Unknown or out-of-range parameters → 400. This
+  is not an open proxy: the key cannot be used for anything else.
+- **POST**: `{ boc }` only, re-serialized, 64 KB maximum.
+- **Rate limit** per IP (Cloudflare rate limiters): reads 30 / 10 s, sends 10 / 60 s.
+- **Edge cache**: rates 60 s, token metadata 300 s, an address's state /
+  jettons / history 10 s. **Never** the seqno (a stale seqno makes the next send
+  fail), transaction tracking or sends.
+- **TonAPI quota**: it is global to the key (1 request/s on the free plan). A read
+  that gets a 429 is retried once; a **broadcast** that gets a 429 or fails goes through
+  TON Center — same BOC, no visible failure. For real traffic: the Lite plan.
+- Allowed **web origins** in `wrangler.toml`; the native app sends no Origin.
+- **No logs**: no address, no message, no IP. No TonAPI header is forwarded.
 
-## Déploiement
+## Deployment
 ```bash
 cd ton-proxy
 npm install
-npx wrangler login                 # une fois
-npx wrangler secret put TONAPI_KEY # colle la clé TonAPI (jamais dans un fichier)
+npx wrangler login                 # once
+npx wrangler secret put TONAPI_KEY # paste the TonAPI key (never in a file)
 npx wrangler deploy
-curl https://kalyx-ton-proxy.<ton-sous-domaine>.workers.dev/health
+curl https://kalyx-ton-proxy.<your-subdomain>.workers.dev/health
 ```
 
 ## Tests
 ```bash
-npm test        # liste blanche et corps POST (node --test)
+npm test        # allow list and POST bodies (node --test)
 npm run typecheck
 ```
 
-## Achat de crypto (MoonPay)
+## Buying crypto (MoonPay)
 
-Le même worker signe les URL du widget MoonPay : la **clé secrète** reste ici.
+The same worker signs the MoonPay widget URLs: the **secret key** stays here.
 
 ```
-GET  /moonpay/currencies                → devises et actifs (cache 1 h)
+GET  /moonpay/currencies                → currencies and assets (1 h cache)
 GET  /moonpay/quote?currencyCode=eth&baseCurrencyCode=eur&baseCurrencyAmount=100
 POST /moonpay/url  { currencyCode, walletAddress, baseCurrencyCode, baseCurrencyAmount, paymentMethod, theme }
-                                         → { url } signée
+                                         → signed { url }
 ```
-- Le worker **construit** l'URL (liste fermée de paramètres validés) : ce n'est pas un signeur ouvert.
-- URL liée à l'IP de l'appareil (`allowedIpAddress`, obligatoire chez MoonPay pour la production).
-- Aucun paramètre de commission : Kalyx n'ajoute aucun frais.
-- Signature vérifiée contre le vecteur de test officiel (`src/moonpay.test.ts`).
+- The worker **builds** the URL (closed list of validated parameters): it is not an open signer.
+- The URL is bound to the device's IP (`allowedIpAddress`, required by MoonPay in production).
+- No commission parameter: Kalyx adds no fee.
+- Signature checked against the official test vector (`src/moonpay.test.ts`).
 
-### Mode test (bac à sable)
+### Test mode (sandbox)
 ```bash
-# 1. wrangler.toml : MOONPAY_ENV = "sandbox" et MOONPAY_PUBLISHABLE_KEY = "pk_test_…"
-# 2. la clé secrète de test, jamais dans un fichier :
+# 1. wrangler.toml: MOONPAY_ENV = "sandbox" and MOONPAY_PUBLISHABLE_KEY = "pk_test_…"
+# 2. the test secret key, never in a file:
 npx wrangler secret put MOONPAY_SECRET_KEY      # sk_test_…
 npx wrangler deploy
-curl https://kalyx-ton-proxy.<ton-sous-domaine>.workers.dev/moonpay/currencies | head -c 300
+curl https://kalyx-ton-proxy.<your-subdomain>.workers.dev/moonpay/currencies | head -c 300
 ```
-Cartes de test : https://dev.moonpay.com/widget/sandbox-testing — jamais hors du bac à sable.
+Test cards: https://dev.moonpay.com/widget/sandbox-testing — never outside the sandbox.
 
 ### Production
 `MOONPAY_ENV = "production"`, `pk_live_…`, `wrangler secret put MOONPAY_SECRET_KEY` (sk_live_…).
-Une clé de test avec `production` (ou l'inverse) est refusée net.
-Ajouter `kalyxwallet.com` aux domaines autorisés du tableau de bord MoonPay.
+A test key with `production` (or the reverse) is rejected outright.
+Add `kalyxwallet.com` to the allowed domains in the MoonPay dashboard.
 
-## Relais RPC (Alchemy, Helius) — aucune clé dans l'app ni l'extension
+## RPC relay (Alchemy, Helius) — no key in the app or the extension
 
 ```
-POST /rpc/alchemy/<réseau>   → Alchemy (JSON-RPC, méthodes en liste blanche, lots ≤ 25)
-POST /rpc/helius             → Helius (Solana, méthodes en liste blanche)
-POST /v1/erc20  { address, chains: [réseaux] } → tokens ERC-20, 8 réseaux par requête
-GET  /nft/<réseau>/<getNFTsForOwner|computeRarity|getFloorPrice>?…  → NFT (paramètres en liste blanche)
-POST /v1/prices { tokens: [{ chain, address }] } → prix Alchemy, 25 tokens, gardés 1 min
+POST /rpc/alchemy/<network>  → Alchemy (JSON-RPC, allow-listed methods, batches ≤ 25)
+POST /rpc/helius             → Helius (Solana, allow-listed methods)
+POST /v1/erc20  { address, chains: [networks] } → ERC-20 tokens, 8 networks per request
+GET  /nft/<network>/<getNFTsForOwner|computeRarity|getFloorPrice>?…  → NFTs (allow-listed parameters)
+POST /v1/prices { tokens: [{ chain, address }] } → Alchemy prices, 25 tokens, kept 1 min
 ```
-- **Solana** : `/rpc/helius` bascule tout seul sur Alchemy Solana si Helius sature ou n'est pas configuré.
-- **Réseaux** : avant de servir un réseau Alchemy, le Worker vérifie `eth_chainId` (mémorisé 1 jour).
+- **Solana**: `/rpc/helius` automatically falls back to Alchemy Solana if Helius is saturated or not configured.
+- **Networks**: before serving an Alchemy network, the Worker checks `eth_chainId` (remembered for 1 day).
 
-**Économie du quota**, pour rester dans les plans gratuits :
-- **Une requête pour tous les réseaux** (`/v1/erc20`) au lieu d'une par réseau ; réponse gardée 30 s.
-- **Cache à la périphérie** : métadonnées de token 1 jour (communes à tout le monde).
-- **Quota mémorisé** : si Alchemy ou Helius répond « quota » (429, capacité mensuelle),
-  le Worker le retient (1 min pour un débit, 1 h pour une capacité épuisée) et répond
-  aussitôt `503 { error: "quota" }` avec `retry-after`, sans rappeler le fournisseur.
-- **Côté clients** : sur ce 503, ou si le Worker lui-même dépasse son quota, l'app et
-  l'extension se mettent en pause sur le relais et passent à leurs replis GRATUITS
-  (nœuds publics, tokens principaux lus directement). Rien ne casse.
-- Les appels qui ne demandent pas de clé (soldes natifs, prix DefiLlama, liste de
-  tokens LI.FI…) ne passent PAS par le relais : ils partent directement de l'appareil, sans compter dans le quota.
+**Saving quota**, to stay within the free plans:
+- **One request for all networks** (`/v1/erc20`) instead of one per network; response kept 30 s.
+- **Edge cache**: token metadata 1 day (shared by everyone).
+- **Remembered quota**: if Alchemy or Helius answers "quota" (429, monthly capacity),
+  the Worker remembers it (1 min for a rate limit, 1 h for exhausted capacity) and immediately
+  answers `503 { error: "quota" }` with `retry-after`, without calling the provider again.
+- **Client side**: on that 503, or if the Worker itself exceeds its quota, the app and
+  the extension pause the relay and switch to their FREE fallbacks
+  (public nodes, main tokens read directly). Nothing breaks.
+- Calls that need no key (native balances, DefiLlama prices, LI.FI token
+  list…) do NOT go through the relay: they go straight from the device, without counting against the quota.
 
-## Relais des API REST à clé (CoinGecko, LI.FI, Relay.link, Etherscan, Helius)
+## Keyed REST API relay (CoinGecko, LI.FI, Relay.link, Etherscan, Helius)
 
-Chemins et paramètres en liste blanche (`src/apis.ts`) : ce n'est pas un proxy ouvert,
-un paramètre inconnu (dont `apikey`, `x_cg_pro_api_key`…) est refusé en 400.
+Allow-listed paths and parameters (`src/apis.ts`): this is not an open proxy;
+an unknown parameter (including `apikey`, `x_cg_pro_api_key`…) is rejected with a 400.
 
 ```
 GET  /cg/api/v3/<simple/price|simple/token_price/…|coins/<id>|coins/<id>/market_chart|coins/markets|search|search/trending>
-GET  /lifi/v1/<quote|tokens|status>                      (devis jamais en cache)
-POST /relaylink/quote                                     (corps JSON ≤ 16 Ko)
+GET  /lifi/v1/<quote|tokens|status>                      (quotes never cached)
+POST /relaylink/quote                                     (JSON body ≤ 16 KB)
 GET  /etherscan/v2/api?module=account&action=<txlist|tokentx|txlistinternal|tokennfttx>&…
-GET  /helius/v0/addresses/<adresse>/<transactions|names>
-POST /helius/v0/transactions/simulate                     (corps JSON ≤ 64 Ko)
+GET  /helius/v0/addresses/<address>/<transactions|names>
+POST /helius/v0/transactions/simulate                     (JSON body ≤ 64 KB)
 ```
-- **Cache partagé** par chemin normalisé (prix 1 min, marchés 2 min, graphiques 5 min,
-  listes de tokens 1 h, historiques 10-15 s) ; quota mémorisé **par service**.
-- Etherscan répond 200 même en erreur : ces réponses-là ne sont jamais gardées.
-- **Requêtes regroupées** : des requêtes identiques simultanées ne déclenchent qu'UN
-  appel au fournisseur, partagé entre tous les clients.
-- **Copie de secours** : si le fournisseur tombe (quota, panne, clé refusée), le 503
-  joint la dernière réponse RÉELLE (`x-kalyx-stale: 1`), d'âge borné : prix 10 min,
-  marchés 1 h, graphiques et fiches 6 h, listes de tokens et recherches 1 jour,
-  historiques 1 h. Jamais pour un devis ni une simulation.
+- **Shared cache** by normalized path (prices 1 min, markets 2 min, charts 5 min,
+  token lists 1 h, histories 10-15 s); quota remembered **per service**.
+- Etherscan answers 200 even on error: those responses are never kept.
+- **Coalesced requests**: identical simultaneous requests trigger only ONE
+  call to the provider, shared by all clients.
+- **Backup copy**: if the provider goes down (quota, outage, key rejected), the 503
+  includes the last REAL response (`x-kalyx-stale: 1`), with a bounded age: prices 10 min,
+  markets 1 h, charts and coin pages 6 h, token lists and searches 1 day,
+  histories 1 h. Never for a quote or a simulation.
 
-**Ordre des replis vu par l'appareil** : relais (cache partagé) → fournisseur de
-secours côté relais (Helius → Alchemy Solana) → appel direct de l'appareil sans clé
-(CoinGecko, LI.FI) → copie de secours du relais → explorateurs Blockscout et nœuds
-publics (historique, soldes). Les données sont toujours réelles, au pire datées.
-- Côté clients : une clé locale `EXPO_PUBLIC_*` garde l'appel direct (comme avant) ;
-  sans clé, le relais ; relais saturé → l'accès public sans clé (CoinGecko, LI.FI,
-  Etherscan sans clé → explorateurs Blockscout ; Helius → signatures RPC).
+**Fallback order seen by the device**: relay (shared cache) → backup provider
+on the relay side (Helius → Alchemy Solana) → direct keyless call from the device
+(CoinGecko, LI.FI) → the relay's backup copy → Blockscout explorers and public
+nodes (history, balances). Data is always real, at worst dated.
+- Client side: a local `EXPO_PUBLIC_*` key keeps the direct call (as before);
+  without a key, the relay; relay saturated → keyless public access (CoinGecko, LI.FI,
+  keyless Etherscan → Blockscout explorers; Helius → RPC signatures).
 
 ```bash
-npx wrangler secret put ALCHEMY_KEY      # clé Alchemy
-npx wrangler secret put HELIUS_KEY       # clé Helius
-npx wrangler secret put ETHERSCAN_KEY    # clé Etherscan (V2, tous réseaux)
-npx wrangler secret put LIFI_KEY         # clé LI.FI
-npx wrangler secret put COINGECKO_KEY    # clé CoinGecko « Demo » (facultative : sans elle, chaque appareil appelle CoinGecko lui-même)
-npx wrangler secret put RELAY_LINK_KEY   # clé Relay.link (sans elle : pas de devis Relay)
+npx wrangler secret put ALCHEMY_KEY      # Alchemy key
+npx wrangler secret put HELIUS_KEY       # Helius key
+npx wrangler secret put ETHERSCAN_KEY    # Etherscan key (V2, all networks)
+npx wrangler secret put LIFI_KEY         # LI.FI key
+npx wrangler secret put COINGECKO_KEY    # CoinGecko "Demo" key (optional: without it, each device calls CoinGecko itself)
+npx wrangler secret put RELAY_LINK_KEY   # Relay.link key (without it: no Relay quotes)
 npx wrangler deploy
 ```
-`ALLOWED_EXTENSIONS` (wrangler.toml) : `*` pendant la bêta, puis l'identifiant du store.
+`ALLOWED_EXTENSIONS` (wrangler.toml): `*` during the beta, then the store ID.
 
-Si une clé LI.FI ou Relay.link est refusée (401/403), le relais retente **sans clé** :
-le devis reste possible, avec un débit plus faible.
+If a LI.FI or Relay.link key is rejected (401/403), the relay retries **without a key**:
+quotes still work, at a lower rate.
 
-## Parrainage et accord partenaire
+## Referrals and partner agreement
 
 ```
-GET  /referral/status | /referral/code       état et code d'un wallet
+GET  /referral/status | /referral/code       a wallet's status and code
 POST /referral/register | redeem | link | consume | swap
-POST /partner/enroll                          enrôlement partenaire (code à usage unique)
-POST /push/register | /push/unregister        jeton Expo Push de l'appareil
-POST /hook/alchemy                            webhook Alchemy (signature vérifiée)
-POST /search  { q, lang }                     recherche web de l'assistant (Tavily)
+POST /partner/enroll                          partner enrollment (single-use code)
+POST /push/register | /push/unregister        the device's Expo Push token
+POST /hook/alchemy                            Alchemy webhook (signature verified)
+POST /search  { q, lang }                     assistant web search (Tavily)
 ```
 
-- Chaque écriture est signée par la clé du wallet ; jamais le même appareil, jamais sa
-  propre adresse, pas de boucle, 5 nouveaux filleuls par jour au plus.
-- **Accord partenaire** : code à usage unique, enrôlement sur un wallet neuf, adresses
-  EVM et Solana liées par les deux clés (`/referral/link`).
-- **Relevé de fin de mois** : exporter la base (requêtes dans
-  [scripts/partnerExport.md](scripts/partnerExport.md)), puis
-  `node --experimental-strip-types scripts/partnerChain.ts export.json sortie.json`.
-  Le relevé ne compte que la commission **arrivée sur la chaîne** (Solana, Base, Polygon,
-  BNB Chain par nœuds publics ; Ethereum et Arbitrum via Etherscan). Le reste (Optimism,
-  commission en SOL ou ETH, échange introuvable) est listé « à contrôler à la main » et
-  jamais compté. Le paiement ne dépasse jamais la part prévue de ce qui est arrivé, ni le
-  plafond.
+- Every write is signed by the wallet's key; never the same device, never your own
+  address, no loops, at most 5 new referrals per day.
+- **Partner agreement**: single-use code, enrollment on a new wallet, EVM and Solana
+  addresses linked by both keys (`/referral/link`).
+- **End-of-month statement**: export the database (queries in
+  [scripts/partnerExport.md](scripts/partnerExport.md)), then
+  `node --experimental-strip-types scripts/partnerChain.ts export.json output.json`.
+  The statement only counts commission that **arrived on-chain** (Solana, Base, Polygon,
+  BNB Chain via public nodes; Ethereum and Arbitrum via Etherscan). The rest (Optimism,
+  commission in SOL or ETH, swap not found) is listed as "to check by hand" and
+  never counted. The payout never exceeds the agreed share of what arrived, nor the
+  cap.
 
-Secrets supplémentaires : `ALCHEMY_HOOKS` et `ALCHEMY_NOTIFY_TOKEN` (notifications),
+Additional secrets: `ALCHEMY_HOOKS` and `ALCHEMY_NOTIFY_TOKEN` (notifications),
 `STRIPE_SECRET_KEY`, `MOONPAY_*`, `NFT_AUTHORITY_KEY`.
 
-## Recherche web de l'assistant (Tavily)
+## Assistant web search (Tavily)
 
-`POST /search { q, lang }` (en-tête facultatif `x-kalyx-device`). Ordre : **cache D1** (la même question, mots
-dans n'importe quel ordre, accents et ponctuation ignorés, ne coûte rien : 2 h pour l'actualité, 24 h sinon ; une recherche PROCHE déjà faite, 60 % de mots communs après synonymes, aussi)
-→ **15 recherches par appareil et par jour** → **30 par jour pour tout Kalyx** (`SEARCH_DAILY_MAX`) → quota
-Tavily (432/433/429 mémorisés) → Tavily. Une limite atteinte répond 429 avec `reason`
-(`device_limit`, `daily_limit`, `quota`) : l'app passe à la recherche du fournisseur d'IA (Anthropic, OpenRouter),
-sinon à DuckDuckGo + Wikipédia.
+`POST /search { q, lang }` (optional `x-kalyx-device` header). Order: **D1 cache** (the same question, words
+in any order, accents and punctuation ignored, costs nothing: 2 h for news, 24 h otherwise; a CLOSE search already made, 60 % of words in common after synonyms, too)
+→ **15 searches per device per day** → **30 per day for all of Kalyx** (`SEARCH_DAILY_MAX`) → Tavily
+quota (432/433/429 remembered) → Tavily. A reached limit answers 429 with `reason`
+(`device_limit`, `daily_limit`, `quota`): the app switches to the AI provider's search (Anthropic, OpenRouter),
+otherwise to DuckDuckGo + Wikipedia.
 
 ```bash
-npx wrangler secret put TAVILY_KEY   # facultatif : sans clé, accès « keyless » de Tavily, plus limité
+npx wrangler secret put TAVILY_KEY   # optional: without a key, Tavily's more limited "keyless" access
 ```
