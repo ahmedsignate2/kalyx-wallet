@@ -247,6 +247,7 @@ const ko: Dict = {
     verifyLink: '릴리스 보기',
   },
   footer: {
+    sponsor: "Kalyx 후원하기",
     desc: '논커스터디얼 멀티체인 지갑. 키는 당신의 휴대폰에, 모든 서명은 주기 전에 설명됩니다.',
     product: '제품',
     legal: '법적 고지',

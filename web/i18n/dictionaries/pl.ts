@@ -247,6 +247,7 @@ const pl: Dict = {
     verifyLink: 'Zobacz wydania',
   },
   footer: {
+    sponsor: "Wesprzyj Kalyx",
     desc: 'Niepowierniczy portfel wielołańcuchowy. Twoje klucze w Twoim telefonie, każdy podpis wyjaśniony przed udzieleniem.',
     product: 'Produkt',
     legal: 'Prawne',

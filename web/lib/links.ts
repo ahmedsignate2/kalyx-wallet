@@ -10,5 +10,8 @@ export const RELEASES_URL = 'https://github.com/ahmedsignate2/kalyx-wallet-relea
 export const RELEASE_LATEST_URL = `${RELEASES_URL}/latest`;
 export const CHECKSUM_URL = `${RELEASE_LATEST_URL}/download/kalyx-wallet.apk.sha256`;
 
+/** GitHub Sponsors : dons par carte (Stripe via GitHub), jamais en crypto ici. */
+export const SPONSORS_URL = 'https://github.com/sponsors/ahmedsignate2';
+
 /** Groupe Telegram des bêta-testeurs (lien d'invitation). */
 export const TESTERS_GROUP_URL = 'https://t.me/+IDP5k2LI9G4wMjJk';

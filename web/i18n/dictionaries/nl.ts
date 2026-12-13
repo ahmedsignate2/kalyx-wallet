@@ -247,6 +247,7 @@ const nl: Dict = {
     verifyLink: 'Releases bekijken',
   },
   footer: {
+    sponsor: "Kalyx steunen",
     desc: 'Non-custodial multi-chain wallet. Je sleutels op je telefoon, elke handtekening uitgelegd vóór ze wordt gegeven.',
     product: 'Product',
     legal: 'Juridisch',

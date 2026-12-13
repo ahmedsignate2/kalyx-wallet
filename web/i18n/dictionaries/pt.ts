@@ -247,6 +247,7 @@ const pt: Dict = {
     verifyLink: 'Ver versões',
   },
   footer: {
+    sponsor: "Apoiar a Kalyx",
     desc: 'Carteira não custodial multichain. As suas chaves no seu telemóvel, cada assinatura explicada antes de ser dada.',
     product: 'Produto',
     legal: 'Legal',

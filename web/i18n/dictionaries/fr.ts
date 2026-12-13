@@ -250,6 +250,7 @@ const fr = {
     verifyLink: 'Voir les releases',
   },
   footer: {
+    sponsor: "Soutenir Kalyx",
     desc: 'Portefeuille non-custodial multi-chaînes. Vos clés sur votre téléphone, chaque signature expliquée avant d’être donnée.',
     product: 'Produit',
     legal: 'Légal',

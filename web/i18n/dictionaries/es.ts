@@ -247,6 +247,7 @@ const es: Dict = {
     verifyLink: 'Ver versiones',
   },
   footer: {
+    sponsor: "Apoyar Kalyx",
     desc: 'Monedero no custodial multicadena. Tus claves en tu teléfono, cada firma explicada antes de concederla.',
     product: 'Producto',
     legal: 'Legal',

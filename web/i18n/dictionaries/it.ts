@@ -247,6 +247,7 @@ const it: Dict = {
     verifyLink: 'Vedi le release',
   },
   footer: {
+    sponsor: "Sostieni Kalyx",
     desc: 'Wallet non-custodial multi-chain. Le tue chiavi sul tuo telefono, ogni firma spiegata prima di essere concessa.',
     product: 'Prodotto',
     legal: 'Legale',

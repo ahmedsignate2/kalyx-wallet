@@ -247,6 +247,7 @@ const tr: Dict = {
     verifyLink: 'Sürümleri gör',
   },
   footer: {
+    sponsor: "Kalyx'i destekle",
     desc: 'Saklama gerektirmeyen, çok zincirli cüzdan. Anahtarlarınız telefonunuzda, her imza verilmeden önce açıklanır.',
     product: 'Ürün',
     legal: 'Yasal',

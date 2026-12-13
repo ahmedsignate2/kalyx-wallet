@@ -37,6 +37,8 @@ import { DONATIONS, DONATION_PAYEE, sameTonAccount, type DonationTarget } from '
 import { LEGAL_CONSTANTS } from '../src/constants/legal';
 
 /** Lien GitHub lisible dans un navigateur (sans le suffixe `.git` d'un clone). */
+/** Dons par carte : GitHub Sponsors (paiement géré par GitHub et Stripe, jamais par Kalyx). */
+const SPONSORS_URL = 'https://github.com/sponsors/ahmedsignate2';
 const GITHUB_PAGE = LEGAL_CONSTANTS.GITHUB_URL.replace(/\.git$/, '');
 
 const TON_RESOLVE_TIMEOUT_MS = 8000;
@@ -207,6 +209,7 @@ function Support() {
 
         {/* Communauté et code source. */}
         <View style={[card, { paddingVertical: 4 }]}>
+          <SettingRow icon="githubLogo" title={t('supSponsor')} hint={t('supSponsorHint')} onPress={() => open(SPONSORS_URL)} />
           <SettingRow icon="githubLogo" title={t('supSourceCode')} hint={GITHUB_PAGE.replace(/^https:\/\//, '')} onPress={() => open(GITHUB_PAGE)} />
           <SettingRow divider icon="telegramLogo" title={t('joinTelegram')} hint={LEGAL_CONSTANTS.TELEGRAM_URL.replace(/^https:\/\//, '')} onPress={() => open(LEGAL_CONSTANTS.TELEGRAM_URL)} />
           <SettingRow divider icon="xLogo" title={t('followOnX')} hint="@kalyxntw" onPress={() => open(LEGAL_CONSTANTS.X_URL)} />

@@ -246,6 +246,7 @@ const zh: Dict = {
     verifyLink: '查看版本',
   },
   footer: {
+    sponsor: "支持 Kalyx",
     desc: '非托管多链钱包。密钥在你的手机上，每一次签名都在授予前解释清楚。',
     product: '产品',
     legal: '法律',

@@ -247,6 +247,7 @@ const de: Dict = {
     verifyLink: 'Releases ansehen',
   },
   footer: {
+    sponsor: "Kalyx unterstützen",
     desc: 'Non-custodial Multi-Chain-Wallet. Deine Schlüssel auf deinem Handy, jede Signatur erklärt, bevor sie gegeben wird.',
     product: 'Produkt',
     legal: 'Rechtliches',

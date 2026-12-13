@@ -2,7 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Mark } from './mark';
 import type { Dict, Locale } from '../../i18n';
-import { WEB_APP_URL, SOURCE_URL, RELEASES_URL, SECURITY_URL } from '../../lib/links';
+import { WEB_APP_URL, SOURCE_URL, RELEASES_URL, SECURITY_URL, SPONSORS_URL } from '../../lib/links';
 
 export function Footer({ t, lang }: { t: Dict; lang: Locale }) {
   const columns = [
@@ -22,6 +22,7 @@ export function Footer({ t, lang }: { t: Dict; lang: Locale }) {
         { href: SOURCE_URL, label: t.footer.source, external: true },
         { href: RELEASES_URL, label: t.footer.releases, external: true },
         { href: SECURITY_URL, label: t.footer.security, external: true },
+        { href: SPONSORS_URL, label: t.footer.sponsor, external: true },
       ],
     },
     {

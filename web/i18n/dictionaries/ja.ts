@@ -247,6 +247,7 @@ const ja: Dict = {
     verifyLink: 'リリースを見る',
   },
   footer: {
+    sponsor: "Kalyx を支援",
     desc: 'ノンカストディアルのマルチチェーンウォレット。鍵はあなたのスマホに、すべての署名は与える前に説明されます。',
     product: '製品',
     legal: '法的情報',
