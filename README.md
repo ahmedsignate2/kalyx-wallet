@@ -7,12 +7,7 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/ahmedsignate2/kalyx-wallet/badge)](https://scorecard.dev/viewer/?uri=github.com/ahmedsignate2/kalyx-wallet)
 ![Open beta](https://img.shields.io/badge/status-open%20beta-DDB565)
 ![Non-custodial](https://img.shields.io/badge/keys-non--custodial-2ea44f)
-![61 networks](https://img.shields.io/badge/networks-61-5B8CFF)
-![15 languages](https://img.shields.io/badge/languages-15-informational)
-![No independent audit](https://img.shields.io/badge/security%20audit-none%20yet-orange)
 [![License: proprietary, source-available](https://img.shields.io/badge/license-proprietary%20%C2%B7%20source--available-lightgrey)](LICENSE)
-[![Security policy](https://img.shields.io/badge/security-policy-critical)](SECURITY.md)
-[![Vulnerability disclosure program](https://img.shields.io/badge/VDP-open-494649)](docs/security/VDP.md)
 [![Sponsor](https://img.shields.io/badge/sponsor-GitHub%20Sponsors-ea4aaa)](https://github.com/sponsors/ahmedsignate2)
 
 Kalyx Wallet is a **non-custodial crypto wallet** for Android, with a **browser extension** (beta), a **web dashboard**, a **Telegram mini-app** and a **Telegram bot**. It is built with **React Native, Expo and TypeScript** (the extension: TypeScript, WXT, Manifest V3).
@@ -27,7 +22,7 @@ Keys are generated and kept **on the device where you create them (your phone, o
 | | |
 |---|---|
 | 📲 **Download (Android)** | [kalyxwallet.com/download](https://kalyxwallet.com/download): APK + SHA-256 checksum on [kalyx-wallet-release](https://github.com/ahmedsignate2/kalyx-wallet-release/releases/latest) |
-| 🧩 **Browser extension (beta)** | Chrome, Edge, Brave: full wallet (keys encrypted on the computer) or **companion mode** (keys stay on the phone, every signature approved in the app). EVM, Solana, Bitcoin, TON. |
+| 🧩 **Browser extension (beta)** | Chrome, Edge, Brave and other Chromium browsers (desktop and Android, e.g. Kiwi, Mises): full wallet (keys encrypted on the device) or **companion mode** (keys stay on the phone, every signature approved in the app). EVM, Solana, Bitcoin, TON. |
 | 🖥️ **Web dashboard** | [app.kalyxwallet.com](https://app.kalyxwallet.com): the same interface as the extension, linked to the phone by QR code (WalletConnect). No keys, no password. |
 | ✈️ **Telegram** | Mini-app (the web dashboard) + bot: prices, gas, token scan, price alerts |
 | 🌐 **Website** | [kalyxwallet.com](https://kalyxwallet.com): FAQ, privacy, terms, legal notice |
@@ -73,7 +68,7 @@ Keys are generated and kept **on the device where you create them (your phone, o
 | Swap and bridge (LI.FI, Jupiter, STON.fi, Relay) | **0.5%** | Standard rate. LI.FI adds its own fee (0.25%), shown in the quote. A quote that can't carry the Kalyx fee is not offered. |
 | Swap involving ETH or BTC | **0.6%** | Fixed rate, no referral discount. |
 | Gold (XAUt0) | **≈ 2% in total** | The Kalyx fee tops up the market cost to 2%: the more the market costs, the less Kalyx takes. |
-| Referral | **−50%** | A referred user pays 0.25% for their first 30 days, and their first swap (up to $100) is free. The referrer gets −50% for a month per active friend; for life, 0.10% from 10 friends and 0.05% from 25. |
+| Referral | **−50%** | A referred user pays 0.25% for their first 30 days, and their first swap (up to $100) is free. The referrer gets −50% for a month per active friend, then a lifetime 0.10% swap fee at 10 active friends, and 0.05% at 25. |
 | Card purchase (Stripe) | **0%** | Stripe and network fees, shown before payment. |
 | Earn (staking, lending) | **0%** | No Kalyx fee. |
 
@@ -101,10 +96,10 @@ Fee recipient addresses are set at build time (`EXPO_PUBLIC_FEE_RECIPIENT_EVM` /
 - PIN with anti-brute-force (wall clock + monotonic clock), biometrics, auto-lock.
 - **Encrypted** backup (file, password separate from the PIN, scrypt + AES-256-GCM) and **Google Drive** backup of all wallets.
 
-### 🔗 61 networks
-**58 EVM networks + Bitcoin + Solana + TON**, behind a single adapter interface:
+### 🔗 64 networks
+**61 EVM networks + Bitcoin + Solana + TON**, behind a single adapter interface:
 
-Ethereum, BNB Chain, Polygon, Base, Arbitrum, Optimism, Avalanche, Linea, Scroll, zkSync Era, Gnosis, Mantle, Celo, Berachain, Hyperliquid, Sonic, Cronos, Moonbeam, Metis, Polygon zkEVM, Mode, Manta Pacific, opBNB, Taiko, Unichain, World Chain, Sei, Flare, Kava, Aurora, Fantom, Fraxtal, Ink, Soneium, Abstract, Zora, Boba Network, BOB, Immutable zkEVM, Astar, Fuse, Kaia, Gravity, Rootstock, Ronin, ApeChain, Core, ZetaChain, Etherlink, Story, Zircuit, Plume, Morph, Swellchain, Hemi, Bitlayer, Merlin, MemeCore, **Bitcoin**, **Solana**, **TON**.
+Ethereum, BNB Chain, Polygon, Base, Arbitrum, Optimism, Avalanche, Linea, Scroll, Blast, zkSync Era, Gnosis, Mantle, Celo, Berachain, Hyperliquid, Sonic, Cronos, Moonbeam, Metis, Polygon zkEVM, Mode, Manta Pacific, opBNB, Taiko, Unichain, World Chain, Sei, Flare, Kava, Aurora, Fantom, Fraxtal, Ink, Soneium, Abstract, Zora, Lisk, Boba Network, BOB, Immutable zkEVM, Astar, Fuse, Kaia, Gravity, Rootstock, Ronin, ApeChain, Core, ZetaChain, Etherlink, Story, Zircuit, Plume, Morph, Swellchain, Superseed, Hemi, Bitlayer, Merlin, MemeCore, **Bitcoin**, **Solana**, **TON**.
 
 **Testnets** (hidden by default, never counted in the total): Sepolia, Base Sepolia, Monad Testnet, Solana Devnet, TON Testnet. Once shown, their balances appear in a separate section of the home screen, and they can be used from the web dashboard. Plus **custom EVM networks** (chain ID checked against the RPC).
 
@@ -124,7 +119,7 @@ Ethereum, BNB Chain, Polygon, Base, Arbitrum, Optimism, Avalanche, Linea, Scroll
 - **WalletConnect v2** (EVM, Solana, Bitcoin), **TON Connect** (built-in JS bridge, ton_proof, signData).
 - **Built-in browser** with tabs, explained signatures (SIWE, EIP-712, Permit/Permit2, NFT orders), confirmation before any network switch requested by a site.
 - **Token approvals**: list and **batch revocation**.
-- **Connection tracking**: for every linked site or extension, its last real sign of life (green dot only if it responds), its expiry date, and instant disconnection.
+- **Connection tracking**: for every linked site or extension, its last verified ping (green dot only if it responds), its expiry date, and instant disconnection.
 
 ### 🧩 Browser extension (beta)
 - **Two modes**: full wallet (encrypted vault on the computer: scrypt + AES-256-GCM, strong password required, up to 5 passkeys as a second factor) or **companion mode** (no key: all the phone's wallets and accounts linked by QR code, every signature approved in the app).
@@ -150,7 +145,7 @@ A **Gold** tab on the home screen: balance in grams and euros, one-tap buying an
 
 ### 🎁 Referral and partners
 - A referral code per wallet, an invite link, discounts for both referrer and referred user (see Fees). Safeguards: never the same device, never your own address, no loops, at most 5 new referrals per day, and a referred user only counts after a real swap.
-- **Partner agreement** (one person, one duration): enrolment by single-use code on a fresh wallet, EVM and Solana addresses linked by both keys. Counting happens **on-chain**: only the fee actually received counts ([ton-proxy/README.md](ton-proxy/README.md)).
+- **Partner agreement** (one person, one duration): enrollment by single-use code on a fresh wallet, EVM and Solana addresses linked by both keys. Counting happens **on-chain**: only the fee actually received counts ([ton-proxy/README.md](ton-proxy/README.md)).
 
 ### 🔔 Notifications
 A notification when funds are **received** (EVM, Solana, TON, Bitcoin), through the Kalyx relay, with no amount or address in the text; price alerts.
@@ -198,7 +193,7 @@ A notification when funds are **received** (EVM, Solana, TON, Bitcoin), through 
 ```
 kalyx-wallet/
 ├── app/              Screens (Expo Router)
-├── ui/               Design system (ui/kit), shared screens (ui/web: former dashboard, no longer deployed)
+├── ui/               Design system (ui/kit) and shared components
 ├── extension/        Browser extension (WXT, MV3); extension/web = app.kalyxwallet.com dashboard
 ├── lib/              App logic: stores, vault, WalletConnect, TON Connect, earn, AI…
 ├── src/              Engine: crypto, chains (evm/btc/sol/ton), tx, swap, wc, tonconnect, security
@@ -293,47 +288,15 @@ Repository security: [CodeQL](.github/workflows/codeql.yml) static analysis, an 
 
 ---
 
-## 📦 Builds and releases
+## 📦 Verify a download
 
-### Public release (APK)
-The APK is built **locally** and then published on [kalyx-wallet-release](https://github.com/ahmedsignate2/kalyx-wallet-release); [kalyxwallet.com/download](https://kalyxwallet.com/download) serves the `kalyx-wallet.apk` asset of the latest release.
-
-```bash
-# EAS_BUILD_PROFILE is required locally: the version (1.0.0) depends on it
-EAS_BUILD_PROFILE=production-apk npx eas-cli build --local --platform android --profile production-apk --output kalyx-wallet.apk
-sha256sum kalyx-wallet.apk > kalyx-wallet.apk.sha256
-```
-
-Then create the `v1.0.0-<version code>` release with both files, **named exactly** `kalyx-wallet.apk` and `kalyx-wallet.apk.sha256`, and mark it as latest. Before publishing: check the identifier (`com.kalyx.wallet`), the version, and that the signing certificate matches the previous release (`apksigner verify --print-certs`); otherwise Android refuses the update.
-
-Alternative on EAS: pushing to the `release` branch (`git push origin main:release`) starts [`.eas/workflows/release-production.yml`](.eas/workflows/release-production.yml), which builds the APK and publishes it with [`scripts/publish-release.mjs`](scripts/publish-release.mjs) (`GH_RELEASE_TOKEN` token in the **production** environment on expo.dev).
-
-### Over-the-air updates (OTA)
-JavaScript fixes ship without a new APK, on each variant's channel:
-
-```bash
-# production (com.kalyx.wallet, version 1.0.0)
-node scripts/ota.mjs production "…"
-# test version (com.kalyx.wallet.test, version 0.1.0)
-node scripts/ota.mjs test "…"
-```
-
-Always publish through `scripts/ota.mjs`: `eas update` alone doesn't apply the `eas.json` variables (relay, fee addresses). An update only reaches APKs of the same version (`runtimeVersion` = app version). A native change (permission, module) requires a new APK.
-
-| Profile (`eas.json`) | Output | OTA channel | Use |
-|---|---|---|---|
-| `preview` | APK, version 0.1.0 | — | Testers |
-| `test` | APK `com.kalyx.wallet.test`, version 0.1.0 | `test` | Test version installed next to the real one |
-| `production-apk` | APK, version 1.0.0 | `production` | Public distribution (release) |
-| `production` | AAB, version 1.0.0 | `production` | Play Store |
-
-`EXPO_PUBLIC_APP_STAGE` is **`beta`** in production during the open beta (Beta badge and warning shown). Set it to `stable` in `eas.json` for the final release.
-
-Check a downloaded APK:
+Every APK on [kalyx-wallet-release](https://github.com/ahmedsignate2/kalyx-wallet-release) ships with its SHA-256 checksum. Put both files in the same folder, then:
 
 ```bash
 sha256sum -c kalyx-wallet.apk.sha256
 ```
+
+Building, publishing releases and over-the-air updates (maintainers): [ANDROID_GUIDE.md](ANDROID_GUIDE.md).
 
 ---
 
@@ -345,7 +308,7 @@ sha256sum -c kalyx-wallet.apk.sha256
 - [ ] Independent security audit
 - [ ] Signed OTA updates
 - [ ] iOS app, Play Store
-- [ ] Earn in the web dashboard; TON signing from the web; Telegram mini-app on the new interface
+- [ ] Earn in the web dashboard; TON signing from the web
 - [ ] Lightning, multisig / shared vault
 - [ ] Hardware wallets
 
@@ -365,14 +328,14 @@ sha256sum -c kalyx-wallet.apk.sha256
 | [extension/README.md](extension/README.md) | Browser extension and web dashboard: build, tests, architecture |
 | [docs/](docs/) | Design: specification, architecture, security, networks, TON, design, audit map |
 | [bot/README.md](bot/README.md) · [ton-proxy/README.md](ton-proxy/README.md) | Cloudflare services |
-| [docs/vente/](docs/vente/README.md) | Sale: sale file, intellectual-property audit, listing, white-label license template |
 
 ---
 
 ## 🤝 Contribute and report
 
 - 💡 Suggestions and beta feedback: Telegram [@kalyxntw](https://t.me/kalyxntw) · X [@kalyxntw](https://x.com/kalyxntw) · or from the app (Support)
-- 🐛 Bugs: GitHub Issues. 🔐 Vulnerabilities: **never** in public, to **security@kalyxwallet.com** (immediate acknowledgment with a ticket number, read by a person) or through a [private GitHub report](https://github.com/ahmedsignate2/kalyx-wallet/security/advisories/new) ([policy](docs/security/VDP.md))
+- 🐛 Bugs: GitHub Issues.
+- 🔐 Vulnerabilities: **never** in public. Disclosure program (VDP) on [Intake Security](https://intakesecurity.io/programs/kalyx-wallet), or a [private GitHub report](https://github.com/ahmedsignate2/kalyx-wallet/security/advisories/new), or **security@kalyxwallet.com** (immediate acknowledgment with a ticket number, read by a person). Policy: [docs/security/VDP.md](docs/security/VDP.md).
 
 **Never** share a recovery phrase, a private key, a PIN, a password or a token. Kalyx will never ask you for them.
 
@@ -381,7 +344,7 @@ sha256sum -c kalyx-wallet.apk.sha256
 - **By card**: [GitHub Sponsors](https://github.com/sponsors/ahmedsignate2), monthly or one-time. Also from the app (**Menu → Support us → Sponsor by card**) and the website footer.
 - **In crypto**: from the app, **Menu → Support us** (one tap opens a pre-filled Send screen), or to the addresses below.
 
-Kalyx is free to use; a 0.5% fee applies to built-in swaps (see Fees).
+Kalyx is free to use; built-in swaps carry a fee starting at 0.5% (see Fees).
 
 | Network | Address |
 |---|---|
@@ -397,7 +360,7 @@ Single source for these addresses: [`src/constants/donations.ts`](src/constants/
 **Proprietary license, source-available** ([LICENSE](LICENSE)):
 - reading, cloning, building locally and security research: **allowed**;
 - commercial use, redistribution, resale, public forks, reuse of the brand: **forbidden** without written agreement;
-- **acquisition** of the project or a **commercial license**: possible. Telegram [@kalyxntw](https://t.me/kalyxntw), X [@kalyxntw](https://x.com/kalyxntw), support@kalyxwallet.com. Documents: [docs/vente/](docs/vente/README.md).
+- **acquisition** of the project or a **commercial license**: possible. Telegram [@kalyxntw](https://t.me/kalyxntw), X [@kalyxntw](https://x.com/kalyxntw), support@kalyxwallet.com. Details on request.
 
 Third-party libraries remain under their own licenses. WalletConnect: "Portions © 2025 Reown, Inc. All Rights Reserved" (license reproduced in the app, Third-party licenses screen).
 

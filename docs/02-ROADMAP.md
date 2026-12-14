@@ -11,10 +11,10 @@ Each phase is **deliverable and testable** on its own. We only move to the next 
 | 3 — Bitcoin | ✅ | BIP-84, UTXO, RBF, BIP-21 |
 | 4 — Solana | ✅ | SLIP-0010, SPL, Solana Pay |
 | + TON (outside the initial plan) | ✅ | Native addresses and derivation, jettons, TON Connect, STON.fi, Tonstakers — see [10-TON.md](10-TON.md) |
-| 5 — Comfort & hardening | 🟡 | Multiple wallets, watch-only, Beginner/Expert mode, **duress code (decoy wallet)** instead of the "hidden wallet", price alerts, contacts, allow list, 15 languages. **Remaining: external audit.** |
+| 5 — Comfort & hardening | 🟡 | Multiple wallets, watch-only, Beginner/Expert mode, **duress code (decoy wallet)** instead of the "hidden wallet", price alerts, contacts, allowlist, 15 languages. **Remaining: external audit.** |
 | 6 — Ecosystem | ✅ | Swap/bridge (LI.FI, Jupiter, STON.fi), Earn (Lido, Rocket Pool, Benqi, Jito, Marinade, Aave, Tonstakers) |
 | 7 — Regulated services | ⬜ | Not started (on purpose) |
-| 8 — Multi-platform | 🟡 | Browser extension (beta: full or companion) + web dashboard and Telegram mini app (signed on the phone). No desktop app. |
+| 8 — Multi-platform | 🟡 | Browser extension (beta: full or companion) + web dashboard and Telegram mini-app (signed on the phone). No desktop app. |
 | 9 — Advanced security | ⬜ | Hardware wallets, multisig, ERC-4337: coming |
 | 10 — Intelligence | 🟡 | Explanation of every signature, risk analysis, AI Copilot (provider chosen by the user, personal key — not local yet) |
 

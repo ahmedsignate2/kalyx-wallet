@@ -24,7 +24,7 @@ signing, data leak · **P2** functionality, comfort.
 | A6 | TON Connect (HTTP / SSE bridge and browser) | `lib/tonconnect/store.ts`, `ui/TonConnectHost.tsx` | P0 | ✅ 🛡️ | Encrypted, authenticated messages; `from` / network / deadline checked; account re-checked at signing. **Fixed:** without emulation, a jetton or NFT transfer hidden in the payload could be signed; now decoded locally (`src/domain/tonconnect/payload.ts`) and blocked. `restoreConnection` limited to the session's wallet. |
 | A7 | WalletConnect Pay | `lib/walletconnectPay.ts`, `app/pay.tsx` | P0 | ⚠️ | Methods and networks in a closed list. **Caveat:** the signature is not compared with the chosen amount. |
 | A8 | Solana Pay (transaction built by a server) | `app/solana-request.tsx` | P0 | ✅ | Decoded before signing, correct Solana address (e401228). |
-| A9 | AI assistant (proposed actions) | `lib/aiActions.ts`, `components/ai/*`, `ui/CopilotSheet.tsx` | P1 | ✅ 🛡️ | Allow list of screens and parameters. Copilot tools (`lib/copilotTools.ts`) to review. |
+| A9 | AI assistant (proposed actions) | `lib/aiActions.ts`, `components/ai/*`, `ui/CopilotSheet.tsx` | P1 | ✅ 🛡️ | Allowlist of screens and parameters. Copilot tools (`lib/copilotTools.ts`) to review. |
 | A10 | Clipboard (pasting an address) | `app/send.tsx` | P1 | ⬜ | Address poisoning, look-alike addresses. |
 | A11 | Phrase / key import | `app/import*.tsx`, `src/domain/keys` | P0 | ⚠️ | Phrase classification checked; input protected against screen capture. |
 | A12 | Backup restore (Drive / file) | `src/domain/backup`, `app/restore-drive.tsx`, `lib/googleDrive.ts` | P0 | ✅ | TON phrases accepted, additional wallets imported. Drive OAuth to review (⬜). |
@@ -79,7 +79,7 @@ signing, data leak · **P2** functionality, comfort.
 | E2 | `EXPO_PUBLIC_` variables (no secrets) | P0 | ✅ | Helius key removed. **For the owner to do:** revoke the old key. |
 | E3 | Git history (secrets, private files) | P0 | ✅ 🛡️ | History rewritten; `scripts/check-repo-files.mjs` in CI. |
 | E4 | Dependencies (`npm audit`) | P1 | ⚠️ | 5 alerts, all via `@walletconnect/web3wallet` (see A5). |
-| E5 | TON proxy (Worker) | P1 | ✅ | Strict allow list, no logs. To be redeployed by the owner. |
+| E5 | TON proxy (Worker) | P1 | ✅ | Strict allowlist, no logs. To be redeployed by the owner. |
 | E6 | Telegram bot | P2 | ✅ | Signed webhook. Deployed from kalyx-wallet. |
 | E7 | Web dashboard (`extension/web`, `web/`) | P1 | ⚠️ | Rebuilt on the extension's companion-mode interface: no key, no password, key creation or import refused (`PHONE_ONLY`), strict CSP with Trusted Types, logout and wipe after 30 min of inactivity, end-to-end test under the published CSP. Remaining: external review (disclosure program). |
 | E8 | Native runtime / incompatible OTA | P1 | ✅ | `runtimeVersion` = app version: an update only reaches APKs of the same version. |

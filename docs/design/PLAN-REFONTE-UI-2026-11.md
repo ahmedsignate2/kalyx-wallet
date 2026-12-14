@@ -44,7 +44,7 @@ Average of the scores given by the experts who scored the page.
 | Welcome | **7.2** | 6 | 9 |
 | Security (center) | 6.7 | 6 | 8 |
 | Unlock | 6.6 | 5 | 8 |
-| Allow list | 6.5 | 5 | 8 |
+| Allowlist | 6.5 | 5 | 8 |
 | Activity | 6.4 | 5 | 7 |
 | FAQ | 6.2 | 5.5 | 7 |
 | Accounts | 6.1 | 4 | 7 |
@@ -67,7 +67,7 @@ The weakest pages are those where the user does something important: Swap, Earn,
 
 - **The identity.** Dunes that follow the time of day, the 16-ray sun, the night / cream pairing and General Sans. On Welcome and Unlock, it is the best of the app (experts 1, 4, 6, 10).
 - **The tone.** Direct, honest informal French: "These 12 words are your wallet. Whoever has them can take everything" (1, 7, 9).
-- **Protections nobody else has.** Allow list with a 24 h delay, duress code, "hold to send", blocking of look-alike addresses, phrase revealed by long press (2, 6, 8).
+- **Protections nobody else has.** Allowlist with a 24 h delay, duress code, "hold to send", blocking of look-alike addresses, phrase revealed by long press (2, 6, 8).
 - **Receive.** Tabs per network family, address in full, network warning (6 experts mention it).
 - **The "3/6" security center.** A list with one action per row. No competitor does this (1, 6, 10).
 - **Empty states.** Almost all have a title, an explanation and a button (1, 3, 7, 9, 10).
@@ -191,7 +191,7 @@ Each workstream affects several pages. Effort: **S** = small (less than a day), 
 ### Settings / menu (5.4)
 New organization in 6 sections (1, 6, 8, 9):
 1. **Profile and referrals:** Your profile, Invite friends (moved up).
-2. **Security:** a single entry to the security center, which groups PIN, phrase, private key, backup, biometrics, lock, allow list, duress and approvals.
+2. **Security:** a single entry to the security center, which groups PIN, phrase, private key, backup, biometrics, lock, allowlist, duress and approvals.
 3. **Wallets and accounts:** My wallets (with Create and Import inside), Accounts, Networks.
 4. **Connections:** WalletConnect (full label, no more "WalletConn…"), Connected sites.
 5. **Preferences:** Language, Currency, Appearance (real settings), Notifications, Price alerts, Simple / Advanced mode.
@@ -202,7 +202,7 @@ New organization in 6 sections (1, 6, 8, 9):
 - **"Reset the wallet":** keep at the bottom, in red, with a typed confirmation.
 
 ### Security center (6.7)
-- **3/6 score:** explain the "/6", and add the allow list and duress code to the score (6).
+- **3/6 score:** explain the "/6", and add the allowlist and duress code to the score (6).
 - **"Approved contracts · Ethereum":** network selector or "All networks", without a reassuring green check (workstream 2).
 - **"Verify", "Create backup", "Enable" buttons:** 34 px tall, to make 44 px (5).
 - **Button and screen names:** "Verify" opens "Show phrase". Align the two (1).
@@ -217,7 +217,7 @@ New organization in 6 sections (1, 6, 8, 9):
 - **Before revealing:** 3 checkboxes ("Nobody asked me for these words", "I'm not sharing my screen"…) and a 2-second hold (2).
 - **Anti-scam warning at the top** (2).
 
-### Allow list (6.5)
+### Allowlist (6.5)
 - **Introduction:** the main consequence first, "An added address can only be used after 24 h" (7, 9).
 - **Bulk add:** paste several addresses (8).
 - **24 h countdown per address** (8).

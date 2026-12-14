@@ -12,7 +12,7 @@ SELECT address, referrer, device, created_at FROM ref_links;
 -- wallets: Solana addresses linked to EVM addresses (proven by both keys)
 SELECT sol, ref FROM ref_wallets;
 
--- partnerDevices: the partner's devices (ref_devices) + the enrolment device
+-- partnerDevices: the partner's devices (ref_devices) + the enrollment device
 SELECT device FROM ref_devices WHERE address = '<partner address>';
 
 -- swaps: swaps recorded by the relay (optional, gives the applied rate)

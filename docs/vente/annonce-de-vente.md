@@ -13,7 +13,7 @@ Two texts ready to paste; the brackets \[…\] are to be filled in with your fig
 **What you are buying**
 
 - The complete source code (TypeScript, Expo / React Native), under a proprietary license, with all rights.
-- An Android app in public beta, a web dashboard, a Telegram mini app and a Telegram bot.
+- An Android app in public beta, a web dashboard, a Telegram mini-app and a Telegram bot.
 - The Kalyx brand, the kalyxwallet.com domain, the EAS build project, the signing key and the automated release pipeline.
 
 **Product**
@@ -23,7 +23,7 @@ Two texts ready to paste; the brackets \[…\] are to be filled in with your fig
 - WalletConnect v2, TON Connect, dApp browser, bulk approval revocation.
 - 15 languages, AI copilot using the user's own key.
 
-**Security**: AES-256-GCM vault, duress code (decoy wallet), allow list with a 24-hour delay, Anti-Drainer, look-alike address detection. No external audit to date.
+**Security**: AES-256-GCM vault, duress code (decoy wallet), allowlist with a 24-hour delay, Anti-Drainer, look-alike address detection. No external audit to date.
 
 **Quality**: about 2,800 automated tests, strict typing, three internal audits, signed releases with SHA-256 fingerprints.
 
@@ -41,7 +41,7 @@ Subject: Acquisition or license — Kalyx Wallet, 64-network non-custodial walle
 
 Hello \[first name\],
 
-I built Kalyx Wallet, a non-custodial crypto wallet for Android, with a web dashboard and a Telegram mini app. It supports 64 networks (EVM, Bitcoin, Solana, TON), swaps, staking, WalletConnect and TON Connect, in 15 languages. It also includes rare protections: a duress code, a 24-hour allow list, Anti-Drainer simulation.
+I built Kalyx Wallet, a non-custodial crypto wallet for Android, with a web dashboard and a Telegram mini-app. It supports 64 networks (EVM, Bitcoin, Solana, TON), swaps, staking, WalletConnect and TON Connect, in 15 languages. It also includes rare protections: a duress code, a 24-hour allowlist, Anti-Drainer simulation.
 
 The code is complete and proprietary, covered by about 2,800 tests, with a tooled release pipeline (local or EAS build, OTA updates). I'm looking for a buyer, or a partner for a white-label license.
 
@@ -56,7 +56,7 @@ The most likely buyers are those for whom Kalyx saves a year of development.
 | Profile | What they gain | Selling point |
 | --- | --- | --- |
 | Regional exchanges without a wallet app | A wallet under their brand, fast | White label, 15 languages, TON and EVM |
-| TON ecosystem projects | A complete TON + EVM wallet | TON Connect, STON.fi, Tonstakers, Telegram mini app |
+| TON ecosystem projects | A complete TON + EVM wallet | TON Connect, STON.fi, Tonstakers, Telegram mini-app |
 | Swap or bridge aggregators | Volume captured in the app | 0.5 % fee, built-in swap |
 | Fintechs and neobanks adding crypto | A ready non-custodial module | Keys on the device, no key server |
 | Web3 studios and agencies | A base for their clients | Clean code, tests, release pipeline |

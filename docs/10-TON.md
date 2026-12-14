@@ -78,7 +78,7 @@ contract version.** The versions in circulation are v3R2, v4R2 and W5 (v5).
 
 > **DECIDED: we create in W5 (`v5r1`), and read v4R2 and v3R2 on import.**
 > W5 is Tonkeeper's `defaultWalletVersion` in all its apps (mobile, web,
-> extension, desktop, Telegram mini app): a Kalyx phrase imported into Tonkeeper
+> extension, desktop, Telegram mini-app): a Kalyx phrase imported into Tonkeeper
 > finds the same address there. Tonkeeper also computes v3R1, v3R2, v4R2 and W5 beta
 > addresses on import; we cover v4R2 and v3R2, where funds from pre-W5 wallets
 > sit. v3R1 and W5 beta remain to be added if a real case comes up.
@@ -494,7 +494,7 @@ requires the 0.05 TON attached.
 
 ## 16. TON Connect v2 (09/27)
 
-Connecting to TON dApps (STON.fi, DeDust, Telegram mini apps), in three layers.
+Connecting to TON dApps (STON.fi, DeDust, Telegram mini-apps), in three layers.
 
 - **Protocol** (`src/domain/tonconnect/`), each piece checked against its
   reference:

@@ -4,7 +4,7 @@ October 9, 2026 · KALYX (Ahamed Signate)
 
 ## Summary
 
-Kalyx Wallet is a non-custodial crypto wallet for Android, shipped with a web dashboard, a Telegram mini app and a bot. It is in a free open beta, published through an automated build pipeline (release v1.0.0-8).
+Kalyx Wallet is a non-custodial crypto wallet for Android, shipped with a web dashboard, a Telegram mini-app and a bot. It is in a free open beta, published through an automated build pipeline (release v1.0.0-8).
 
 What is transferred: the complete source code (proprietary license, all rights reserved), the Kalyx brand, the kalyxwallet.com domain, the build and distribution accounts, and the documentation.
 
@@ -13,7 +13,7 @@ What is transferred: the complete source code (proprietary license, all rights r
 | Supported networks | 64 (61 EVM + Bitcoin, Solana, TON), plus 5 testnets |
 | Languages | 15 |
 | Automated tests | about 2,800 (all green) |
-| Surfaces | Android app, web, Telegram mini app, Telegram bot |
+| Surfaces | Android app, web, Telegram mini-app, Telegram bot |
 | Revenue | 0.5 % fee on swaps (0.6 % ETH/BTC, ≈ 2 % all-in on gold); 0 % on send, receive and Earn |
 | Users, revenue to date | To be filled in by the seller |
 
@@ -28,7 +28,7 @@ A single balance aggregated across 64 networks, and every signature explained in
 | Swap | LI.FI and Relay (EVM, cross-chain), Jupiter (Solana), STON.fi (TON) |
 | Earn | Aave v3, Lido, Rocket Pool, Benqi, Jito, Marinade, Tonstakers |
 | dApps | Built-in browser, WalletConnect v2 (EVM, Solana, Bitcoin), TON Connect, bulk approval revocation |
-| Web and Telegram | app.kalyxwallet.com dashboard and mini app: balances, tokens, NFTs, filterable history, CSV export, send, receive, swap; every signature approved on the phone |
+| Web and Telegram | app.kalyxwallet.com dashboard and mini-app: balances, tokens, NFTs, filterable history, CSV export, send, receive, swap; every signature approved on the phone |
 | Telegram bot | Prices, gas, token analysis, price alerts |
 | AI copilot | Assistant using the user's own key (OpenAI, Anthropic, Gemini, DeepSeek, Groq, OpenRouter…), off by default |
 | Testnets | Sepolia, Base Sepolia, Monad Testnet, Solana Devnet, TON Testnet, excluded from the total |
@@ -40,7 +40,7 @@ Keys never leave the phone: no Kalyx server holds or sees a key, and there is no
 - **Vault**: phrase encrypted with AES-256-GCM, key derived from the PIN with scrypt, stored in the Android Keystore; keys decrypted only while signing, then wiped.
 - **PIN**: increasing delay after 6 errors (30 s, 1 min, 5 min, 15 min, 1 h), immune to clock changes.
 - **Duress code**: a second code opens a decoy wallet; the real wallets stay invisible.
-- **Allow list**: sends limited to approved addresses; an added address or turning it off only takes effect after 24 h.
+- **Allowlist**: sends limited to approved addresses; an added address or turning it off only takes effect after 24 h.
 - **Anti-Drainer**: transaction simulation, unlimited approvals and Permits flagged in red, verified sites (WalletConnect Verify, GoPlus).
 - **Look-alike addresses**: address-poisoning detection, send blocked; a unique visual star per address.
 - **Screen**: phrase veiled, screenshots blocked, blurred in recent apps, auto-lock.
@@ -49,13 +49,13 @@ Three successive internal audits have been carried out (the last on October 8, 2
 
 ## Technical
 
-A single TypeScript codebase powers the app, the web and the Telegram mini app; the engine (keys, chains, transactions) doesn't depend on React.
+A single TypeScript codebase powers the app, the web and the Telegram mini-app; the engine (keys, chains, transactions) doesn't depend on React.
 
 | Item | Detail |
 | --- | --- |
 | App | Expo SDK 57, React Native 0.86, expo-router, zustand |
 | Engine | `src/`: cryptography, chain adapters, transactions, swap, security |
-| Web and Telegram | Same code (`ui/web`), signing via WalletConnect on the phone |
+| Web and Telegram | Extension interface built as a website (`extension/web`), signing via WalletConnect on the phone |
 | Website | Next.js, 15 languages (`web/`) |
 | Bot and relay | Cloudflare Workers: Telegram bot (`bot/`), TON relay (`ton-proxy/`) |
 | Quality | Strict typing with no errors, about 2,800 tests, successful real mainnet sends (Bitcoin, Solana, ETH on Base), automatic checks (forbidden files, address usage) on every push |
@@ -66,13 +66,13 @@ A single TypeScript codebase powers the app, the web and the Telegram mini app; 
 flowchart LR
   P["Phone (Android app)<br/>keys + signing"]
   W["Web dashboard"] -- WalletConnect --> P
-  T["Telegram mini app"] -- WalletConnect --> P
+  T["Telegram mini-app"] -- WalletConnect --> P
   B["Telegram bot<br/>(Cloudflare)"] -.-> T
   R["TON relay<br/>(Cloudflare)"] -.-> P
   P --> C["Blockchains<br/>(64 networks)"]
 ```
 
-The web and the mini app prepare; only the phone holds the keys and signs.
+The web and the mini-app prepare; only the phone holds the keys and signs.
 
 ## Business model
 

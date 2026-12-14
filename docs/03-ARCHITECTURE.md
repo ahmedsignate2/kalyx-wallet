@@ -10,7 +10,7 @@
 > - A **browser extension** (`extension/`, Manifest V3) reuses the engine: an encrypted
 >   vault on the computer, or a keyless companion mode (signatures approved on the
 >   phone through WalletConnect).
-> - The **web dashboard** (`extension/web/`, also a Telegram mini app) is the extension's
+> - The **web dashboard** (`extension/web/`, also a Telegram mini-app) is the extension's
 >   companion-mode interface, built as a website: no key, no password, every action
 >   approved on the phone.
 > - Over-the-air updates (OTA, EAS Update): JavaScript fixes on the variant's channel (`production` or `test`), only for APKs of the same version. Any native change requires a new APK.

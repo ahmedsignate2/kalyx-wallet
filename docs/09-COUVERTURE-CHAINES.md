@@ -1,6 +1,6 @@
 # Coverage by chain — EVM, Bitcoin, Solana
 
-> TON (65th main network) has its own page: [10-TON.md](10-TON.md).
+> TON (one of the 64 main networks) has its own page: [10-TON.md](10-TON.md).
 
 **Why this document.** When asked "is it complete?", I answered "yes, except…" three
 times, then found more gaps with each new search. The problem wasn't the gaps, it was

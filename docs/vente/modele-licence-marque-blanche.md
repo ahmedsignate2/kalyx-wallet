@@ -12,7 +12,7 @@ Between KALYX (Ahamed Signate), \[address, registration number\], hereinafter th
 
 **Definitions.**
 
-- **Software**: the source code and original assets of Kalyx Wallet (app, web dashboard, Telegram mini app), in version \[v1.0.0-8\] and the updates delivered during the term of the contract.
+- **Software**: the source code and original assets of Kalyx Wallet (app, web dashboard, Telegram mini-app), in version \[v1.0.0-8\] and the updates delivered during the term of the contract.
 - **Derived Product**: the application published by the Licensee from the Software, under its own brand.
 - **Territory**: \[worldwide / listed countries\].
 - **Exclusivity**: \[non-exclusive / exclusive in the following territory or sector: …\].

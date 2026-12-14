@@ -92,7 +92,7 @@ The graphic assets are in `assets/store/`.
 > **✦ NFTs** — your ERC-721 / ERC-1155 gallery.
 > **✦ Security first** — biometrics, PIN, auto-lock, encrypted backup, hold-to-send, Anti-Drainer simulation, poisoned-address detection, approval revocation.
 > **✦ Anti-coercion** — a duress code opens a decoy wallet; a whitelist keeps sends to approved addresses only.
-> **✦ Desktop & Telegram** — web dashboard and Telegram mini app, always signed on your phone.
+> **✦ Desktop & Telegram** — web dashboard and Telegram mini-app, always signed on your phone.
 > **✦ Tracking & alerts** — live prices, charts, portfolio allocation, price alerts, AI Copilot, 15 languages.
 >
 > **Kalyx never holds your funds.** You alone are responsible for your recovery phrase — keep it safe.
@@ -114,7 +114,7 @@ Capture **6 to 8 screens** (phone, portrait, ≥ 1080×1920). Suggested order + 
 9. **Duress code** → "Forced to open it? It opens a decoy."
 10. **Earn** → "Put your crypto to work"
 
-Base screenshots are already available in `docs/screenshots/` (home, market, swap, explorer, earn, security, duress code, allow list, approvals, web dashboard).
+Base screenshots are already available in `docs/screenshots/` (home, market, swap, explorer, earn, security, duress code, allowlist, approvals, web dashboard).
 
 **How to capture**: run the app (`npm start`), open each screen and take a screenshot (the phone's native button). Tip: use a demo account with a few assets so the visuals look full. Raw captures can then be framed and captioned.
 

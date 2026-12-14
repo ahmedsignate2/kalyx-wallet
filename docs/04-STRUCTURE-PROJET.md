@@ -42,7 +42,7 @@ kalyx-wallet/
 │   ├── crypto/               BIP-39, BIP-32/44/84, SLIP-0010 (Solana, TON), randomness
 │   ├── security/             Vault (scrypt + AES-256-GCM), PIN, password strength
 │   ├── domain/
-│   │   ├── chains/           EVM / Bitcoin / Solana / TON adapters, configs (61 active networks + testnets),
+│   │   ├── chains/           EVM / Bitcoin / Solana / TON adapters, configs (64 main networks + 5 testnets),
 │   │   │                     gas, fees, history (Etherscan, Alchemy, Helius, TonAPI…)
 │   │   ├── tx/               Decoding, humanization, simulation, anti-spam
 │   │   ├── swap/             LI.FI, Relay, Jupiter, STON.fi, safeguards

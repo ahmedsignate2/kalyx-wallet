@@ -11,12 +11,12 @@ It covers:
 - incoming-payment **notifications** (Expo Push, Alchemy webhooks, a scheduled task every minute).
 
 ```
-GET/POST https://<worker>/<mainnet|testnet>/v2/…   → TonAPI (allow list)
+GET/POST https://<worker>/<mainnet|testnet>/v2/…   → TonAPI (allowlist)
 GET      https://<worker>/health                    → { ok: true }
 ```
 
 ## Security
-- **Allow list** (`src/routes.ts`): 10 routes, the ones the app needs, taken
+- **Allowlist** (`src/routes.ts`): 10 routes, the ones the app needs, taken
   from TonAPI. Everything else → 404. Unknown or out-of-range parameters → 400. This
   is not an open proxy: the key cannot be used for anything else.
 - **POST**: `{ boc }` only, re-serialized, 64 KB maximum.
@@ -42,7 +42,7 @@ curl https://kalyx-ton-proxy.<your-subdomain>.workers.dev/health
 
 ## Tests
 ```bash
-npm test        # allow list and POST bodies (node --test)
+npm test        # allowlist and POST bodies (node --test)
 npm run typecheck
 ```
 
@@ -79,10 +79,10 @@ Add `kalyxwallet.com` to the allowed domains in the MoonPay dashboard.
 ## RPC relay (Alchemy, Helius) — no key in the app or the extension
 
 ```
-POST /rpc/alchemy/<network>  → Alchemy (JSON-RPC, allow-listed methods, batches ≤ 25)
-POST /rpc/helius             → Helius (Solana, allow-listed methods)
+POST /rpc/alchemy/<network>  → Alchemy (JSON-RPC, allowlisted methods, batches ≤ 25)
+POST /rpc/helius             → Helius (Solana, allowlisted methods)
 POST /v1/erc20  { address, chains: [networks] } → ERC-20 tokens, 8 networks per request
-GET  /nft/<network>/<getNFTsForOwner|computeRarity|getFloorPrice>?…  → NFTs (allow-listed parameters)
+GET  /nft/<network>/<getNFTsForOwner|computeRarity|getFloorPrice>?…  → NFTs (allowlisted parameters)
 POST /v1/prices { tokens: [{ chain, address }] } → Alchemy prices, 25 tokens, kept 1 min
 ```
 - **Solana**: `/rpc/helius` automatically falls back to Alchemy Solana if Helius is saturated or not configured.
@@ -102,7 +102,7 @@ POST /v1/prices { tokens: [{ chain, address }] } → Alchemy prices, 25 tokens, 
 
 ## Keyed REST API relay (CoinGecko, LI.FI, Relay.link, Etherscan, Helius)
 
-Allow-listed paths and parameters (`src/apis.ts`): this is not an open proxy;
+Allowlisted paths and parameters (`src/apis.ts`): this is not an open proxy;
 an unknown parameter (including `apikey`, `x_cg_pro_api_key`…) is rejected with a 400.
 
 ```
