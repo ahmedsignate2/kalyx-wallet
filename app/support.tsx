@@ -210,7 +210,7 @@ function Support() {
         {/* Communauté et code source. */}
         <View style={[card, { paddingVertical: 4 }]}>
           <SettingRow icon="githubLogo" title={t('supSponsor')} hint={t('supSponsorHint')} onPress={() => open(SPONSORS_URL)} />
-          <SettingRow icon="githubLogo" title={t('supSourceCode')} hint={GITHUB_PAGE.replace(/^https:\/\//, '')} onPress={() => open(GITHUB_PAGE)} />
+          <SettingRow divider icon="githubLogo" title={t('supSourceCode')} hint={GITHUB_PAGE.replace(/^https:\/\//, '')} onPress={() => open(GITHUB_PAGE)} />
           <SettingRow divider icon="telegramLogo" title={t('joinTelegram')} hint={LEGAL_CONSTANTS.TELEGRAM_URL.replace(/^https:\/\//, '')} onPress={() => open(LEGAL_CONSTANTS.TELEGRAM_URL)} />
           <SettingRow divider icon="xLogo" title={t('followOnX')} hint="@kalyxntw" onPress={() => open(LEGAL_CONSTANTS.X_URL)} />
         </View>
